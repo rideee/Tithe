@@ -28,7 +28,7 @@ error.disconnected = Utracono połączenie z hostem.
 error.version = Host używa innej wersji gry.
 error.full = Serwer jest pełny.
 
-hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   1: mikstura   F: interakcja   I: ekwipunek   Esc: menu
+hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   1: mikstura   F: interakcja   I: ekwipunek   K: postać   Esc: menu
 hud.life = Życie
 hud.fury = Furia
 hud.focus = Skupienie
@@ -147,13 +147,23 @@ stash.sort_kind = Rodzaj
 stash.sort_level = Poziom
 stash.in_use = Skrzynki używa inna uruchomiona gra.
 
+stats.fury = Furia
+stats.focus = Skupienie
+stats.reduction = Redukcja obrażeń
+stats.crit_damage = Obrażenia krytyczne
+stats.life_on_hit = Życie za trafienie
+stats.life_regen = Życie na sekundę
+stats.speed = Szybkość ruchu
+stats.potion = Leczenie mikstur
+stats.gold_find = Znajdowane złoto
 stats.gold = Złoto: {value}
-stats.life = Życie: {value}
-stats.armor = Pancerz: {value}
-stats.crit = Krytyk: {value}%
-stats.primary = Obrażenia LPM: {value}
-stats.secondary = Obrażenia PPM: {value}
+stats.life = Życie
+stats.armor = Pancerz
+stats.crit = Szansa na krytyk
+stats.primary = Obrażenia LPM
+stats.secondary = Obrażenia PPM
 
+inventory.title = Ekwipunek
 inventory.hint = PPM: załóż albo odłóż do otwartej skrzynki
 
 interact.stash = F: skrzynka

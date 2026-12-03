@@ -12,6 +12,14 @@ const FAST_ATTACKS := [["Sword_Regular_A", 0.25], ["Sword_Regular_B", 0.27]]
 const SLOW_ATTACK := ["Sword_Attack", 0.38]
 const SLOW_WINDUP := 0.25
 const MAX_CLIP_SPEED := 2.5
+## While running, the chest turns at most this far from the direction of the legs
+## and the head a little further. Attacks ignore the limit and face the target.
+const CHEST_LIMIT := deg_to_rad(40.0)
+const HEAD_LIMIT := deg_to_rad(35.0)
+const ATTACK_LIMIT := PI
+## Running backwards starts and ends at different angles, to avoid flickering.
+const BACKWARDS_FROM := deg_to_rad(110.0)
+const BACKWARDS_UNTIL := deg_to_rad(80.0)
 ## Skin kept around the neck, so that its edge hides under the collar.
 const NECK_RADIUS := 0.15
 const NECK_DEPTH := 0.13
@@ -42,6 +50,9 @@ var _run := 0.0
 var _legs_yaw := 0.0
 var _rolling := 0.0
 var _combo := 0
+var _backwards := false
+## Seconds during which the body must face the target exactly.
+var _facing_left := 0.0
 var _fallen := false
 
 
@@ -102,26 +113,34 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 
 	# Angle between where the hero looks and where the hero goes.
 	var angle := 0.0
-	var backwards := false
 	if speed > 0.5:
 		var local := moved.rotated(Vector3.UP, -global_rotation.y)
 		angle = atan2(-local.x, -local.z)
-		if _rolling <= 0.0 and absf(angle) > deg_to_rad(110.0):
-			backwards = true
+		_backwards = _rolling <= 0.0 and absf(angle) > (BACKWARDS_UNTIL if _backwards else BACKWARDS_FROM)
+		if _backwards:
 			angle = wrapf(angle + PI, -PI, PI)
+	else:
+		_backwards = false
 	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
 	_rig.rotation.y = PI + _legs_yaw
 	_pose.grounded = _rolling <= 0.0
-	_pose.twist = 0.0 if _rolling > 0.0 else -clampf(wrapf(_legs_yaw, -PI, PI), -1.6, 1.6)
+	_facing_left = maxf(_facing_left - delta, 0.0)
+	var wanted := 0.0 if _rolling > 0.0 else -wrapf(_legs_yaw, -PI, PI)
+	var limit := ATTACK_LIMIT if _facing_left > 0.0 else CHEST_LIMIT
+	var chest := clampf(wanted, -limit, limit)
+	# Turning into an attack is quick, relaxing afterwards is slower.
+	_pose.twist = lerpf(_pose.twist, chest, minf(delta * (40.0 if _facing_left > 0.0 else 12.0), 1.0))
+	_pose.head_twist = lerpf(_pose.head_twist, clampf(wanted - chest, -HEAD_LIMIT, HEAD_LIMIT), minf(delta * 12.0, 1.0))
 	_tree["parameters/locomotion/blend_amount"] = _run
 	var pace := maxf(speed / RUN_SPEED, 0.4) * 1.15
-	_tree["parameters/jog_speed/scale"] = -pace if backwards else pace
+	_tree["parameters/jog_speed/scale"] = -pace if _backwards else pace
 
 
 ## Plays an attack whose blow lands after `windup` seconds.
 func attack(type: String, windup: float) -> void:
 	if _fallen:
 		return
+	_facing_left = windup + 0.35
 	var ranged := type != "melee"
 	if _ranged_weapon and not _melee_weapons.is_empty():
 		_ranged_weapon.visible = ranged
@@ -167,6 +186,7 @@ func set_fallen(fallen: bool) -> void:
 	_rig.rotation.y = PI
 	_legs_yaw = 0.0
 	_pose.twist = 0.0
+	_pose.head_twist = 0.0
 	_pose.aim = 0.0
 	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
 	_tree["parameters/roll_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT

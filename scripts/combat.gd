@@ -57,6 +57,7 @@ func add_player(id: int) -> void:
 		"healing": 0.0,
 	}
 	if id != Net.my_id():
+		Net.send_event_to(id, "wave", [wave])
 		for enemy: Enemy in enemies.values():
 			Net.send_event_to(id, "enemy_spawn",
 					[enemy.id, enemy.kind, enemy.global_position, enemy.life, enemy.max_life])
@@ -159,6 +160,7 @@ func _update_waves(delta: float) -> void:
 		return
 	_wave_timer = WAVE_DELAY
 	wave += 1
+	Net.send_event("wave", [wave])
 	var count := mini(4 + wave * 2 + Net.players.size() * 2, 30)
 	while count > 0:
 		var center := world.random_open_spot(15.0, World.HALF_SIZE - 4.0)
@@ -397,6 +399,7 @@ func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> v
 func _on_event(event: String, args: Array) -> void:
 	match event:
 		"enemy_spawn": _show_spawn(args[0], args[1], args[2], args[3], args[4])
+		"wave": wave = args[0]
 		"enemy_states": _show_states(args[0])
 		"enemy_attack":
 			if enemies.has(args[0]):

@@ -15,6 +15,8 @@ const CROSSBOW_POSE := {
 
 ## Chest rotation around the vertical axis, relative to the hips.
 var twist := 0.0
+## Extra rotation of the head relative to the chest.
+var head_twist := 0.0
 ## 0 = animation only, 1 = fully aiming.
 var aim := 0.0
 var aim_pose: Dictionary = BOW_POSE
@@ -42,6 +44,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var pose := skeleton.get_bone_global_pose(spine)
 		pose.basis = Basis(Vector3.UP, twist) * pose.basis
 		skeleton.set_bone_global_pose(spine, pose)
+	if absf(head_twist) > 0.01:
+		var neck := skeleton.find_bone("neck_01")
+		var pose := skeleton.get_bone_global_pose(neck)
+		pose.basis = Basis(Vector3.UP, head_twist) * pose.basis
+		skeleton.set_bone_global_pose(neck, pose)
 	if aim > 0.01:
 		for bone_name: String in aim_pose:
 			var bone := skeleton.find_bone(bone_name)

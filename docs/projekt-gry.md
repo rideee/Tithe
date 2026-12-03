@@ -40,10 +40,11 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 - Przed ciosem wroga ostrzega wyłącznie animacja, bez kolorowej poświaty na postaci.
 - Drzewa zasłaniające bohaterów lub wrogów stają się przezroczyste.
 - Przy największym zbliżeniu kamera schodzi na wysokość bohatera, żeby było widać całą postać i założony ekwipunek.
+- W ruchu tułów skręca się względem nóg tylko w ograniczonym zakresie, więc postać nie zawsze patrzy dokładnie na kursor. Ataki zawsze idą w stronę kursora.
 - Postać i jej imię nie mogą drgać na ekranie podczas ruchu.
 - Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
 - Domyślne klawisze: `1` mikstura, `F` interakcja, spacja unik. Lewy i prawy przycisk myszy oraz `Q`, `E`, `R`, `Z`, `X`, `C` są przeznaczone na umiejętności.
-- `I` oraz `V` otwierają ekwipunek. Zaplanowane: `M` mapa główna, `Tab` nakładka mapy.
+- `I` oraz `V` otwierają ekwipunek, `K` osobną kartę postaci (klawisz `K` to propozycja). Okna można przesuwać, a gra pamięta ich położenie. Zaplanowane: `M` mapa główna, `Tab` nakładka mapy.
 - Mikstura leczenia pod jednym przyciskiem, z czasem odnowienia.
 - Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
 

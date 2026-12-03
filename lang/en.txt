@@ -28,7 +28,7 @@ error.disconnected = Connection to the host was lost.
 error.version = The host is running a different version of the game.
 error.full = The server is full.
 
-hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   1: potion   F: interact   I: inventory   Esc: menu
+hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   1: potion   F: interact   I: inventory   K: character   Esc: menu
 hud.life = Life
 hud.fury = Fury
 hud.focus = Focus
@@ -147,13 +147,23 @@ stash.sort_kind = Kind
 stash.sort_level = Level
 stash.in_use = Another running game is using the stash.
 
+stats.fury = Fury
+stats.focus = Focus
+stats.reduction = Damage reduction
+stats.crit_damage = Critical damage
+stats.life_on_hit = Life per hit
+stats.life_regen = Life per second
+stats.speed = Movement speed
+stats.potion = Potion healing
+stats.gold_find = Gold found
 stats.gold = Gold: {value}
-stats.life = Life: {value}
-stats.armor = Armor: {value}
-stats.crit = Critical: {value}%
-stats.primary = LMB damage: {value}
-stats.secondary = RMB damage: {value}
+stats.life = Life
+stats.armor = Armor
+stats.crit = Critical chance
+stats.primary = LMB damage
+stats.secondary = RMB damage
 
+inventory.title = Inventory
 inventory.hint = Right click: wear, or move to the stash when it is open
 
 interact.stash = F: stash

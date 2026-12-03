@@ -1,7 +1,8 @@
 extends Node
 ## Player preferences (user://settings.cfg) and input bindings.
 
-const PATH := "user://settings.cfg"
+## Changed only by tests.
+var path := "user://settings.cfg"
 
 var language := ""
 var player_name := ""
@@ -10,6 +11,8 @@ var port := 24565
 var hero := "warrior"
 ## Blood and severed limbs.
 var gore := true
+## Window name -> position of its corner, for windows moved by the player.
+var windows: Dictionary = {}
 ## Id of the character played last.
 var character := ""
 
@@ -25,11 +28,12 @@ func _ready() -> void:
 	_bind_key("interact", KEY_F)
 	_bind_key("inventory", KEY_I)
 	_bind_key("inventory", KEY_V)
+	_bind_key("character", KEY_K)
 	# LMB, RMB, Q, E, R, Z, X and C are reserved for skills.
 	_bind_mouse("attack_primary", MOUSE_BUTTON_LEFT)
 	_bind_mouse("attack_secondary", MOUSE_BUTTON_RIGHT)
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	if cfg.load(path) != OK:
 		return
 	language = str(cfg.get_value("game", "language", language))
 	player_name = str(cfg.get_value("game", "player_name", player_name))
@@ -38,6 +42,11 @@ func _ready() -> void:
 		hero = "warrior"
 	character = str(cfg.get_value("game", "character", character))
 	gore = bool(cfg.get_value("game", "gore", gore))
+	var saved: Variant = cfg.get_value("ui", "windows", {})
+	if saved is Dictionary:
+		for window: Variant in saved:
+			if window is String and saved[window] is Vector2 and saved[window].is_finite():
+				windows[window] = saved[window]
 	address = str(cfg.get_value("net", "address", address))
 	port = clampi(int(cfg.get_value("net", "port", port)), 1024, 65535)
 
@@ -49,9 +58,10 @@ func save() -> void:
 	cfg.set_value("game", "hero", hero)
 	cfg.set_value("game", "gore", gore)
 	cfg.set_value("game", "character", character)
+	cfg.set_value("ui", "windows", windows)
 	cfg.set_value("net", "address", address)
 	cfg.set_value("net", "port", port)
-	if cfg.save(PATH) != OK:
+	if cfg.save(path) != OK:
 		push_warning("Could not save settings")
 
 

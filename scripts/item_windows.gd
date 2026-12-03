@@ -1,14 +1,17 @@
 class_name ItemWindows
 extends Control
-## Inventory (I or V) and the shared stash. Left click moves items with the mouse,
-## right click wears them or sends them to the stash while it is open.
+## Inventory (I or V), character sheet (K) and the shared stash. Left click moves
+## items with the mouse, right click wears them or sends them to the open stash.
+## Windows are dragged by their title and the game remembers where they were left.
 
 const CELL := 46
 const PAD := 18
+const TITLE_HEIGHT := 40.0
+const SHEET_SIZE := Vector2(330, 420)
 const STASH_CELL := 62
 const STASH_COLUMNS := 8
 const STASH_ROWS := 9
-const PANEL := Color(0.055, 0.05, 0.05, 0.96)
+const PANEL := Color(0.055, 0.05, 0.05, 1.0)
 const EDGE := Color("5a4a38")
 const SLOT_BACK := Color(0, 0, 0, 0.55)
 const TEXT := Color("cfc6b4")
@@ -23,12 +26,17 @@ const DOLL := {
 var world: World
 var inventory_open := false
 var stash_open := false
+var sheet_open := false
 
 var _search: LineEdit
 var _sort: OptionButton
 var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
+## Back to front.
+var _order: Array[String] = ["sheet", "stash", "inventory"]
+var _dragged := ""
+var _drag_offset := Vector2.ZERO
 var _message := ""
 var _message_left := 0.0
 
@@ -52,7 +60,7 @@ func _ready() -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open
+	return inventory_open or stash_open or sheet_open
 
 
 func is_typing() -> bool:
@@ -64,15 +72,43 @@ func owns_mouse() -> bool:
 	if Save.inventory == null:
 		return false
 	var mouse := get_global_mouse_position()
-	return not Save.inventory.held.is_empty() or (inventory_open and _inventory_rect().has_point(mouse)) \
-			or (stash_open and _stash_rect().has_point(mouse))
+	return not Save.inventory.held.is_empty() or not _dragged.is_empty() or not _window_at(mouse).is_empty()
+
+
+## Name of the topmost open window under the mouse, or "".
+func _window_at(mouse: Vector2) -> String:
+	for i in range(_order.size() - 1, -1, -1):
+		if _is_window_open(_order[i]) and _rect(_order[i]).has_point(mouse):
+			return _order[i]
+	return ""
+
+
+func _is_window_open(window: String) -> bool:
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open}[window]
+
+
+func _raise(window: String) -> void:
+	_order.erase(window)
+	_order.append(window)
 
 
 func toggle_inventory() -> void:
 	inventory_open = not inventory_open
-	if not inventory_open:
+	if inventory_open:
+		_raise("inventory")
+	else:
 		close()
 	_update_visibility()
+
+
+func toggle_sheet() -> void:
+	sheet_open = not sheet_open
+	_raise("sheet")
+
+
+func close_all() -> void:
+	sheet_open = false
+	close()
 
 
 func open_stash() -> void:
@@ -85,7 +121,9 @@ func open_stash() -> void:
 	_update_visibility()
 
 
+## Closes the inventory and the stash.
 func close() -> void:
+	_stop_drag()
 	inventory_open = false
 	stash_open = false
 	_search.release_focus()
@@ -106,13 +144,33 @@ func show_message(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_message_left -= delta
+	if not _dragged.is_empty():
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			Settings.windows[_dragged] = get_local_mouse_position() - _drag_offset
+			# Store the position that is really shown, not one outside the screen.
+			Settings.windows[_dragged] = _rect(_dragged).position
+		else:
+			_stop_drag()
 	if stash_open:
 		var area := _stash_rect()
 		_search.position = area.position + Vector2(PAD, 46)
 		_search.size = Vector2(area.size.x * 0.55, 32)
 		_sort.position = _search.position + Vector2(_search.size.x + 10, 0)
 		_sort.size = Vector2(area.size.x - _search.size.x - PAD * 2 - 10, 32)
+		# These controls are drawn above everything, so hide them under other windows.
+		var bar := Rect2(_search.position, Vector2(area.size.x - PAD * 2, 32))
+		var covered := false
+		for window in _order.slice(_order.find("stash") + 1):
+			covered = covered or (_is_window_open(window) and _rect(window).intersects(bar))
+		_search.visible = not covered
+		_sort.visible = not covered
 	queue_redraw()
+
+
+func _stop_drag() -> void:
+	if not _dragged.is_empty():
+		_dragged = ""
+		Settings.save()
 
 
 func _update_visibility() -> void:
@@ -129,11 +187,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	_search.release_focus()
 	var mouse := button.position
-	if stash_open and _stash_rect().has_point(mouse):
+	var window := _window_at(mouse)
+	if not window.is_empty():
+		_raise(window)
+		var area := _rect(window)
+		if button.button_index == MOUSE_BUTTON_LEFT and Save.inventory.held.is_empty() \
+				and mouse.y < area.position.y + TITLE_HEIGHT:
+			_dragged = window
+			_drag_offset = mouse - area.position
+			return
+	if window == "stash":
 		_click_stash(mouse, button.button_index)
-	elif inventory_open and _inventory_rect().has_point(mouse):
+	elif window == "inventory":
 		_click_inventory(mouse, button.button_index)
-	elif button.button_index == MOUSE_BUTTON_LEFT and not Save.inventory.held.is_empty():
+	elif window.is_empty() and button.button_index == MOUSE_BUTTON_LEFT and not Save.inventory.held.is_empty():
 		# Outside the windows: throw it on the ground.
 		var item := Save.inventory.held
 		Save.inventory.held = {}
@@ -209,13 +276,30 @@ func _refresh_stash() -> void:
 # --- Layout ------------------------------------------------------------------------
 
 func _inventory_rect() -> Rect2:
-	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, 8.4 * CELL + Inventory.ROWS * CELL + 178)
-	return Rect2(Vector2(size.x - panel.x - 24, maxf((size.y - panel.y) / 2.0 - 30, 8)), panel)
+	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, 8.4 * CELL + Inventory.ROWS * CELL + 112)
+	return _placed("inventory", panel, Vector2(size.x - panel.x - 24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
 func _stash_rect() -> Rect2:
 	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + 120)
-	return Rect2(Vector2(24, maxf((size.y - panel.y) / 2.0 - 30, 8)), panel)
+	return _placed("stash", panel, Vector2(24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+
+
+func _sheet_rect() -> Rect2:
+	return _placed("sheet", SHEET_SIZE, Vector2(size.x - SHEET_SIZE.x - Inventory.COLUMNS * CELL - PAD * 2 - 40, 60))
+
+
+func _rect(window: String) -> Rect2:
+	match window:
+		"inventory": return _inventory_rect()
+		"stash": return _stash_rect()
+	return _sheet_rect()
+
+
+## Window at its remembered or default place, always fully on the screen.
+func _placed(window: String, panel: Vector2, default: Vector2) -> Rect2:
+	var pos: Vector2 = Settings.windows.get(window, default)
+	return Rect2(pos.clamp(Vector2.ZERO, (size - panel).max(Vector2.ZERO)), panel)
 
 
 func _slot_rect(slot: String) -> Rect2:
@@ -253,11 +337,19 @@ func _draw() -> void:
 		return
 	var mouse := get_local_mouse_position()
 	var hovered := {}
-	if stash_open:
-		hovered = _draw_stash(mouse)
-	if inventory_open:
-		var found := _draw_inventory(mouse)
-		hovered = found if not found.is_empty() else hovered
+	var top := _window_at(mouse)
+	for window in _order:
+		if not _is_window_open(window):
+			continue
+		# Windows below another one do not react to the mouse.
+		var pointer := mouse if window == top else Vector2.INF
+		var found := {}
+		match window:
+			"inventory": found = _draw_inventory(pointer)
+			"stash": found = _draw_stash(pointer)
+			"sheet": _draw_sheet()
+		if not found.is_empty():
+			hovered = found
 	if _message_left > 0.0:
 		_text(Vector2(size.x / 2.0, size.y * 0.72), _message, Color("e8b070"), 20, HORIZONTAL_ALIGNMENT_CENTER)
 	var held := Save.inventory.held
@@ -289,7 +381,7 @@ func _draw_stash(mouse: Vector2) -> Dictionary:
 func _draw_inventory(mouse: Vector2) -> Dictionary:
 	var inventory := Save.inventory
 	var area := _inventory_rect()
-	_panel(area, "%s, %s" % [Save.character.name, Lang.t("hero." + inventory.hero)])
+	_panel(area, Lang.t("inventory.title"))
 	var hovered := {}
 	for slot: String in DOLL:
 		var place := _slot_rect(slot)
@@ -319,28 +411,42 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 			var allowed := inventory.overlapping(inventory.held, corner.x, corner.y).size() <= 1
 			draw_rect(Rect2(grid.position + Vector2(corner) * CELL, Vector2(Inventory.size_of(inventory.held)) * CELL),
 					Color(0.3, 0.9, 0.3, 0.2) if allowed else Color(0.9, 0.2, 0.2, 0.25))
-	_draw_stats(Vector2(area.position.x + PAD, grid.end.y + 24))
+	_text(Vector2(grid.position.x, grid.end.y + 24), Lang.t("stats.gold", {"value": Save.character.gold}), Color("e3c04f"), 15)
+	_text(Vector2(grid.get_center().x, grid.end.y + 48), Lang.t("inventory.hint"), EDGE.lightened(0.3), 13, HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
 
 
-func _draw_stats(pos: Vector2) -> void:
+func _draw_sheet() -> void:
 	var player := world.local_player()
 	if player == null:
 		return
+	var area := _sheet_rect()
+	_panel(area, Save.character.name)
+	_text(area.position + Vector2(area.size.x / 2.0, 54), Lang.t("hero." + Save.character.hero), EDGE.lightened(0.4), 15,
+			HORIZONTAL_ALIGNMENT_CENTER)
 	var sum: Dictionary = player.totals
 	var primary := Items.attack_damage(player.stats.primary, sum)
 	var secondary := Items.attack_damage(player.stats.secondary, sum)
-	var lines: Array[String] = [
-		Lang.t("stats.gold", {"value": Save.character.gold}),
-		Lang.t("stats.life", {"value": roundi(sum.max_life)}),
-		Lang.t("stats.armor", {"value": roundi(sum.armor)}),
-		Lang.t("stats.crit", {"value": roundi(5 + sum.crit)}),
-		Lang.t("stats.primary", {"value": "%d-%d" % [primary[0], primary[1]]}),
-		Lang.t("stats.secondary", {"value": "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"}),
+	var rows: Array[Array] = [
+		["life", "%d / %d" % [ceili(player.life), roundi(sum.max_life)]],
+		[player.stats.resource, "%d / %d" % [player.resource, roundi(sum.max_resource)]],
+		["armor", "%d" % roundi(sum.armor)],
+		["reduction", "%d%%" % roundi((1.0 - Items.damage_taken(sum.armor, world.combat.area_level())) * 100.0)],
+		["primary", "%d-%d" % [primary[0], primary[1]]],
+		["secondary", "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"],
+		["crit", "%d%%" % roundi(Data.BASE_CRIT + sum.crit)],
+		["crit_damage", "+%d%%" % roundi(Data.BASE_CRIT_DAMAGE + sum.crit_damage)],
+		["life_on_hit", "%d" % roundi(sum.life_on_hit)],
+		["life_regen", "%d" % roundi(sum.life_regen)],
+		["speed", "+%d%%" % roundi(sum.speed)],
+		["potion", "+%d%%" % roundi(sum.potion)],
+		["gold_find", "+%d%%" % roundi(sum.gold)],
 	]
-	for i in lines.size():
-		_text(pos + Vector2((i % 2) * 5 * CELL, (i / 2) * 22), lines[i], Color("e3c04f") if i == 0 else TEXT, 15)
-	_text(pos + Vector2(5 * CELL, 74), Lang.t("inventory.hint"), EDGE.lightened(0.3), 13, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in rows.size():
+		var y := area.position.y + 88 + i * 25
+		_text(Vector2(area.position.x + PAD, y), Lang.t("stats." + rows[i][0]), EDGE.lightened(0.45), 15)
+		var width := get_theme_default_font().get_string_size(rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_text(Vector2(area.end.x - PAD - width, y), rows[i][1], TEXT, 15)
 
 
 func _draw_item(item: Dictionary, place: Rect2) -> void:

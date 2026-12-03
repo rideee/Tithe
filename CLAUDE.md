@@ -29,6 +29,7 @@ Działa: menu, solo, host i dołączanie po IP, wojownik i łotrzyca (po 2 ataki
 
 ### Przy kroku 4 pamiętaj
 
+- Karta postaci (`K`) jest osobnym oknem w `item_windows.gd`: tam trafią poziom i punkty statystyk. Każde nowe okno ma się dać przesuwać i pamiętać położenie (`Settings.windows`).
 - Punkty statystyk: siła, zręczność, żywotność, energia. Drzewko 3 x 3 na klasę, w wersji 0.1 po 3 umiejętności.
 - Umiejętności na `LPM PPM Q E R Z X C`, te klawisze są wolne.
 - Zręczność daje krytyk i szybkość ataku, bo nie ma celności. Poziom bez limitu.
@@ -45,7 +46,7 @@ Działa: menu, solo, host i dołączanie po IP, wojownik i łotrzyca (po 2 ataki
 - Ekwipunek gracza nie jest zabezpieczony przed oszukiwaniem, host tylko obcina absurdalne wartości.
 - Umiejętności na `Q E R Z X C` jeszcze nie istnieją, klawisze są tylko zarezerwowane.
 - Włosy łotrzycy są sztywne i mogą przenikać przez plecy.
-- Brak animacji biegu bokiem i tyłem: nogi się obracają, a bieg do tyłu jest odtwarzany wstecz.
+- Brak animacji biegu bokiem i tyłem: nogi się obracają, a bieg do tyłu jest odtwarzany wstecz. Skręt tułowia ogranicza `CHEST_LIMIT` w `character_model.gd`, w ataku limit nie działa.
 - Wrogowie omijają pojedyncze przeszkody promieniami, nie mają pełnego szukania drogi.
 - Liście, trawa i drewno są nadal stylizowane.
 - Brak dźwięku. Nie ma jeszcze eksportu gry do EXE.
@@ -102,6 +103,7 @@ godot_console --path . res://tests/net_test.tscn -- <rola> <folder na zrzuty>
 |---|---|
 | `smooth` | Drganie obrazu podczas biegu |
 | `crowd` | Wydajność przy 30 wrogach |
+| `twist` | Skręt ciała w 8 kierunkach biegu, z atakiem i bez |
 | `feet` | Czy stopy dotykają ziemi |
 | `windows` | Okna ekwipunku i skrzynki, prawdziwe kliknięcia, wygląd strojów |
 | `look`, `shot`, `zoom` | Zrzuty z gry |

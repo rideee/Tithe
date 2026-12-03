@@ -119,13 +119,15 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if windows.is_open():
-			windows.close()
+			windows.close_all()
 		else:
 			_toggle_pause()
 	elif _pause.visible:
 		return
 	elif event.is_action_pressed("inventory"):
 		windows.toggle_inventory()
+	elif event.is_action_pressed("character"):
+		windows.toggle_sheet()
 	elif event.is_action_pressed("interact") and not world.local_player().downed:
 		loot_labels.interact()
 

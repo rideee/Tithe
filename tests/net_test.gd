@@ -9,6 +9,9 @@ var _reason := "none"
 
 
 func _ready() -> void:
+	# Window positions of the player must not change the layout, nor be saved over.
+	Settings.windows = {}
+	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
 	# Never touch the real saves of the person running the tests.
 	Save.folder = "user://test_save_%d" % OS.get_process_id()
 	super()
@@ -35,6 +38,7 @@ func _ready() -> void:
 		"look": await _look(args[1])
 		"models": await _models(args[1])
 		"crowd": await _crowd(args[1])
+		"twist": await _twist(args[1])
 		"neck": await _neck(args[1])
 		"zoom": await _zoom(args[1])
 		"feet": await _feet()
@@ -44,6 +48,8 @@ func _ready() -> void:
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
 	Save.close()
 	_delete_folder(Save.folder)
+	if FileAccess.file_exists(Settings.path):
+		DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed else 0)
 
 
@@ -450,6 +456,50 @@ func _neck(folder: String) -> void:
 		get_viewport().get_texture().get_image().save_png(folder.path_join("n_%s.png" % view[0]))
 
 
+## Running in eight directions while looking at the camera, without and with an attack.
+func _twist(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 205, 0)
+	stage.add_child(sun)
+	var camera := Camera3D.new()
+	camera.fov = 30.0
+	stage.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 4.5, -15), Vector3(0, 0.6, 0))
+	camera.make_current()
+	for attacking: bool in [false, true]:
+		var models: Array[CharacterModel] = []
+		for i in 8:
+			var model := CharacterModel.new()
+			model.position = Vector3(5.2 - i * 1.5, 0, 0)
+			stage.add_child(model)
+			model.build(Items.look("warrior", Items.starting_equipment("warrior")))
+			models.append(model)
+		var since := 0.0
+		for frame in 200:
+			var delta := get_process_delta_time()
+			since += delta
+			for i in 8:
+				models[i].animate(Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 6.0 * delta, delta, false)
+				if attacking and since > 0.4:
+					models[i].attack("melee", 0.12)
+			if attacking and since > 0.4:
+				since = 0.0
+			await get_tree().process_frame
+		for i in 8:
+			var pose := models[i]._pose
+			if not attacking:
+				_check(absf(pose.twist) <= CharacterModel.CHEST_LIMIT + 0.02, "chest stays within its limit")
+			else:
+				var facing := wrapf(models[i]._rig.rotation.y - PI + pose.twist, -PI, PI)
+				_check(absf(facing) < 0.05, "attack faces the target, off by %.2f" % facing)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("t_%s.png" % ("attack" if attacking else "run")))
+		for model in models:
+			model.queue_free()
+
+
 ## Close-ups of every character in difficult poses.
 func _models(folder: String) -> void:
 	var stage := Node3D.new()
@@ -688,6 +738,22 @@ func _click(pos: Vector2, button: MouseButton) -> void:
 		await _wait(0.08)
 
 
+func _drag(from: Vector2, to: Vector2) -> void:
+	get_viewport().warp_mouse(from)
+	await _wait(0.1)
+	for pressed: bool in [true, false]:
+		var pos := from if pressed else to
+		var event := InputEventMouseButton.new()
+		event.position = pos
+		event.global_position = pos
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _wait(0.1)
+		get_viewport().warp_mouse(to)
+		await _wait(0.15)
+
+
 func _press(action: String) -> void:
 	var event := InputEventAction.new()
 	event.action = action
@@ -746,7 +812,25 @@ func _windows(folder: String) -> void:
 	await _click(Vector2(760, 730), MOUSE_BUTTON_LEFT)
 	_check(inventory.held.is_empty() and world.loot.visible_items.size() == lying + 1, "click outside throws the item away")
 	_check(player._attack_cooldown == 0.0, "clicks in windows do not attack")
-	hud.windows.close()
+	# Dragging by the title, staying on the screen and remembering the place.
+	hud.windows.toggle_sheet()
+	await _wait(0.1)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_sheet.png"))
+	for window: String in ["sheet", "inventory", "stash"]:
+		var from: Vector2 = hud.windows._rect(window).position
+		await _drag(from + Vector2(60, 15), from + Vector2(60, 15) + Vector2(-70 if window != "stash" else 90, 35))
+		var moved: Vector2 = hud.windows._rect(window).position - from
+		_check(moved.distance_to(Vector2(-70 if window != "stash" else 90, 35)) < 12.0, "%s moves with the mouse: %s" % [window, moved])
+	var place: Vector2 = hud.windows._rect("sheet").position
+	await _drag(place + Vector2(60, 15), Vector2(5, 890))
+	var corner: Rect2 = hud.windows._rect("sheet")
+	_check(corner.position.x >= 0 and corner.end.y <= hud.windows.size.y, "window stays on the screen")
+	var written := ConfigFile.new()
+	_check(written.load(Settings.path) == OK and written.get_value("ui", "windows").size() == 3, "positions are saved")
+	_check(written.get_value("ui", "windows").sheet == corner.position, "saved position is the visible one")
+	_check(player._attack_cooldown == 0.0, "dragging does not attack")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_moved.png"))
+	hud.windows.close_all()
 	await _wait(0.2)
 	var label_id := world.loot.nearest(player.global_position, 3.5)
 	inventory.bag.clear()
