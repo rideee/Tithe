@@ -93,6 +93,7 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 
 - Punkty statystyk i drzewko umiejętności, jak w Diablo 2. Na start 9 umiejętności na klasę.
 - Główna cecha daje 1% obrażeń za punkt: siła wojownikowi, zręczność łotrzycy (P). Siła dodaje też pancerz (P).
+- Punkty statystyk i umiejętności można zresetować za darmo w każdej chwili, osobnymi przyciskami. Gra nie ogranicza eksperymentowania.
 - 5 punktów statystyk i 1 punkt umiejętności na poziom (P). Przedmioty wymagają poziomu równego ok. 80% swojego poziomu (P).
 - Zręczność: krytyk i szybkość ataku, bo nie ma celności (P).
 - Żywotność: życie.

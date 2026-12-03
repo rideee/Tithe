@@ -37,7 +37,7 @@ Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, 
 
 ### Known gaps
 
-- Skill tree: only the first place of each branch exists (6 of 18 skills). Points cannot be redistributed.
+- Skill tree: only the first place of each branch exists (6 of 18 skills). Both kinds of points can be reset for free at any time (author's decision).
 - Leap and lunge do not pass over trees and rocks.
 - Waves and the clearing are temporary; random module maps come in step 5. No merchant, so gold has no use.
 - Camp equipment is decoration except the stash. The monk has topics but no quests.

@@ -311,3 +311,4 @@ skill.lunge = Lunge
 skill_text.lunge = Dash through enemies\nand stab with both daggers.
 skill.poison_cloud = Poison Cloud
 skill_text.poison_cloud = Throws a cloud that poisons\neveryone inside.
+build.reset = Reset

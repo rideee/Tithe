@@ -311,3 +311,4 @@ skill.lunge = Doskok
 skill_text.lunge = Przemykasz między wrogami\ni uderzasz oboma sztyletami.
 skill.poison_cloud = Trująca chmura
 skill_text.poison_cloud = Rzucasz chmurę, która zatruwa\nwszystkich w środku.
+build.reset = Resetuj

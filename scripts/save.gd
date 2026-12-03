@@ -235,6 +235,18 @@ func spend_skill(id: String) -> bool:
 	return true
 
 
+## Free and allowed at any time, so players can experiment.
+func reset_stats() -> void:
+	character.build.stats = {}
+	_build_updated()
+
+
+func reset_skills() -> void:
+	character.build.skills = {}
+	character.skill_bar = {}
+	_build_updated()
+
+
 ## Puts a skill on a slot; it leaves the slot where it was before.
 func assign_skill(id: String, action: String) -> void:
 	for other: String in character.skill_bar.keys():

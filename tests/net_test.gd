@@ -3,6 +3,7 @@ extends Main
 ## Binds to 127.0.0.1 only, so it never triggers a firewall prompt.
 
 const PORT := 24599
+const OPEN_GROUND := Rect2(-5, -24, 10, 21)
 const QUIT_FOLDER := "user://test_save_quit"
 
 var _failed := false
@@ -243,15 +244,10 @@ func _solo() -> void:
 
 ## Single-process combat rules: damage, resource, dodge, potion, respawn, enemy AI.
 func _combat() -> void:
+	# The scripted fights need a strip of open ground.
+	Scenery.clear_area = OPEN_GROUND
 	Net.start_solo()
 	await _wait(0.3)
-	# The scripted fights need a strip of open ground.
-	while world.scenery.obstacles.any(func(o: Vector3) -> bool:
-			return absf(o.x) < 4.0 and o.z < -3.0 and o.z > -23.0):
-		Net.leave()
-		await _wait(0.1)
-		Net.start_solo()
-		await _wait(0.3)
 	var combat := world.combat
 	var player := world.local_player()
 	player.global_position = Vector3(0, 0.1, -12)
@@ -1104,6 +1100,7 @@ func _drag(from: Vector2, to: Vector2) -> void:
 
 ## Experience, attributes, requirements and every skill against real enemies.
 func _skills() -> void:
+	Scenery.clear_area = OPEN_GROUND
 	for hero: String in Data.HEROES:
 		for branch: String in Progress.BRANCHES[hero]:
 			_check(Lang.languages.en.has("branch." + branch), "text of branch " + branch)
@@ -1119,12 +1116,6 @@ func _skills() -> void:
 		Save.open(saved)
 		Net.start_solo()
 		await _wait(0.4)
-		while world.scenery.obstacles.any(func(o: Vector3) -> bool: return absf(o.x) < 5.0 and o.z < -3.0 and o.z > -24.0):
-			Net.leave()
-			await _wait(0.1)
-			Save.open(saved)
-			Net.start_solo()
-			await _wait(0.3)
 		var player := world.local_player()
 		var combat := world.combat
 		# Killing gives experience, levels give points.
@@ -1216,6 +1207,16 @@ func _skill_look(folder: String) -> void:
 		_check(Save.character.skill_bar.get("skill_5", "") == id, "key assigns the slot")
 		await _click(hud.windows._plus_rect(0).get_center(), MOUSE_BUTTON_LEFT)
 		_check(Save.character.build.stats.get("strength", 0) == 1, "plus spends a point")
+		get_viewport().get_texture().get_image().save_png(folder.path_join("s_%s_reset.png" % hero))
+		var build: Dictionary = Save.character.build
+		await _click(hud.windows._reset_stats_rect().get_center(), MOUSE_BUTTON_LEFT)
+		_check(build.stats.is_empty() and Progress.free_stat_points(build) == (build.level - 1) * Progress.STAT_POINTS, "reset returns all attribute points")
+		_check(player.build.stats.is_empty() and not build.skills.is_empty(), "host knows, skills are untouched")
+		await _click(hud.windows._reset_skills_rect().get_center(), MOUSE_BUTTON_LEFT)
+		_check(Progress.free_skill_points(build) == build.level and Save.character.skill_bar.is_empty(), "reset returns all skill points")
+		_check(not player.use_skill(id), "forgotten skill cannot be used")
+		for branch: Array in Progress.BRANCHES[hero].values():
+			_check(Save.spend_skill(branch[0]), "skill can be learned again")
 		hud.windows.close_all()
 		for i in 4:
 			var enemy_id := world.combat.spawn_enemy("thug", player.global_position + player.facing() * (2.0 + i * 0.8) + Vector3(i % 2, 0, 0))

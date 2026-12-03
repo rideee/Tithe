@@ -53,6 +53,9 @@ var trees: Array[Dictionary] = []
 ## Places blocked by trees and rocks.
 var obstacles: Array[Vector3] = []
 
+## Tests keep this area (x, z) free of trees and rocks. Empty in the game.
+static var clear_area := Rect2()
+
 static var _materials: Dictionary = {}
 static var _faded_materials: Dictionary = {}
 
@@ -68,7 +71,7 @@ func build(rng: RandomNumberGenerator, half_size: float, camp_radius: float) -> 
 		var turn := rng.randf() * TAU
 		var kind := rng.randf()
 		var variant := rng.randi()
-		if spot.length() < camp_radius + 1.5:
+		if spot.length() < camp_radius + 1.5 or clear_area.has_point(Vector2(spot.x, spot.z)):
 			continue
 		if is_tree:
 			_tree(spot, kind, variant, size, turn)

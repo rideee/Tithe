@@ -431,10 +431,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_change_option(OPTIONS[i])
 				break
 	elif window == "sheet" and button.button_index == MOUSE_BUTTON_LEFT:
+		if _reset_stats_rect().has_point(mouse) and not Save.character.build.stats.is_empty():
+			Save.reset_stats()
+			return
 		for i in Progress.STATS.size():
 			if _plus_rect(i).has_point(mouse):
 				Save.spend_stat(Progress.STATS[i], Progress.STAT_POINTS if button.shift_pressed else 1)
 	elif window == "skills" and button.button_index == MOUSE_BUTTON_LEFT:
+		if _reset_skills_rect().has_point(mouse) and not Save.character.build.skills.is_empty():
+			Save.reset_skills()
+			return
 		var skill := _skill_at(mouse)
 		if not skill.is_empty():
 			Save.spend_skill(skill)
@@ -616,6 +622,23 @@ func _skill_at(mouse: Vector2) -> String:
 			if _skill_rect(branch, place).has_point(mouse):
 				return branches.values()[branch][place]
 	return ""
+
+
+## Away from the plus buttons, to avoid clicking it by mistake.
+func _reset_stats_rect() -> Rect2:
+	var area := _sheet_rect()
+	return Rect2(area.position.x + PAD, area.position.y + 97, 62, 24)
+
+
+func _reset_skills_rect() -> Rect2:
+	var area := _skills_rect()
+	return Rect2(area.get_center().x - 60, area.end.y - 42, 120, 28)
+
+
+func _draw_reset(place: Rect2, mouse: Vector2) -> void:
+	var hovered := place.has_point(mouse)
+	UiStyle.draw_slot(self, place, UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, Color(0.17, 0.135, 0.1, 0.95) if hovered else Color(0.1, 0.085, 0.075, 0.92))
+	_text(Vector2(place.get_center().x, place.get_center().y + 6), Lang.t("build.reset"), TEXT, 16, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _plus_rect(index: int) -> Rect2:
@@ -888,6 +911,8 @@ func _draw_skills(mouse: Vector2) -> void:
 	var points := Progress.free_skill_points(build)
 	_text(Vector2(area.get_center().x, area.position.y + 70), Lang.t("skills.points", {"count": points}),
 			Color("ffcf5a") if points > 0 else HINT, 18, HORIZONTAL_ALIGNMENT_CENTER)
+	if not build.skills.is_empty():
+		_draw_reset(_reset_skills_rect(), mouse)
 	var branches: Dictionary = Progress.BRANCHES[Save.character.hero]
 	for branch in 3:
 		var column := _skill_rect(branch, 0).get_center().x
@@ -924,6 +949,8 @@ func _draw_sheet(mouse: Vector2) -> void:
 			HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	var points := Progress.free_stat_points(build)
 	_text(area.position + Vector2(area.size.x / 2.0, 114), Lang.t("sheet.points", {"count": points}), Color("ffcf5a") if points > 0 else HINT, 17, HORIZONTAL_ALIGNMENT_CENTER)
+	if not build.stats.is_empty():
+		_draw_reset(_reset_stats_rect(), mouse)
 	var hovered_stat := ""
 	for i in Progress.STATS.size():
 		var plus := _plus_rect(i)
