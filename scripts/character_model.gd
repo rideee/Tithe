@@ -30,6 +30,11 @@ const HAIR_STRETCH_FROM := 1.62
 const HAIR_STRETCH := 2.6
 const SHIELD_OFFSET := Vector3(0, 0.14, -0.09)
 const BLADE_LEAN := 0.45
+## One-handed swords and axes: angle of the blade in the fist while carried
+## (standing, running); attacks use the angle of the animations (PI / 2).
+const CARRY_TURN := 0.8
+## Swords turn round their own axis so the edge, not the flat, leads a cut.
+const EDGE_TURN := PI / 2
 const SHIELD_ROTATION := Vector3(0, PI, 0)
 ## Helmet position on the head bone: male, female (whose eyes sit higher).
 const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
@@ -51,6 +56,8 @@ var _ranged_weapon: Node3D
 var _flash_material: StandardMaterial3D
 var _aim_tween: Tween
 var _blade_tween: Tween
+## One-handed swords and axes that change their angle in the fist.
+var _carried_blades: Array[Node3D] = []
 var _run := 0.0
 var _legs_yaw := 0.0
 var _rolling := 0.0
@@ -139,7 +146,11 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_pose.spin_arms = move_toward(_pose.spin_arms, 1.0 if _spin_left > 0.0 else 0.0, delta * 8.0)
 	var swinging := _facing_left > 0.0 or _spin_left > 0.0 or _rolling > 0.0
 	_pose.carry = move_toward(_pose.carry, 0.0 if swinging else 1.0, delta * (12.0 if swinging else 5.0))
-	_pose.run = _run
+	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
+		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
+		for weapon in _carried_blades:
+			weapon.rotation.x = turn
+		_pose.weapon_turn = turn
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
 	_pose.grounded = _rolling <= 0.0
@@ -452,17 +463,22 @@ func _add_weapons(weapon: String) -> void:
 
 
 func _add_worn_weapons(look: Dictionary) -> void:
-	_pose.blade_hands = []
 	_pose.dual = false
+	_carried_blades = []
+	_pose.weapon_turn = PI / 2
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
 		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
-		if model[0] in ["sword", "axe"]:
-			# Leaning forward the blade stays clear of the head while running.
-			_melee_weapons[0].rotation.x = PI / 2 + BLADE_LEAN
-			_pose.weapon_turn = PI / 2 + BLADE_LEAN
-			_pose.blade_hands.append("hand_r")
 		_pose.two_hands = look.get("two_handed", false)
+		if model[0] in ["sword", "axe"]:
+			if _pose.two_hands:
+				# Leaning forward the blade stays clear of the head.
+				_melee_weapons[0].rotation.x = PI / 2 + BLADE_LEAN
+				_pose.weapon_turn = PI / 2 + BLADE_LEAN
+			else:
+				_carried_blades.append(_melee_weapons[0])
+		if model[0] == "sword":
+			_turn_edge(_melee_weapons[0])
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3))
 	if look.has("offhand_model"):
@@ -471,10 +487,11 @@ func _add_worn_weapons(look: Dictionary) -> void:
 		var offhand := _hold("hand_l" if in_hand else "lowerarm_l", model[0], model[1], model[2], model.size() > 3)
 		if model[0] in ["sword", "axe"]:
 			# A second weapon for the warrior.
-			offhand.rotation.x = PI / 2 + BLADE_LEAN
+			_carried_blades.append(offhand)
+			if model[0] == "sword":
+				_turn_edge(offhand)
 			_melee_weapons.append(offhand)
 			_pose.dual = true
-			_pose.blade_hands.append("hand_l")
 		elif model[0] == "bow":
 			_ranged_weapon = offhand
 			_ranged_weapon.visible = _melee_weapons.is_empty()
@@ -482,6 +499,13 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			# Strapped to the outside of the forearm.
 			offhand.position = SHIELD_OFFSET
 			offhand.rotation = SHIELD_ROTATION
+
+
+## Turns the model round the blade (its Y axis); the weapon's own angle stays free.
+func _turn_edge(weapon: Node3D) -> void:
+	for part in weapon.get_children():
+		if part is Node3D:
+			part.rotate_y(EDGE_TURN)
 
 
 func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:

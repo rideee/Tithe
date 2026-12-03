@@ -27,15 +27,6 @@ const SPIN_TWO := {
 ## Where the blades point in the cyclone: outwards, a little ahead.
 const SPIN_BLADES_ONE := {"hand_r": Vector3(-0.9, 0.1, 0.45)}
 const SPIN_BLADES_TWO := {"hand_r": Vector3(-1.0, 0.1, 0.35), "hand_l": Vector3(1.0, 0.1, 0.35)}
-## While running, one-handed blades point ahead and down, away from the body,
-## when the forearm points the middle way of its swing (RUN_FOREARMS).
-const RUN_BLADES := {"hand_r": Vector3(-0.45, -0.3, 0.84), "hand_l": Vector3(0.45, -0.3, 0.84)}
-const RUN_FOREARMS := {"hand_r": Vector3(-0.35, -0.6, 0.7), "hand_l": Vector3(0.35, -0.6, 0.7)}
-## How much the blade follows the swinging forearm: the hand barely turns in the wrist.
-const RUN_FOLLOW := 0.6
-## The carried blade always leans this much down and out, clear of the head and legs.
-const RUN_DOWN := 0.2
-const RUN_OUT := 0.35
 ## Two-handed weapon held ready: the grip in front of the belly (from the chest
 ## bone), the blade up and ahead, both arms reaching for it.
 const TWO_HAND_GRIP := Vector3(-0.04, -0.32, 0.4)
@@ -65,10 +56,6 @@ var dual := false
 var two_hands := false
 ## 1 while not attacking, spinning or rolling: the weapons are carried, not swung.
 var carry := 0.0
-## 0 standing .. 1 running.
-var run := 0.0
-## Hands holding a one-handed sword or axe.
-var blade_hands: Array[String] = []
 ## Turn of the weapon in the right hand around the hand's X axis.
 var weapon_turn := PI / 2
 ## Hand that keeps the aimed weapon level.
@@ -113,18 +100,6 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_point_blades(skeleton, SPIN_BLADES_TWO if dual else SPIN_BLADES_ONE, spin_arms)
 	elif two_hands and aim < 0.5 and guard < 0.01:
 		_hold_with_both(skeleton)
-	elif carry * run > 0.01 and not blade_hands.is_empty():
-		var blades := {}
-		for hand in blade_hands:
-			var bone := skeleton.find_bone(hand)
-			var forearm := skeleton.get_bone_global_pose(bone).origin - skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).origin
-			var swing := Quaternion(RUN_FOREARMS[hand].normalized(), forearm.normalized().rotated(Vector3.UP, -twist))
-			var way: Vector3 = Quaternion.IDENTITY.slerp(swing, RUN_FOLLOW) * RUN_BLADES[hand].normalized()
-			var out := -1.0 if hand == "hand_r" else 1.0
-			way.y = minf(way.y, -RUN_DOWN)
-			way.x = out * maxf(way.x * out, RUN_OUT)
-			blades[hand] = way
-		_point_blades(skeleton, blades, carry * run)
 	if guard > 0.01:
 		for bone_name: String in BLOCK_POSE:
 			var bone := skeleton.find_bone(bone_name)
