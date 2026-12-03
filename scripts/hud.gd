@@ -8,6 +8,7 @@ var loot_labels: LootOverlay
 var bar: ActionBar
 var minimap: Minimap
 var big_map: Minimap
+var chat: Chat
 
 var _info: Label
 var _fps: Label
@@ -87,6 +88,13 @@ func _ready() -> void:
 	overlay.windows = windows
 	minimap.windows = windows
 	big_map.windows = windows
+	chat = Chat.new()
+	chat.windows = windows
+	chat.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Under the windows, so an open window covers the messages.
+	root.add_child(chat)
+	root.move_child(chat, windows.get_index())
+	windows.chat = chat
 
 
 func _process(_delta: float) -> void:

@@ -22,9 +22,17 @@ func _ready() -> void:
 	Settings.camera_pitch = GameCamera.PITCH
 	Settings.camera_distance = GameCamera.DEFAULT_DISTANCE
 	Settings.third_person = false
-	Settings.fps_limit = 0
+	Settings.fps_limited = false
 	Settings.vsync = true
 	Settings.apply_display()
+	# Starting up applied the real settings of the person running the tests: the
+	# clicks of the tests need the window at the base size of the interface.
+	var window := get_window()
+	if DisplayServer.get_name() != "headless":
+		window.mode = Window.MODE_WINDOWED
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		window.content_scale_size = Settings.BASE_SIZE
+		window.size = Settings.BASE_SIZE
 	Settings.hide_helmet = false
 	Settings.keys = Settings.DEFAULT_KEYS.duplicate(true)
 	Settings.apply_keys()
@@ -1329,7 +1337,9 @@ func _legend(folder: String) -> void:
 		var enemy_id := world.combat.spawn_enemy("thug", player.global_position + Vector3(0.6 * i, 0, -5.0 - i * 2.0))
 		await _wait(0.05)
 		world.combat.enemies[enemy_id].set_physics_process(false)
+	# The over the shoulder view, whatever the default view is.
 	Settings.third_person = true
+	Settings.behind_centered = false
 	world.camera.toggle_view()
 	world.camera.toggle_view()
 	player.aim_override = null
@@ -1494,18 +1504,36 @@ func _windows(folder: String) -> void:
 	_check(Save.stash.size() == stored + 1, "right click stores an item while the stash is open")
 	await _click(hud.windows._stash_cell_rect(0).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Save.stash.size() == stored, "click takes it from the stash")
-	# Esc pauses the solo game, the middle button turns the camera, codes open the tools.
+	# Esc pauses the solo game, the middle button turns the camera, the chat unlocks the tools.
 	hud.windows.toggle_options()
 	await _wait(0.15)
 	_check(get_tree().paused, "options pause the solo game")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_esc.png"))
-	await _click(hud.windows._menu_row("options", "code").get_center(), MOUSE_BUTTON_LEFT)
-	_check(hud.windows._code.has_focus(), "code can be typed")
-	hud.windows._code.text_submitted.emit("wrong")
-	_check(not DevTools.unlocked, "wrong code does nothing")
-	hud.windows._code.text_submitted.emit(" Marvin ")
+	hud.windows.close_all()
+	await _wait(0.1)
+	await _key_press(KEY_ENTER, false)
+	_check(hud.chat.is_typing() and hud.windows.is_typing(), "Enter opens the chat")
+	hud.chat._line.text = "hello there"
+	await _key_press(KEY_ENTER, false)
+	await _wait(0.1)
+	_check(not hud.chat.is_typing(), "Enter sends and closes the chat")
+	var said: Dictionary = hud.chat._messages.back() if not hud.chat._messages.is_empty() else {}
+	_check(said.get("name", "") == Net.players[1].name and said.get("text", "") == "hello there", "message shown with the author")
+	await _key_press(KEY_ENTER, false)
+	hud.chat._line.text = "/ignored"
+	await _key_press(KEY_ESCAPE, false)
+	await _wait(0.1)
+	_check(not hud.chat.is_typing() and not hud.windows.options_open, "Esc closes only the chat")
+	_check(hud.chat._messages.size() == 1, "closed chat sends nothing")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_chat.png"))
+	_check(not DevTools.unlocked, "tools start locked")
+	await _key_press(KEY_ENTER, false)
+	hud.chat._line.text = " /Marvin "
+	await _key_press(KEY_ENTER, false)
+	_check(DevTools.unlocked and hud.chat._messages.back().name == "", "the word unlocks the tools and is not sent")
+	await _key_press(KEY_HOME, false)
 	await _wait(0.15)
-	_check(DevTools.unlocked and hud.windows.dev_open and not get_tree().paused, "code opens the tools")
+	_check(hud.windows.dev_open and not get_tree().paused, "Home opens the tools")
 	var old_level: int = Save.character.build.level
 	await _click(hud.windows._dev_rect(DevTools.ACTIONS.find("level")).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Save.character.build.level == old_level + 1 and hud._banner.visible, "tool gives a level, banner is shown")
@@ -1539,6 +1567,9 @@ func _windows(folder: String) -> void:
 	Save.assign_skill("primary", "attack_primary")
 	_check(player._attack_cooldown == 0.0, "choosing does not attack")
 	# Page controls with real clicks.
+	# Home closed the other windows when it opened the tools.
+	hud.windows.open_stash()
+	await _wait(0.1)
 	var corner_of := func(index: int) -> Vector2:
 		var control: Control = hud.windows._stash_controls.get_child(index)
 		return control.global_position + control.size / 2.0
@@ -1637,23 +1668,59 @@ func _windows(folder: String) -> void:
 	_check(hud.windows.settings_open and not hud.windows.options_open and get_tree().paused, "options have their own window")
 	await _click(hud.windows._menu_row("settings", "display_menu").get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.submenu == "display" and not hud.windows.settings_open and get_tree().paused, "screen settings have their own window")
-	await _click(hud.windows._menu_row("display", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
-	_check(Engine.max_fps == 30, "frame limit is set")
-	await _click(hud.windows._menu_row("display", "fps_limit").get_center(), MOUSE_BUTTON_RIGHT)
-	_check(Engine.max_fps == 0, "frame limit is removed")
+	var windows := hud.windows
+	await _click(windows._check_rect("display", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
+	_check(Engine.max_fps == 60, "frame limit is switched on")
+	var track := windows._slider_rect("display", "fps_limit")
+	await _click(track.position + Vector2(track.size.x * 0.5, 4), MOUSE_BUTTON_LEFT)
+	_check(Engine.max_fps == 140, "slider sets the limit in steps of 10")
+	await _click(windows._fps_field.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	_check(windows._fps_field.visible and windows.is_typing(), "own limit can be typed")
+	windows._fps_field.text = "7a5"
+	windows._fps_field.text_changed.emit("7a5")
+	_check(Engine.max_fps == 75 and windows._fps_field.text == "75", "typed limit wins, only digits")
+	await _click(track.position + Vector2(2, 4), MOUSE_BUTTON_LEFT)
+	_check(Engine.max_fps == 75 and Settings.fps_limit == 140, "slider is inactive while a value is typed")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_display.png"))
+	windows._fps_field.text = ""
+	windows._fps_field.text_changed.emit("")
+	_check(Engine.max_fps == 140, "empty field gives the slider back")
+	await _click(windows._check_rect("display", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
+	_check(Engine.max_fps == 0, "frame limit is removed")
+	await _click(windows._choice_rect("display", "quality", 1).get_center(), MOUSE_BUTTON_LEFT)
+	_check(Settings.quality == 1, "quality button")
+	await _click(windows._choice_rect("display", "quality", 2).get_center(), MOUSE_BUTTON_LEFT)
+	track = windows._slider_rect("display", "render_scale")
+	await _click(track.position + Vector2(track.size.x * 0.6, 4), MOUSE_BUTTON_LEFT)
+	_check(absf(Settings.render_scale - 0.8) < 0.01 and absf(get_window().scaling_3d_scale - 0.8) < 0.01, "3D resolution slider")
+	await _click(track.end, MOUSE_BUTTON_LEFT)
+	_check(windows._resolution_pick.visible and windows._resolution_pick.item_count >= 1, "resolutions listed")
+	await _click(windows._choice_rect("display", "window_mode", 1).get_center(), MOUSE_BUTTON_LEFT)
+	await _wait(0.1)
+	_check(Settings.window_mode == 1 and not windows._resolution_pick.visible, "full screen uses the screen resolution")
+	await _click(windows._choice_rect("display", "window_mode", 0).get_center(), MOUSE_BUTTON_LEFT)
 	await _click(hud.windows._menu_row("display", "back").get_center(), MOUSE_BUTTON_LEFT)
 	await _click(hud.windows._menu_row("settings", "camera_menu").get_center(), MOUSE_BUTTON_LEFT)
-	await _click(hud.windows._menu_row("camera", "view").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._choice_rect("camera", "view", 1).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.third_person and not Settings.behind_centered, "camera window turns on the shoulder view")
-	await _click(hud.windows._menu_row("camera", "view").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._choice_rect("camera", "view", 2).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.third_person and Settings.behind_centered, "then the view with the hero in the middle")
-	await _click(hud.windows._menu_row("camera", "sensitivity").get_center(), MOUSE_BUTTON_RIGHT)
-	_check(absf(Settings.mouse_sensitivity - 0.9) < 0.01, "mouse sensitivity goes down")
+	track = hud.windows._slider_rect("camera", "sensitivity")
+	await _click(track.position + Vector2(track.size.x * 0.7 / 2.8, 4), MOUSE_BUTTON_LEFT)
+	_check(absf(Settings.mouse_sensitivity - 0.9) < 0.01, "mouse sensitivity slider")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = hud.windows._menu_row("camera", "center_tilt").get_center()
+	get_viewport().warp_mouse(wheel.position)
+	await _wait(0.05)
+	Input.parse_input_event(wheel)
+	await _wait(0.1)
+	_check(absf(Settings.center_tilt - 15.0) < 0.01, "wheel moves a slider one step")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_camera.png"))
 	await _click(hud.windows._menu_row("camera", "camera").get_center(), MOUSE_BUTTON_LEFT)
 	_check(absf(Settings.mouse_sensitivity - 1.0) < 0.01, "camera reset restores sensitivity")
-	await _click(hud.windows._menu_row("camera", "view").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._choice_rect("camera", "view", 0).get_center(), MOUSE_BUTTON_LEFT)
 	_check(not Settings.third_person, "and back to the view from above")
 	await _click(hud.windows._menu_row("camera", "back").get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.settings_open and hud.windows.submenu.is_empty(), "back returns to the settings")

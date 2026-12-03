@@ -5,9 +5,9 @@ extends Node3D
 
 const ITEM_CHANCE := 0.06
 const GOLD_CHANCE := 0.22
-const POTION_CHANCE := 0.08
-const TONIC_CHANCE := 0.06
-const SCROLL_CHANCE := 0.04
+const POTION_CHANCE := 0.04
+const TONIC_CHANCE := 0.03
+const SCROLL_CHANCE := 0.02
 const PICKUP_RANGE := 1.6
 const MAX_PICKUPS := 60
 const TAKE_RANGE := 4.0

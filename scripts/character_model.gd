@@ -29,6 +29,7 @@ const NECK_DEPTH := 0.13
 const HAIR_STRETCH_FROM := 1.62
 const HAIR_STRETCH := 2.6
 const SHIELD_OFFSET := Vector3(0, 0.14, -0.09)
+const BLADE_LEAN := 0.45
 const SHIELD_ROTATION := Vector3(0, PI, 0)
 ## Helmet position on the head bone: male, female (whose eyes sit higher).
 const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
@@ -135,6 +136,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 		_backwards = false
 	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
 	_spin_left = maxf(_spin_left - delta, 0.0)
+	_pose.spin_arms = move_toward(_pose.spin_arms, 1.0 if _spin_left > 0.0 else 0.0, delta * 8.0)
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
 	_pose.grounded = _rolling <= 0.0
@@ -450,6 +452,11 @@ func _add_worn_weapons(look: Dictionary) -> void:
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
 		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
+		if model[0] in ["sword", "axe"]:
+			# Leaning forward the blade stays clear of the head while running.
+			_melee_weapons[0].rotation.x = PI / 2 + BLADE_LEAN
+			_pose.weapon_turn = PI / 2 + BLADE_LEAN
+		_pose.two_hands = look.get("two_handed", false)
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3))
 	if look.has("offhand_model"):
@@ -458,7 +465,9 @@ func _add_worn_weapons(look: Dictionary) -> void:
 		var offhand := _hold("hand_l" if in_hand else "lowerarm_l", model[0], model[1], model[2], model.size() > 3)
 		if model[0] in ["sword", "axe"]:
 			# A second weapon for the warrior.
+			offhand.rotation.x = PI / 2 + BLADE_LEAN
 			_melee_weapons.append(offhand)
+			_pose.dual = true
 		elif model[0] == "bow":
 			_ranged_weapon = offhand
 			_ranged_weapon.visible = _melee_weapons.is_empty()

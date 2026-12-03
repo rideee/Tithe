@@ -1,5 +1,5 @@
 class_name DevTools
-## Testing tools, hidden behind a code typed into the options window. They are not
+## Testing tools, unlocked by typing "/" + CODE into the chat. They are not
 ## part of the finished game. Anything that changes the world works for the host only.
 
 const CODE := "marvin"

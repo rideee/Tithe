@@ -10,7 +10,7 @@ const GLOW := Color(1.0, 0.45, 0.12)
 const MODELS := {
 	"sword": ["Sword_Bronze", 1.0, Vector3.ZERO],
 	"dagger": ["Sword_Bronze", 0.48, Vector3.ZERO],
-	"axe": ["Axe_Bronze", 1.05, Vector3(0.035, 0.27, 0)],
+	"axe": ["Axe_Bronze", 1.05, Vector3(-0.015, 0.27, 0)],
 	"shield": ["Shield_Wooden", 1.0, Vector3.ZERO],
 }
 
@@ -18,7 +18,7 @@ const MODELS := {
 static var _tinted: Dictionary = {}
 
 
-## Legendary weapons are darker, glow like embers and shed sparks.
+## Legendary weapons keep their colour, glow faintly and shed sparks; own models come later.
 static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:
 	var root := Node3D.new()
 	if MODELS.has(kind):
@@ -97,10 +97,9 @@ static func _material(original: BaseMaterial3D, tint: Color, legendary := false)
 		copy.metallic = minf(copy.metallic, 0.35)
 		copy.albedo_color = tint
 		if legendary:
-			copy.albedo_color = tint.darkened(0.35).lerp(Color(0.6, 0.38, 0.2), 0.3)
 			copy.emission_enabled = true
 			copy.emission = GLOW
-			copy.emission_energy_multiplier = 0.12
+			copy.emission_energy_multiplier = 0.04
 			copy.rim_enabled = true
 			copy.rim = 0.6
 		_tinted[key] = copy

@@ -10,7 +10,7 @@ const TITLE_HEIGHT := 44.0
 const SHEET_SIZE := Vector2(340, 700)
 const SKILLS_SIZE := Vector2(470, 470)
 const DIALOG_WIDTH := 400.0
-const OPTIONS_WIDTH := 440.0
+const OPTIONS_WIDTH := 520.0
 const KEYS_SIZE := Vector2(600, 136 + 27 * 24)
 const KEY_ROW := 24
 const DOLL_ROWS := 7.1
@@ -27,7 +27,7 @@ const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
 ## Rows of the menu under Esc and of the options; an empty text is a gap.
 const MENUS := {
-	"options": ["resume", "", "settings", "code", "", "leave", "quit"],
+	"options": ["resume", "", "settings", "", "leave", "quit"],
 	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "labels_hold", "", "camera_menu", "display_menu", "map_menu", "keys", "", "defaults", "back"],
 	"camera": ["view", "sensitivity", "", "shoulder_aim", "shoulder_tilt", "", "center_aim", "center_tilt", "", "camera", "back"],
 	"display": ["window_mode", "resolution", "", "fps_limit", "vsync", "", "quality", "render_scale", "", "back"],
@@ -37,10 +37,23 @@ const MENUS := {
 const SUBMENUS := {"camera_menu": "camera", "display_menu": "display", "map_menu": "map"}
 const MENU_TITLES := {"options": "options.title", "settings": "options.settings", "camera": "options.camera_menu",
 		"display": "options.display_menu", "map": "options.map_menu"}
-## Options with a value: left click raises it, right click lowers it.
-const STEPPED := ["view", "sensitivity", "shoulder_aim", "shoulder_tilt", "center_aim", "center_tilt", "window_mode",
-		"resolution", "fps_limit", "quality", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity"]
+## Options set with a slider: [lowest, highest, step]. The field in Settings has the
+## same name unless SLIDER_FIELDS says otherwise. The wheel moves them one step.
+const SLIDERS := {
+	"sensitivity": [0.2, 3.0, 0.1], "shoulder_aim": [0.0, 0.4, 0.01], "shoulder_tilt": [0.0, 40.0, 1.0],
+	"center_aim": [0.0, 0.4, 0.01], "center_tilt": [0.0, 40.0, 1.0], "render_scale": [0.5, 1.0, 0.05],
+	"minimap_opacity": [0.1, 1.0, 0.05], "minimap_dim": [0.1, 1.0, 0.05], "map_opacity": [0.1, 1.0, 0.05],
+	"fps_limit": [30.0, 240.0, 10.0],
+}
+const SLIDER_FIELDS := {"sensitivity": "mouse_sensitivity"}
+const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity"]
+## Options chosen with buttons side by side, and the start of their texts.
+const CHOICES := {"view": ["normal", "shoulder", "center"], "window_mode": ["window", "borderless", "centered"],
+		"quality": ["low", "medium", "high"]}
+const CHOICE_TEXTS := {"view": "options.view_", "window_mode": "options.mode_", "quality": "options.quality_"}
 const MENU_ROW := 42
+## Rows with a slider or buttons: the name above, the control below.
+const TALL_ROW := 68
 const MENU_GAP := 20
 const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps", "vsync", "labels_hold", "minimap", "map_overlay"]
 ## Slot -> position and size in cells within the equipment area.
@@ -63,11 +76,17 @@ var submenu := ""
 var keys_open := false
 var skills_open := false
 var dev_open := false
-var _code: LineEdit
+var chat: Chat
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
 
 var _search: LineEdit
+## Controls of the screen window: list of resolutions and the typed frame limit.
+var _resolution_pick: OptionButton
+var _resolutions: Array[Vector2i] = []
+var _fps_field: LineEdit
+## Slider being dragged: [window, option], [] for none.
+var _sliding: Array = []
 var _sort: OptionButton
 ## Holds the controls of the stash window.
 var _stash_controls: Control
@@ -97,16 +116,84 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UiStyle.theme()
 	_build_stash_controls()
-	_code = LineEdit.new()
-	_code.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_code.placeholder_text = Lang.t("options.code")
-	_code.text_submitted.connect(_try_code)
-	_code.focus_exited.connect(_code.hide)
-	_code.hide()
-	add_child(_code)
+	_build_display_controls()
 	Save.inventory.changed.connect(_refresh_stash)
 	add_child(ItemIcons.new())
 	_update_visibility()
+
+
+func _build_display_controls() -> void:
+	_resolution_pick = OptionButton.new()
+	_resolution_pick.item_selected.connect(_pick_resolution)
+	_resolution_pick.hide()
+	add_child(_resolution_pick)
+	_fps_field = LineEdit.new()
+	_fps_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fps_field.max_length = 4
+	_fps_field.placeholder_text = Lang.t("options.fps_custom")
+	_fps_field.text_changed.connect(_type_fps)
+	_fps_field.text_submitted.connect(func(_text: String) -> void: _fps_field.release_focus())
+	_fps_field.hide()
+	add_child(_fps_field)
+
+
+func _pick_resolution(index: int) -> void:
+	if index >= 0 and index < _resolutions.size():
+		Settings.resolution = _resolutions[index]
+		Settings.apply_display()
+		Settings.save()
+
+
+## Only digits; an empty field gives the slider its say again.
+func _type_fps(text: String) -> void:
+	var digits := ""
+	for c in text:
+		if c >= "0" and c <= "9":
+			digits += c
+	if digits != text:
+		_fps_field.text = digits
+		_fps_field.caret_column = digits.length()
+	Settings.fps_custom = clampi(int(digits), 10, 1000) if not digits.is_empty() else 0
+	Settings.apply_display()
+	Settings.save()
+
+
+## Shows the real controls of the screen window over its rows, unless another window covers them.
+func _place_display_controls() -> void:
+	var shown := submenu == "display" and not _covered("display", _menu_rect("display"))
+	var with_size: bool = Settings.WINDOW_MODES[Settings.window_mode] != "borderless"
+	_resolution_pick.visible = shown and with_size
+	_fps_field.visible = shown
+	if not shown:
+		if _fps_field.has_focus():
+			_fps_field.release_focus()
+		return
+	var row := _menu_row("display", "resolution")
+	_resolution_pick.position = Vector2(row.get_center().x - 20, row.position.y + 2)
+	_resolution_pick.size = Vector2(row.size.x / 2.0 + 14, row.size.y - 4)
+	var sizes := Settings.resolutions()
+	if not Settings.resolution in sizes:
+		sizes.append(Settings.resolution)
+	if sizes != _resolutions:
+		_resolutions = sizes
+		_resolution_pick.clear()
+		for option in sizes:
+			_resolution_pick.add_item("%d × %d" % [option.x, option.y])
+	_resolution_pick.select(_resolutions.find(Settings.resolution))
+	var fps := _menu_row("display", "fps_limit")
+	_fps_field.position = Vector2(fps.end.x - 102, fps.position.y + 2)
+	_fps_field.size = Vector2(80, 30)
+	_fps_field.editable = Settings.fps_limited
+	if not _fps_field.has_focus():
+		_fps_field.text = str(Settings.fps_custom) if Settings.fps_custom > 0 else ""
+
+
+## True when a window raised above the given one overlaps the area.
+func _covered(window: String, area: Rect2) -> bool:
+	for other in _order.slice(_order.find(window) + 1):
+		if _is_window_open(other) and _rect(other).intersects(area):
+			return true
+	return false
 
 
 func _build_stash_controls() -> void:
@@ -219,7 +306,7 @@ func menu_open() -> bool:
 
 
 func is_typing() -> bool:
-	return _search.has_focus() or _page_name.has_focus() or _code.has_focus() or not _capturing.is_empty() or _capture_pause > 0.0
+	return _search.has_focus() or _page_name.has_focus() or _fps_field.has_focus() or (chat != null and chat.is_typing()) or not _capturing.is_empty() or _capture_pause > 0.0
 
 
 ## True when a click belongs to the windows and not to the game world.
@@ -300,7 +387,7 @@ func _choose(option: Dictionary) -> void:
 
 
 ## Esc leaves the key window and the options one step at a time.
-## Home opens the testing tools once their code was typed.
+## Home opens the testing tools once their word was typed in the chat.
 func toggle_dev() -> void:
 	var was_open := dev_open
 	close_all()
@@ -421,17 +508,6 @@ func _input(event: InputEvent) -> void:
 	_capture_pause = 0.25
 
 
-func _try_code(text: String) -> void:
-	_code.hide()
-	if text.strip_edges().to_lower() != DevTools.CODE:
-		show_message(Lang.t("options.wrong_code"))
-		return
-	DevTools.unlocked = true
-	options_open = false
-	dev_open = true
-	_raise("dev")
-
-
 func show_message(text: String) -> void:
 	_message = text
 	_message_left = 3.0
@@ -450,21 +526,17 @@ func _process(delta: float) -> void:
 			Settings.windows[_dragged] = _rect(_dragged).position
 		else:
 			_stop_drag()
-	if not options_open:
-		_code.hide()
-	elif _code.visible:
-		var row := _menu_row("options", "code")
-		_code.position = row.position
-		_code.size = row.size
+	if not _sliding.is_empty():
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and submenu == _sliding[0]:
+			_slide_to(_sliding[0], _sliding[1], get_local_mouse_position().x)
+		else:
+			_end_slide()
 	if stash_open:
 		var area := _stash_rect()
 		_stash_controls.position = area.position + Vector2(PAD, 54)
 		# These controls are drawn above everything, so hide them under other windows.
-		var bar := Rect2(_stash_controls.position, _stash_controls.size)
-		var covered := false
-		for window in _order.slice(_order.find("stash") + 1):
-			covered = covered or (_is_window_open(window) and _rect(window).intersects(bar))
-		_stash_controls.visible = not covered
+		_stash_controls.visible = not _covered("stash", Rect2(_stash_controls.position, _stash_controls.size))
+	_place_display_controls()
 	queue_redraw()
 
 
@@ -489,7 +561,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	_search.release_focus()
 	_page_name.release_focus()
-	_code.release_focus()
+	_fps_field.release_focus()
 	var mouse := button.position
 	var window := _window_at(mouse)
 	if not window.is_empty():
@@ -513,13 +585,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _option_rect(i, options.size()).has_point(mouse):
 				_choose(options[i])
 				break
-	elif MENUS.has(window) and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+	elif MENUS.has(window):
 		for option: String in MENUS[window]:
 			if not option.is_empty() and _menu_row(window, option).has_point(mouse):
-				if button.button_index == MOUSE_BUTTON_LEFT:
-					_change_option(option)
-				elif option in STEPPED:
-					_step_option(option, -1)
+				_click_option(window, option, mouse, button.button_index)
 				break
 	elif window == "dev" and button.button_index == MOUSE_BUTTON_LEFT:
 		for i in DevTools.ACTIONS.size():
@@ -697,18 +766,50 @@ func _option_rect(index: int, count: int) -> Rect2:
 
 
 func _menu_rect(window: String) -> Rect2:
-	var rows: Array = MENUS[window]
-	var gaps := rows.count("")
 	# Under the rows of the Esc menu there is a line about the pause.
-	var panel := Vector2(OPTIONS_WIDTH, 74 + (rows.size() - gaps) * MENU_ROW + gaps * MENU_GAP + (32 if window == "options" else 4))
+	var panel := Vector2(OPTIONS_WIDTH, 74 + _rows_height(MENUS[window]) + (32 if window == "options" else 4))
 	return _placed(window, panel, (size - panel) / 2.0 - Vector2(0, 50))
+
+
+func _row_height(option: String) -> int:
+	if option.is_empty():
+		return MENU_GAP
+	if option == "resolution":
+		# Room for the list of resolutions.
+		return MENU_ROW + 6
+	return TALL_ROW if option in SLIDERS or option in CHOICES else MENU_ROW
+
+
+func _rows_height(rows: Array) -> int:
+	var total := 0
+	for option: String in rows:
+		total += _row_height(option)
+	return total
 
 
 func _menu_row(window: String, option: String) -> Rect2:
 	var area := _menu_rect(window)
-	var before: Array = MENUS[window].slice(0, MENUS[window].find(option))
-	var gaps := before.count("")
-	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + (before.size() - gaps) * MENU_ROW + gaps * MENU_GAP, area.size.x - PAD * 2 - 12, 35)
+	var top := _rows_height(MENUS[window].slice(0, MENUS[window].find(option)))
+	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + top, area.size.x - PAD * 2 - 12, _row_height(option) - 7)
+
+
+## Track of a slider.
+func _slider_rect(window: String, option: String) -> Rect2:
+	var row := _menu_row(window, option)
+	return Rect2(row.position.x + 18, row.position.y + 42, row.size.x - 36, 8)
+
+
+func _choice_rect(window: String, option: String, index: int) -> Rect2:
+	var row := _menu_row(window, option)
+	var count: int = CHOICES[option].size()
+	var width := (row.size.x - 24 - (count - 1) * 6) / count
+	return Rect2(row.position.x + 12 + index * (width + 6), row.position.y + 30, width, 26)
+
+
+## Box that switches the frame limit on and off.
+func _check_rect(window: String, option: String) -> Rect2:
+	var row := _menu_row(window, option)
+	return Rect2(row.position.x + 14, row.position.y + 8, 18, 18)
 
 
 func _dev_area() -> Rect2:
@@ -823,15 +924,6 @@ func _change_option(option: String) -> void:
 			Settings.reset_options()
 			world.camera.distance = GameCamera.DEFAULT_DISTANCE
 			world.send_gear()
-		"code":
-			if DevTools.unlocked:
-				options_open = false
-				dev_open = true
-				_raise("dev")
-			else:
-				_code.text = ""
-				_code.show()
-				_code.grab_focus()
 		"leave":
 			Net.leave()
 			return
@@ -840,62 +932,97 @@ func _change_option(option: String) -> void:
 			Net.leave()
 			get_tree().quit()
 			return
-		_:
-			if option in STEPPED:
-				_step_option(option, 1)
-				return
 	Settings.save()
 
 
-func _step_option(option: String, step: int) -> void:
-	match option:
-		"view":
-			var mode := (2 if Settings.behind_centered else 1) if Settings.third_person else 0
-			var wanted := posmod(mode + step, 3)
-			if wanted == 0:
-				world.camera.toggle_view(Settings.behind_centered)
-			else:
-				world.camera.toggle_view(wanted == 2)
-		"sensitivity": Settings.mouse_sensitivity = clampf(snappedf(Settings.mouse_sensitivity + step * 0.1, 0.1), 0.2, 3.0)
-		"shoulder_aim": Settings.shoulder_aim = clampf(snappedf(Settings.shoulder_aim + step * 0.02, 0.01), 0.0, 0.4)
-		"center_aim": Settings.center_aim = clampf(snappedf(Settings.center_aim + step * 0.02, 0.01), 0.0, 0.4)
-		"shoulder_tilt": Settings.shoulder_tilt = clampf(Settings.shoulder_tilt + step * 2.0, 0.0, 40.0)
-		"center_tilt": Settings.center_tilt = clampf(Settings.center_tilt + step * 2.0, 0.0, 40.0)
-		"fps_limit":
-			var index := Settings.FPS_LIMITS.find(Settings.fps_limit) + step
-			Settings.fps_limit = Settings.FPS_LIMITS[posmod(index, Settings.FPS_LIMITS.size())]
-		"window_mode": Settings.window_mode = posmod(Settings.window_mode + step, Settings.WINDOW_MODES.size())
-		"resolution":
-			var index := Settings.RESOLUTIONS.find(Settings.resolution) + step
-			Settings.resolution = Settings.RESOLUTIONS[posmod(index, Settings.RESOLUTIONS.size())]
-		"quality": Settings.quality = posmod(Settings.quality + step, Settings.QUALITIES.size())
-		"render_scale": Settings.render_scale = clampf(snappedf(Settings.render_scale + step * 0.05, 0.05), 0.5, 1.0)
-		"minimap_opacity": Settings.minimap_opacity = clampf(snappedf(Settings.minimap_opacity + step * 0.05, 0.05), 0.1, 1.0)
-		"minimap_dim": Settings.minimap_dim = clampf(snappedf(Settings.minimap_dim + step * 0.05, 0.05), 0.1, 1.0)
-		"map_opacity": Settings.map_opacity = clampf(snappedf(Settings.map_opacity + step * 0.05, 0.05), 0.1, 1.0)
-	if option in ["fps_limit", "window_mode", "resolution", "quality", "render_scale"]:
+func _click_option(window: String, option: String, mouse: Vector2, button: MouseButton) -> void:
+	if option in SLIDERS:
+		if option == "fps_limit" and mouse.y < _menu_row(window, option).position.y + 30:
+			if button == MOUSE_BUTTON_LEFT:
+				Settings.fps_limited = not Settings.fps_limited
+				Settings.apply_display()
+				Settings.save()
+		elif not _slider_active(option):
+			pass
+		elif button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var step: float = SLIDERS[option][2] * (1.0 if button == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			_set_slider(option, _slider_value(option) + step)
+			_end_slide(option)
+		elif button == MOUSE_BUTTON_LEFT and _slider_rect(window, option).grow_individual(10, 14, 10, 12).has_point(mouse):
+			_sliding = [window, option]
+			_slide_to(window, option, mouse.x)
+	elif option in CHOICES:
+		for i in CHOICES[option].size():
+			if button == MOUSE_BUTTON_LEFT and _choice_rect(window, option, i).has_point(mouse):
+				_choose_value(option, i)
+	elif option != "resolution" and button == MOUSE_BUTTON_LEFT:
+		_change_option(option)
+
+
+func _slider_active(option: String) -> bool:
+	return option != "fps_limit" or (Settings.fps_limited and Settings.fps_custom == 0)
+
+
+func _slider_value(option: String) -> float:
+	return float(Settings.get(SLIDER_FIELDS.get(option, option)))
+
+
+func _set_slider(option: String, value: float) -> void:
+	var limits: Array = SLIDERS[option]
+	value = clampf(snappedf(value, limits[2]), limits[0], limits[1])
+	if option == "fps_limit":
+		Settings.fps_limit = roundi(value)
+	else:
+		Settings.set(SLIDER_FIELDS.get(option, option), value)
+
+
+func _slide_to(window: String, option: String, x: float) -> void:
+	var track := _slider_rect(window, option)
+	var limits: Array = SLIDERS[option]
+	_set_slider(option, lerpf(limits[0], limits[1], clampf((x - track.position.x) / track.size.x, 0.0, 1.0)))
+
+
+## Applies and stores the value once the slider is let go.
+func _end_slide(option: String = "") -> void:
+	if option.is_empty() and not _sliding.is_empty():
+		option = _sliding[1]
+	_sliding = []
+	if option in ["render_scale", "fps_limit"]:
 		Settings.apply_display()
 	Settings.save()
 
 
-## Value shown after the name of an option with steps.
-func _option_value(option: String) -> String:
+func _choice_index(option: String) -> int:
 	match option:
-		"view": return Lang.t("options.view_" + (("center" if Settings.behind_centered else "shoulder") if Settings.third_person else "normal"))
-		"sensitivity": return "%.1f" % Settings.mouse_sensitivity
-		"shoulder_aim": return "%d%%" % roundi(Settings.shoulder_aim * 100.0)
-		"center_aim": return "%d%%" % roundi(Settings.center_aim * 100.0)
-		"shoulder_tilt": return "%d°" % roundi(Settings.shoulder_tilt)
-		"center_tilt": return "%d°" % roundi(Settings.center_tilt)
-		"fps_limit": return str(Settings.fps_limit) if Settings.fps_limit > 0 else Lang.t("options.no_limit")
-		"window_mode": return Lang.t("options.mode_" + str(Settings.WINDOW_MODES[Settings.window_mode]))
-		"resolution": return "%d × %d" % [Settings.resolution.x, Settings.resolution.y]
-		"quality": return Lang.t("options.quality_" + str(Settings.QUALITIES[Settings.quality]))
-		"render_scale": return "%d%%" % roundi(Settings.render_scale * 100.0)
-		"minimap_opacity": return "%d%%" % roundi(Settings.minimap_opacity * 100.0)
-		"minimap_dim": return "%d%%" % roundi(Settings.minimap_dim * 100.0)
-		"map_opacity": return "%d%%" % roundi(Settings.map_opacity * 100.0)
-	return ""
+		"view": return (2 if Settings.behind_centered else 1) if Settings.third_person else 0
+		"window_mode": return Settings.window_mode
+		"quality": return Settings.quality
+	return 0
+
+
+func _choose_value(option: String, index: int) -> void:
+	if index == _choice_index(option):
+		return
+	match option:
+		"view":
+			world.camera.toggle_view(Settings.behind_centered if index == 0 else index == 2)
+		"window_mode": Settings.window_mode = index
+		"quality": Settings.quality = index
+	if option != "view":
+		Settings.apply_display()
+	Settings.save()
+
+
+## Text of the value after the name of a slider.
+func _slider_text(option: String) -> String:
+	if option == "fps_limit":
+		return str(Settings.max_fps()) if Settings.max_fps() > 0 else Lang.t("options.no_limit")
+	var value := _slider_value(option)
+	if option in PERCENT_SLIDERS:
+		return "%d%%" % roundi(value * 100.0)
+	if option.ends_with("_tilt"):
+		return "%d°" % roundi(value)
+	return "%.1f" % value
 
 
 func _rect(window: String) -> Rect2:
@@ -1074,16 +1201,31 @@ func _draw_menu(window: String, mouse: Vector2) -> void:
 			continue
 		var place := _menu_row(window, option)
 		var hovered := place.has_point(mouse)
-		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered else Color(0.1, 0.085, 0.075, 0.9),
+		var plain := not (option in SLIDERS or option in CHOICES or option == "resolution")
+		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered and plain else Color(0.1, 0.085, 0.075, 0.9),
 				UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, 7, 1), place)
 		var text := Lang.t("options." + option)
-		if option == "code" and DevTools.unlocked:
-			text = Lang.t("dev.title")
-		if option in SWITCHES:
-			text += ": " + Lang.t("options.on" if Settings.get(option) else "options.off")
-		elif option in STEPPED:
-			text += ": " + _option_value(option)
-		_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
+		if plain:
+			if option in SWITCHES:
+				text += ": " + Lang.t("options.on" if Settings.get(option) else "options.off")
+			_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
+		elif option in SLIDERS:
+			_draw_slider(window, option, place)
+		elif option in CHOICES:
+			_text(place.position + Vector2(16, 22), text, TEXT, 17)
+			for i in CHOICES[option].size():
+				var button := _choice_rect(window, option, i)
+				var chosen: bool = i == _choice_index(option)
+				var over := button.has_point(mouse)
+				draw_style_box(UiStyle.box(Color(0.36, 0.27, 0.13, 0.95) if chosen else (Color(0.2, 0.16, 0.11, 0.95) if over else Color(0.06, 0.05, 0.045, 0.9)),
+						UiStyle.GOLD if chosen or over else UiStyle.GOLD_DIM, 5, 1), button)
+				_text(Vector2(button.get_center().x, button.position.y + 19), Lang.t(CHOICE_TEXTS[option] + CHOICES[option][i]),
+						Color("fff0c8") if chosen else TEXT, 15, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_text(place.position + Vector2(16, 27), text, TEXT, 17)
+			if Settings.WINDOW_MODES[Settings.window_mode] == "borderless":
+				var native := Lang.t("options.native")
+				_text(Vector2(place.end.x - 16 - UiStyle.text_width(native, 16), place.position.y + 27), native, HINT, 16)
 	if window != "options":
 		return
 	var y := _menu_row("options", "quit").end.y + 25
@@ -1091,6 +1233,32 @@ func _draw_menu(window: String, mouse: Vector2) -> void:
 		_text(Vector2(area.get_center().x, y), Lang.t("pause.paused"), HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	elif Net.is_host():
 		_text(Vector2(area.get_center().x, y), Lang.t("pause.host_warning"), Color("d08a60"), 16, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_slider(window: String, option: String, place: Rect2) -> void:
+	var active := _slider_active(option)
+	var left := 16.0
+	if option == "fps_limit":
+		var box := _check_rect(window, option)
+		draw_style_box(UiStyle.box(Color(0.05, 0.045, 0.04, 0.95), UiStyle.GOLD, 4, 1), box)
+		if Settings.fps_limited:
+			draw_style_box(UiStyle.box(UiStyle.GOLD, Color(0, 0, 0, 0), 2, 0), box.grow(-4))
+		left = 42.0
+	_text(place.position + Vector2(left, 22), Lang.t("options." + option), TEXT, 17)
+	var value := _slider_text(option)
+	# The frame limit has its typed value at the right end.
+	var value_end := place.end.x - (114.0 if option == "fps_limit" else 16.0)
+	_text(Vector2(value_end - UiStyle.text_width(value, 17), place.position.y + 22), value, UiStyle.GOLD, 17)
+	var track := _slider_rect(window, option)
+	var limits: Array = SLIDERS[option]
+	var part := clampf((_slider_value(option) - limits[0]) / (limits[1] - limits[0]), 0.0, 1.0)
+	var fill := UiStyle.GOLD if active else Color(UiStyle.GOLD_DIM, 0.6)
+	draw_style_box(UiStyle.box(Color(0.03, 0.025, 0.02, 0.95), Color(UiStyle.GOLD_DIM, 0.8), 4, 1), track)
+	if part > 0.0:
+		draw_style_box(UiStyle.box(Color(fill, 0.55), Color(0, 0, 0, 0), 4, 0), Rect2(track.position, Vector2(track.size.x * part, track.size.y)))
+	var knob := Vector2(track.position.x + track.size.x * part, track.get_center().y)
+	draw_circle(knob, 8.0, Color(0, 0, 0, 0.6), true, -1.0, true)
+	draw_circle(knob, 6.5, Color("f0dca8") if active else Color("6f665a"), true, -1.0, true)
 
 
 func _draw_dev(mouse: Vector2) -> void:

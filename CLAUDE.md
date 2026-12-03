@@ -24,11 +24,11 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
-| Fixes after the author's playtest (dev15, dev16) | Waiting for the author's opinion |
+| Fixes after the author's playtest (dev15–dev17) | Waiting for the author's opinion |
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior (heavy blow, shield block, second weapon, two-handed weapons) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), aim help near the crosshair, target frame, small map and Tab map, Alt for item names, settings windows for camera, screen/graphics and map, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior (heavy blow, shield block, second weapon, two-handed weapons held in both hands) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter), settings windows for camera, screen/graphics and map with sliders and side-by-side buttons, window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
@@ -38,7 +38,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block, second 
 
 ### Testing tools
 
-`dev_tools.gd`: typing the code (`DevTools.CODE`) into the options window opens them until the game is closed. World changes work only for the host. **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
+`dev_tools.gd`: typing `/` + `DevTools.CODE` in the chat unlocks them until the game is closed, Home opens them. World changes work only for the host. **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
 
 ### Known gaps
 
@@ -47,6 +47,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block, second 
 - Waves and the clearing are temporary; random module maps come in step 5. No merchant, so gold has no use.
 - Camp equipment is decoration except the stash. The monk has topics but no quests.
 - No deleting of characters, ground name filter or shared gold.
+- Later (author's notes): own models for legendary weapons, a new fire explosion animation.
 - Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
 - Enemies avoid single obstacles with rays, no real pathfinding.
@@ -65,7 +66,8 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `ui_style.gd` | Fonts, colours, panels and theme of the whole interface |
 | `action_bar.gd`, `item_windows.gd`, `loot_overlay.gd`, `health_overlay.gd` | Bottom bar; all windows; ground names; health bars |
 | `world.gd`, `scenery.gd`, `fire_light.gd` | World and players; look of the map; campfire |
-| `minimap.gd` | Small map in the corner and the large Tab map (same class) |
+| `minimap.gd` | Minimap in the corner and the large Tab map (same class) |
+| `chat.gd` | Chat for everyone; the host adds the author's name |
 | `player.gd`, `enemy.gd`, `combat.gd` | Hero, enemy AI, host combat |
 | `data.gd` | Balance and enemy looks |
 | `items.gd`, `inventory.gd`, `loot.gd` | Item data and maths; bag and worn gear; ground items and supplies |
@@ -92,7 +94,7 @@ Rules of the code:
 - **Slots:** `Save.character.skill_bar` maps an action to `primary`, `secondary`, a skill id or an empty text.
 - **Camera direction** comes from `Settings.view_yaw()`, never from the constant. The crosshair of the views from behind stands at `GameCamera.aim_point()`, not in the middle. With `Settings.mouse_captured` (view from behind) nothing on the screen may react to the mouse. While solo is paused only the interface runs.
 - **New action:** entry in `Settings.DEFAULT_KEYS` plus an `action.*` text; it appears in the key window by itself.
-- **New option:** a row in `ItemWindows.MENUS` (sub-windows in `SUBMENUS`), values with steps in `STEPPED`, `_step_option` and `_option_value`; field saved in `Settings`. `Settings.apply_display` changes the real window only for the real settings file, so tests set `Settings.path` first.
+- **New option:** a row in `ItemWindows.MENUS` (sub-windows in `SUBMENUS`); numbers go in `SLIDERS`, choices in `CHOICES`, switches in `_change_option`; field saved in `Settings`. `Settings.apply_display` changes the real window only for the real settings file, so tests set `Settings.path` first and put the window back to the base size. Godot cannot list display modes: `Settings.resolutions()` offers common sizes that fit the screen. The centred mode keeps the interface scale (canvas_items) and lowers `scaling_3d_scale`, because integer stretch rounds the interface scale down.
 - **Severed limbs** are boxes that freeze after 1.6 s; otherwise they roll away.
 - **Protocol change:** raise `config/version` in `project.godot`.
 - **3D textures need mipmaps** (default in `project.godot`), the campfire has no specular and hair is matt on purpose: otherwise surfaces glitter.

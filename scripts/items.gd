@@ -390,6 +390,8 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 			if equipment[slot].rarity == Rarity.UNIQUE:
 				model.append(true)
 			result[slot + "_model"] = model
+	if equipment.has("weapon") and two_handed(equipment.weapon):
+		result.two_handed = true
 	return result
 
 

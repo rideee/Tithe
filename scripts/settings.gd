@@ -9,15 +9,25 @@ const DEFAULT_KEYS := {
 	"skill_1": ["Q", ""], "skill_2": ["E", ""], "skill_3": ["R", ""],
 	"skill_4": ["Z", ""], "skill_5": ["X", ""], "skill_6": ["C", ""],
 	"potion": ["1", ""], "tonic": ["2", ""], "interact": ["F", ""],
-	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["T", ""],
+	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["B", ""],
 	"map": ["Tab", ""], "labels": ["Alt", ""], "view": ["F9", ""], "view_center": ["F10", ""], "reset_camera": ["F11", ""],
 }
 ## Window modes: window, full screen without borders, exclusive full screen.
-const WINDOW_MODES := ["window", "borderless", "fullscreen"]
-const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+## "centered": full screen without a frame, the picture at the chosen size in the middle.
+const WINDOW_MODES := ["window", "borderless", "centered"]
+## Common sizes; the list offered is the ones that fit the screen, plus the screen itself.
+## Godot cannot ask the system for its display modes.
+const COMMON_SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1366, 768), Vector2i(1440, 900),
+		Vector2i(1600, 900), Vector2i(1680, 1050), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1080),
+		Vector2i(2560, 1440), Vector2i(2560, 1600), Vector2i(3440, 1440), Vector2i(3840, 1080), Vector2i(3840, 1600),
+		Vector2i(3840, 2160), Vector2i(5120, 1440), Vector2i(5120, 2160)]
+## Size of the project's base interface, see project.godot.
+const BASE_SIZE := Vector2i(1600, 900)
 const QUALITIES := ["low", "medium", "high"]
 ## 0 = no limit.
-const FPS_LIMITS: Array[int] = [0, 30, 60, 75, 90, 120, 144, 165, 240]
+const FPS_MIN := 30
+const FPS_MAX := 240
+const FPS_STEP := 10
 const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 
 ## Lets the world switch fog and shading for the chosen quality.
@@ -44,14 +54,14 @@ var camera_pitch := GameCamera.PITCH
 var camera_distance := GameCamera.DEFAULT_DISTANCE
 ## View from behind the hero, aimed with the mouse: over the shoulder, or with the
 ## hero in the middle and the crosshair above the head.
-var third_person := false
-var behind_centered := false
+var third_person := true
+var behind_centered := true
 var mouse_sensitivity := 1.0
 ## Each view from behind: crosshair raised by this part of the screen height, and
 ## the camera tilted down by this many degrees.
 var shoulder_aim := 0.0
 var shoulder_tilt := 0.0
-var center_aim := 0.2
+var center_aim := 0.12
 var center_tilt := 14.0
 ## Names of items on the ground: Alt switches them, or (hold) they show only while Alt is held.
 var labels_hold := false
@@ -73,7 +83,10 @@ var render_scale := 1.0
 ## Not saved: direction of the view from behind, and whether the mouse turns it now.
 var behind_yaw := GameCamera.YAW
 var mouse_captured := false
-var fps_limit := 0
+## Frame limit: on or off, the value of the slider and a typed value (0 = none) that wins.
+var fps_limited := false
+var fps_limit := 60
+var fps_custom := 0
 var vsync := true
 ## Window name -> position of its corner, for windows moved by the player.
 var windows: Dictionary = {}
@@ -113,7 +126,7 @@ func _load() -> void:
 	mouse_sensitivity = clampf(_finite(cfg.get_value("ui", "mouse_sensitivity", mouse_sensitivity), 1.0), 0.2, 3.0)
 	shoulder_aim = clampf(_finite(cfg.get_value("ui", "shoulder_aim", shoulder_aim), 0.0), 0.0, 0.4)
 	shoulder_tilt = clampf(_finite(cfg.get_value("ui", "shoulder_tilt", shoulder_tilt), 0.0), 0.0, 40.0)
-	center_aim = clampf(_finite(cfg.get_value("ui", "center_aim", center_aim), 0.2), 0.0, 0.4)
+	center_aim = clampf(_finite(cfg.get_value("ui", "center_aim", center_aim), 0.12), 0.0, 0.4)
 	center_tilt = clampf(_finite(cfg.get_value("ui", "center_tilt", center_tilt), 14.0), 0.0, 40.0)
 	labels_hold = bool(cfg.get_value("ui", "labels_hold", labels_hold))
 	minimap = bool(cfg.get_value("ui", "minimap", minimap))
@@ -123,12 +136,16 @@ func _load() -> void:
 	map_opacity = clampf(_finite(cfg.get_value("ui", "map_opacity", map_opacity), 0.75), 0.1, 1.0)
 	window_mode = clampi(int(_finite(cfg.get_value("display", "window_mode", window_mode), 0)), 0, WINDOW_MODES.size() - 1)
 	var size: Variant = cfg.get_value("display", "resolution", resolution)
-	resolution = size if size is Vector2i and size in RESOLUTIONS else Vector2i(1600, 900)
+	resolution = size if size is Vector2i and size.x >= 640 and size.y >= 480 and size.x <= 7680 and size.y <= 4320 else BASE_SIZE
 	quality = clampi(int(_finite(cfg.get_value("display", "quality", quality), 2)), 0, QUALITIES.size() - 1)
 	render_scale = clampf(_finite(cfg.get_value("display", "render_scale", render_scale), 1.0), 0.5, 1.0)
 	vsync = bool(cfg.get_value("ui", "vsync", vsync))
 	var limit: Variant = cfg.get_value("ui", "fps_limit", fps_limit)
-	fps_limit = limit if limit is int and limit in FPS_LIMITS else 0
+	var old_limit: bool = limit is int and limit > 0
+	fps_limited = bool(cfg.get_value("ui", "fps_limited", old_limit))
+	fps_limit = clampi(snappedi(limit, FPS_STEP), FPS_MIN, FPS_MAX) if old_limit else 60
+	var custom: Variant = cfg.get_value("ui", "fps_custom", 0)
+	fps_custom = clampi(custom, 0, 1000) if custom is int else 0
 	var saved: Variant = cfg.get_value("ui", "windows", {})
 	if saved is Dictionary:
 		for window: Variant in saved:
@@ -177,6 +194,8 @@ func save() -> void:
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("ui", "vsync", vsync)
 	cfg.set_value("ui", "fps_limit", fps_limit)
+	cfg.set_value("ui", "fps_limited", fps_limited)
+	cfg.set_value("ui", "fps_custom", fps_custom)
 	cfg.set_value("ui", "windows", windows)
 	for action: String in keys:
 		cfg.set_value("keys", action, keys[action])
@@ -197,7 +216,7 @@ func reset_camera() -> void:
 	mouse_sensitivity = 1.0
 	shoulder_aim = 0.0
 	shoulder_tilt = 0.0
-	center_aim = 0.2
+	center_aim = 0.12
 	center_tilt = 14.0
 	save()
 
@@ -208,8 +227,8 @@ func reset_options() -> void:
 	hide_helmet = false
 	show_numbers = false
 	show_fps = false
-	third_person = false
-	behind_centered = false
+	third_person = true
+	behind_centered = true
 	labels_hold = false
 	labels_shown = true
 	minimap = true
@@ -217,10 +236,12 @@ func reset_options() -> void:
 	minimap_dim = 0.45
 	map_overlay = true
 	map_opacity = 0.75
-	fps_limit = 0
+	fps_limited = false
+	fps_limit = 60
+	fps_custom = 0
 	vsync = true
 	window_mode = 0
-	resolution = Vector2i(1600, 900)
+	resolution = BASE_SIZE
 	quality = 2
 	render_scale = 1.0
 	apply_display()
@@ -228,14 +249,44 @@ func reset_options() -> void:
 	reset_camera()
 
 
+## Frames per second the game may draw, 0 = no limit.
+func max_fps() -> int:
+	if not fps_limited:
+		return 0
+	return fps_custom if fps_custom > 0 else fps_limit
+
+
+## Sizes offered for the window and the picture in the middle, largest first.
+func resolutions() -> Array[Vector2i]:
+	var screen := DisplayServer.screen_get_size() if DisplayServer.get_name() != "headless" else Vector2i(1920, 1080)
+	var result: Array[Vector2i] = [screen]
+	for option in COMMON_SIZES:
+		if option.x <= screen.x and option.y <= screen.y and option != screen:
+			result.append(option)
+	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x * a.y > b.x * b.y or (a.x * a.y == b.x * b.y and a.x > b.x))
+	return result
+
+
 func apply_display() -> void:
-	Engine.max_fps = fps_limit
+	Engine.max_fps = max_fps()
 	if DisplayServer.get_name() == "headless":
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	var window := get_window()
+	# Share of the screen's pixels the 3D picture is computed at.
+	var picture := 1.0
 	# Tests run in their own window and keep it.
 	if path == "user://settings.cfg":
+		var centered: bool = WINDOW_MODES[window_mode] == "centered"
+		# The picture in the middle keeps the shape of the chosen resolution and fills
+		# the height of the screen, the sides stay black. The 3D picture is computed
+		# at the chosen resolution, the interface stays sharp.
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if centered else Window.CONTENT_SCALE_ASPECT_EXPAND
+		window.content_scale_size = Vector2i(roundi(resolution.x * float(BASE_SIZE.y) / resolution.y), BASE_SIZE.y) if centered else BASE_SIZE
+		if centered:
+			var screen := Vector2(DisplayServer.screen_get_size(window.current_screen))
+			var shown := minf(screen.x / window.content_scale_size.x, screen.y / window.content_scale_size.y) * BASE_SIZE.y
+			picture = clampf(resolution.y / shown, 0.25, 1.0)
 		match WINDOW_MODES[window_mode]:
 			"window":
 				if window.mode != Window.MODE_WINDOWED:
@@ -245,10 +296,12 @@ func apply_display() -> void:
 				if window.size != wanted:
 					window.size = wanted
 					window.position = screen.position + (screen.size - wanted) / 2
-			"borderless": window.mode = Window.MODE_FULLSCREEN
-			"fullscreen": window.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
-	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if render_scale < 0.99 and quality == 2 else Viewport.SCALING_3D_MODE_BILINEAR
-	window.scaling_3d_scale = render_scale
+			"borderless", "centered":
+				if window.mode != Window.MODE_FULLSCREEN:
+					window.mode = Window.MODE_FULLSCREEN
+	var scale := render_scale * picture
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if scale < 0.99 and quality == 2 else Viewport.SCALING_3D_MODE_BILINEAR
+	window.scaling_3d_scale = scale
 	window.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][quality], quality > 0)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
