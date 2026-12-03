@@ -6,6 +6,8 @@ Mroczny hack and slash 3D w Godot 4, do gry solo i w co-opie do 4 osób.
 
 Projekt gry: [docs/projekt-gry.md](docs/projekt-gry.md). **Uwaga: zdradza fabułę i oba finały.**
 
+Stan prac, budowa kodu i zasady: [CLAUDE.md](CLAUDE.md).
+
 ## Uruchomienie
 
 Potrzebny jest Godot 4.7.2. Zaimportuj `project.godot` w Godocie i naciśnij F5.

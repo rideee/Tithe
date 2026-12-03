@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: wersja 0.1 w budowie, krok 1 gotowy, krok 2 czeka na sprawdzenie przez autora.
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1 i 2 działają, następny jest krok 3. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -258,7 +258,7 @@ npc.mnich.powitanie = Pokój z tobą, {gracz}.
 Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymczasowy boss. Łup, ekwipunek, wspólna skrzynka z prostym sortowaniem, zapis i co-op.
 
 1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, sprawdzone lokalnie w 4 osoby)
-2. Walka obu klas i pierwsi wrogowie (zrobione, czeka na sprawdzenie w grze)
+2. Walka obu klas i pierwsi wrogowie (działa, poprawione po uwagach autora, balans do oceny)
 3. Łup, ekwipunek, skrzynka i zapis
 4. Poziomy, statystyki i pierwsze umiejętności
 5. Losowe mapy, obóz i handlarz
