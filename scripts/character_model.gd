@@ -9,6 +9,8 @@ const RUN_SPEED := 5.5
 const ROLL_TIME := 0.5
 ## Attack clips and the moment when the blow lands, measured from the files.
 const FAST_ATTACKS := [["Sword_Regular_A", 0.25], ["Sword_Regular_B", 0.27]]
+## Stabs with the left and the right hand.
+const THRUSTS := [["Punch_Jab", 0.2], ["Punch_Cross", 0.3]]
 const SLOW_ATTACK := ["Sword_Attack", 0.38]
 const SLOW_WINDUP := 0.25
 const MAX_CLIP_SPEED := 2.5
@@ -47,6 +49,7 @@ var _melee_weapons: Array[Node3D] = []
 var _ranged_weapon: Node3D
 var _flash_material: StandardMaterial3D
 var _aim_tween: Tween
+var _blade_tween: Tween
 var _run := 0.0
 var _legs_yaw := 0.0
 var _rolling := 0.0
@@ -155,7 +158,7 @@ func attack(type: String, windup: float) -> void:
 	if _fallen:
 		return
 	_facing_left = windup + 0.35
-	var ranged := type != "melee"
+	var ranged := type not in ["melee", "thrust"]
 	if _ranged_weapon and not _melee_weapons.is_empty():
 		_ranged_weapon.visible = ranged
 		for weapon in _melee_weapons:
@@ -171,6 +174,9 @@ func attack(type: String, windup: float) -> void:
 	_aim_tween.tween_property(_pose, "aim", 0.0, 0.05)
 	_combo += 1
 	var clip: Array = SLOW_ATTACK if windup >= SLOW_WINDUP else FAST_ATTACKS[_combo % FAST_ATTACKS.size()]
+	if type == "thrust":
+		clip = THRUSTS[_combo % THRUSTS.size()]
+		_point_blades(windup)
 	var impact: float = clip[1]
 	var pace := minf(impact / windup, MAX_CLIP_SPEED)
 	_action.animation = clip[0]
@@ -179,6 +185,19 @@ func attack(type: String, windup: float) -> void:
 	_tree["parameters/action_seek/seek_request"] = maxf(impact - windup * pace, 0.0)
 	_tree["parameters/action_speed/scale"] = pace
 	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+
+
+## For a stab the blades point along the fists instead of across them.
+func _point_blades(windup: float) -> void:
+	if _blade_tween:
+		_blade_tween.kill()
+	_blade_tween = create_tween().set_parallel(true)
+	for weapon in _melee_weapons:
+		_blade_tween.tween_property(weapon, "rotation:x", 0.15, windup * 0.6)
+	_blade_tween.chain().tween_interval(0.22)
+	_blade_tween.chain()
+	for weapon in _melee_weapons:
+		_blade_tween.tween_property(weapon, "rotation:x", PI / 2, 0.15)
 
 
 func flash(color := Color(1, 0.9, 0.8, 0.12), time := 0.12) -> void:

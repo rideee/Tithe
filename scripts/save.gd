@@ -7,8 +7,11 @@ extends Node
 
 ## Level, points or skills of the character changed.
 signal build_changed
+signal leveled_up(level: int)
 
 const SAVE_DELAY := 1.0
+const ATTACKS := ["primary", "secondary"]
+const DEFAULT_BAR := {"attack_primary": "primary", "attack_secondary": "secondary"}
 const LOCK_REFRESH := 2.0
 const LOCK_EXPIRES := 7.0
 const DAILY_COPIES := 5
@@ -209,6 +212,7 @@ func add_xp(amount: float) -> void:
 		build.level += 1
 	if build.level > before:
 		_build_updated()
+		leveled_up.emit(build.level)
 	mark_dirty()
 
 
@@ -228,7 +232,7 @@ func spend_skill(id: String) -> bool:
 	if not id in character.skill_bar.values():
 		# A new skill goes to the first free slot.
 		for i in 6:
-			if not character.skill_bar.has("skill_%d" % (i + 1)):
+			if character.skill_bar.get("skill_%d" % (i + 1), "") == "":
 				character.skill_bar["skill_%d" % (i + 1)] = id
 				break
 	_build_updated()
@@ -243,17 +247,56 @@ func reset_stats() -> void:
 
 func reset_skills() -> void:
 	character.build.skills = {}
-	character.skill_bar = {}
+	var bar: Dictionary = character.skill_bar
+	for action: String in bar:
+		if bar[action] not in ATTACKS:
+			bar[action] = ""
+	for action: String in DEFAULT_BAR:
+		# Nobody should be left without any attack.
+		if bar.get(action, "") == "" and not DEFAULT_BAR[action] in bar.values():
+			bar[action] = DEFAULT_BAR[action]
 	_build_updated()
 
 
-## Puts a skill on a slot; it leaves the slot where it was before.
+## Puts a skill or attack on a slot. If it was on another slot, they swap places.
 func assign_skill(id: String, action: String) -> void:
-	for other: String in character.skill_bar.keys():
-		if character.skill_bar[other] == id:
-			character.skill_bar.erase(other)
-	character.skill_bar[action] = id
+	var bar: Dictionary = character.skill_bar
+	var replaced: String = bar.get(action, "")
+	if not id.is_empty():
+		for other: String in bar:
+			if bar[other] == id:
+				bar[other] = replaced
+	bar[action] = id
 	mark_dirty()
+
+
+## Progress from before the testing tools were used, so it can be brought back.
+func remember_before_tools() -> void:
+	if character.before_tools.is_empty():
+		character.before_tools = {"build": character.build.duplicate(true), "xp": character.xp, "gold": character.gold,
+				"skill_bar": character.skill_bar.duplicate()}
+
+
+func restore_before_tools() -> void:
+	var old: Dictionary = character.before_tools
+	if old.is_empty():
+		return
+	character.build = Progress.sanitize(old.get("build"), character.hero)
+	character.xp = maxf(float(old.get("xp", 0.0)), 0.0)
+	character.gold = maxi(int(old.get("gold", 0)), 0)
+	character.skill_bar = _clean_bar(old.get("skill_bar"))
+	character.before_tools = {}
+	_build_updated()
+
+
+func _clean_bar(raw: Variant) -> Dictionary:
+	var bar := DEFAULT_BAR.duplicate()
+	if raw is Dictionary:
+		for action: Variant in raw:
+			var id: Variant = raw[action]
+			if action is String and id is String and (id == "" or id in ATTACKS or character.build.skills.has(id)):
+				bar[action] = id
+	return bar
 
 
 func _build_updated() -> void:
@@ -381,11 +424,8 @@ func _use(new_character: Dictionary, data: Dictionary) -> void:
 	var xp: Variant = data.get("xp")
 	character.xp = maxf(float(xp), 0.0) if (xp is float or xp is int) and is_finite(xp) else 0.0
 	# Action ("skill_1"...) -> skill
-	character.skill_bar = {}
-	if data.get("skill_bar") is Dictionary:
-		for action: Variant in data.skill_bar:
-			if action is String and character.build.skills.has(data.skill_bar[action]):
-				character.skill_bar[action] = data.skill_bar[action]
+	character.skill_bar = _clean_bar(data.get("skill_bar"))
+	character.before_tools = data.before_tools if data.get("before_tools") is Dictionary else {}
 	var source := data.duplicate()
 	source.hero = character.hero
 	inventory = Inventory.new(source)
@@ -401,7 +441,7 @@ func _character_data() -> Dictionary:
 	var data := inventory.to_data()
 	data.name = character.name
 	data.hero = character.hero
-	for key: String in ["gold", "potions", "tonics", "scrolls", "seen", "build", "xp", "skill_bar"]:
+	for key: String in ["gold", "potions", "tonics", "scrolls", "seen", "build", "xp", "skill_bar", "before_tools"]:
 		data[key] = character[key]
 	return data
 

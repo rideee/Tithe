@@ -139,6 +139,10 @@ func play_attack(slot: String, yaw: float) -> void:
 	_model.rotation.y = yaw
 	var windup: float = attack.windup / _pace()
 	_model.attack(attack.type, windup)
+	if attack.type == "thrust":
+		create_tween().tween_callback(func() -> void:
+			Fx.thrust(get_parent(), _visual.global_position, _model.rotation.y, attack.range)
+		).set_delay(windup * 0.7)
 	if attack.type == "melee":
 		create_tween().tween_callback(func() -> void:
 			Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, attack.range, attack.arc)
@@ -178,10 +182,8 @@ func _perform(id: String, yaw: float) -> void:
 				Fx.burst(get_parent(), _visual.global_position, Color("c9a27a"), skill.radius)
 			).set_delay(skill.time)
 		"lunge":
-			_model.attack("melee", skill.time)
-			create_tween().tween_callback(func() -> void:
-				Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, skill.radius, 140.0, 0.2)
-			).set_delay(skill.time)
+			_model.attack("thrust", skill.time)
+			Fx.thrust(get_parent(), _visual.global_position, yaw, skill.range + 1.5, 0.3)
 		"arrows": _model.attack("arrow", 0.15)
 		"cloud": _model.attack("melee", 0.2)
 		"buff": Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 5.0)
@@ -295,23 +297,44 @@ func _handle_actions() -> void:
 		start_portal()
 	if dodging or _dash_left > 0.0 or _attack_cooldown > 0.0:
 		return
-	for action: String in Save.character.skill_bar:
-		# Exact match: Shift+C opens a window and must not trigger C.
-		if Input.is_action_just_pressed(action, true) and use_skill(Save.character.skill_bar[action]):
-			return
-	if mouse_blocked:
-		return
-	for slot: String in ["secondary", "primary"]:
-		var attack: Dictionary = stats[slot]
-		if Input.is_action_pressed("attack_" + slot) and resource >= attack.cost \
-				and not Items.attack_damage(attack, totals).is_empty():
-			_attack_cooldown = attack.cooldown / _pace()
-			_slow_left = attack.windup / _pace() + 0.15
-			# Shown at once; the host confirms with its next vitals update.
-			resource -= attack.cost
-			play_attack(slot, _model.rotation.y)
-			Net.send_request("attack", [slot, _model.rotation.y])
-			return
+	var bar: Dictionary = Save.character.skill_bar
+	var held: Array = bar.keys().filter(func(action: String) -> bool: return Settings.keys.has(action) and _is_slot_pressed(action))
+	# The free basic attack waits until nothing else can be used.
+	for basic: bool in [false, true]:
+		for action: String in held:
+			if (bar[action] == "primary") == basic and _use_slot(bar[action]):
+				return
+
+
+## Testing tools belong to the host's hero.
+func is_testing(tool: String) -> bool:
+	return id == 1 and Net.is_host() and (get_parent() as World).combat.dev.get(tool, false)
+
+
+## Uses whatever is on a slot: one of the two attacks or a skill.
+func _use_slot(content: String) -> bool:
+	if content.is_empty():
+		return false
+	if content not in Save.ATTACKS:
+		return use_skill(content)
+	var attack: Dictionary = stats[content]
+	if resource < attack.cost or Items.attack_damage(attack, totals).is_empty():
+		return false
+	_attack_cooldown = attack.cooldown / _pace()
+	_slow_left = attack.windup / _pace() + 0.15
+	# Shown at once; the host confirms with its next vitals update.
+	resource -= attack.cost
+	play_attack(content, _model.rotation.y)
+	Net.send_request("attack", [content, _model.rotation.y])
+	return true
+
+
+func _is_slot_pressed(action: String) -> bool:
+	var by_mouse: bool = Settings.keys[action].any(func(binding: String) -> bool: return binding.begins_with("Mouse"))
+	if by_mouse and mouse_blocked:
+		return false
+	# Keys need an exact match: Shift+C opens a window and must not trigger C.
+	return Input.is_action_pressed(action, not by_mouse)
 
 
 func can_use(id: String) -> bool:
@@ -326,7 +349,7 @@ func use_skill(id: String) -> bool:
 	if not can_use(id):
 		return false
 	var skill: Dictionary = Progress.SKILLS[id]
-	skill_cooldowns[id] = skill.cooldown
+	skill_cooldowns[id] = 0.0 if is_testing("cooldown") else float(skill.cooldown)
 	_attack_cooldown = 0.3
 	resource -= skill.cost
 	portal_progress = 0.0
@@ -347,7 +370,7 @@ func _simulate(delta: float) -> void:
 	var input := Vector2.ZERO
 	if input_enabled and not downed:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, GameCamera.YAW)
+	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, Settings.camera_yaw)
 
 	if input_enabled and not downed and _dash_left <= 0.0 and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
 		dodging = true
@@ -393,7 +416,7 @@ func _aim() -> void:
 		# Close to eye level the ground is nearly edge-on, so aim by screen direction.
 		var direction := mouse - camera.unproject_position(_visual.global_position + Vector3.UP)
 		if direction.length() > 20.0:
-			_model.rotation.y = GameCamera.YAW + atan2(-direction.x, -direction.y)
+			_model.rotation.y = Settings.camera_yaw + atan2(-direction.x, -direction.y)
 		_aim_point = global_position + facing() * 5.0
 		return
 	# Aim at chest height, where weapons and arrows travel.
@@ -413,7 +436,7 @@ func _adapt_to_zoom() -> void:
 	if camera == null:
 		return
 	var near := camera.closeness()
-	_light.position = Vector3(0, 3.5, 0).lerp(Vector3(0, 2.2, 2.6).rotated(Vector3.UP, GameCamera.YAW - 0.5), near)
+	_light.position = Vector3(0, 3.5, 0).lerp(Vector3(0, 2.2, 2.6).rotated(Vector3.UP, Settings.camera_yaw - 0.5), near)
 
 
 func _build(display_name: String, color: Color) -> void:

@@ -15,6 +15,8 @@ func _ready() -> void:
 	Settings.windows = {}
 	Settings.show_numbers = false
 	Settings.show_fps = false
+	Settings.camera_yaw = GameCamera.YAW
+	Settings.camera_pitch = GameCamera.PITCH
 	Settings.hide_helmet = false
 	Settings.keys = Settings.DEFAULT_KEYS.duplicate(true)
 	Settings.apply_keys()
@@ -50,6 +52,7 @@ func _ready() -> void:
 				_check(Save.inventory.equipment.size() == raw.equipment.size(), "all worn items are kept")
 				_check(Save.inventory.bag.size() == raw.bag.size() + (0 if raw.get("held", {}).is_empty() else 1), "all bag items are kept")
 				print("%s: level %d, worn %d, bag %d, stash %d" % [saved.hero, Save.character.build.level, Save.inventory.equipment.size(), Save.inventory.bag.size(), Save.stash.size()])
+		"thrust": await _thrust(args[1])
 		"skill_look": await _skill_look(args[1])
 		"quit_write": await _quit_write()
 		"quit_check":
@@ -1007,7 +1010,11 @@ func _items() -> void:
 	world.combat._vitals[1].healing = 0.0
 	world.combat._vitals[1].life = 30.0
 	await _wait(0.5)
-	_check(player.life > 30.1 and player.life < 34.0, "life slowly regenerates, got %.1f" % player.life)
+	_check(absf(player.life - 30.0) < 0.1, "no free regeneration, got %.1f" % player.life)
+	world.combat._vitals[1].totals.life_regen = 4.0
+	await _wait(0.5)
+	_check(player.life > 31.0 and player.life < 34.0, "regeneration from items works, got %.1f" % player.life)
+	world.combat._vitals[1].totals.life_regen = 0.0
 	var leecher: Dictionary = world.combat._vitals[1].totals
 	leecher.life_leech = 10.0
 	leecher.resource_on_hit = 5.0
@@ -1048,7 +1055,7 @@ func _items() -> void:
 	Net.send_request("respawn", [])
 	for i in 200:
 		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
-	_check(world.loot.visible_items.size() > 35, "enemies drop items")
+	_check(world.loot.visible_items.size() > 8 and world.loot.visible_items.size() < 40, "enemies drop some items: %d" % world.loot.visible_items.size())
 	for junk: Array in [[], [1, 2], [{}, "x"], [{"head": {"base": "hood", "rarity": 0, "level": 1, "known": 3}}, true], ["x"], [NAN], [-5], [{}]]:
 		for request: String in ["take", "drop", "gear", "portal_use"]:
 			if request != "gear" or not junk.is_empty():
@@ -1130,14 +1137,14 @@ func _skills() -> void:
 		var life: float = player.totals.max_life
 		Save.spend_stat("vitality", 5)
 		await _wait(0.1)
-		_check(absf(player.totals.max_life - life - 15.0) < 0.1, "vitality gives life")
+		_check(absf(player.totals.max_life - life - 10.0) < 0.1, "vitality gives life")
 		var damage: float = Items.attack_damage(player.stats.primary, player.totals)[0]
 		Save.spend_stat(Data.HEROES[hero].main_stat, 10)
 		await _wait(0.1)
 		_check(Items.attack_damage(player.stats.primary, player.totals)[0] > damage * 1.05, "main attribute gives damage")
 		for branch: Array in Progress.BRANCHES[hero].values():
 			_check(Save.spend_skill(branch[0]), "skill is learned")
-		_check(Save.character.skill_bar.size() == 3, "skills go to the bar")
+		_check(Progress.BRANCHES[hero].values().all(func(b: Array) -> bool: return b[0] in Save.character.skill_bar.values()), "skills go to the bar")
 		_check(not Save.spend_skill("lunge" if hero == "warrior" else "leap"), "foreign skills are refused")
 		await _wait(0.2)
 		for branch: Array in Progress.BRANCHES[hero].values():
@@ -1167,6 +1174,16 @@ func _skills() -> void:
 				_check(player.buff_left > 5.0 and combat._vitals[1].buff_left > 5.0, "war cry strengthens")
 			else:
 				_check(enemy.life < 5000.0, "%s hurts" % id)
+			if id == "multishot":
+				_check(Progress.arrow_count(1) == 3 and Progress.arrow_count(5) == 7 and Progress.arrow_count(20) == 12, "more arrows with each rank, up to 12")
+			if id == "lunge":
+				# Thrusts pierce a line: those beside it are safe, only three fall to the basic one.
+				for other: Enemy in combat.enemies.values():
+					combat._damage_enemy(other, 99999.0, Vector3.FORWARD, 0.0, 1)
+				for spot: Vector3 in [Vector3(0, 0.1, -11.2), Vector3(0.1, 0.1, -11.7), Vector3(0, 0.1, -12.2), Vector3(0, 0.1, -12.6), Vector3(1.6, 0.1, -11.5)]:
+					combat.enemies[combat.spawn_enemy("thug", spot)].set_physics_process(false)
+				_check(combat._enemies_in_line(Vector3(0, 0.1, -10), Vector3.FORWARD, 2.6, 0.3, 3).size() == 3, "thrust hits three at most")
+				_check(combat._enemies_in_line(Vector3(0, 0.1, -10), Vector3.FORWARD, 7.0, 0.45, 99).size() == 4, "lunge pierces the line only")
 			if id in ["leap", "lunge"]:
 				_check(player.global_position.z < -14.0, "%s moves the hero: %s" % [id, player.global_position])
 		# The host must refuse what was not learned, is on cooldown or is nonsense.
@@ -1181,6 +1198,42 @@ func _skills() -> void:
 
 
 ## Screenshots of the skill window, the sheet and every skill in use.
+## Close frames of both dagger stabs, then the turned camera and the level banner.
+func _thrust(folder: String) -> void:
+	Scenery.clear_area = Rect2(-8, 2, 16, 16)
+	Settings.hero = "rogue"
+	Save.open(Save.create_character("Ala", "rogue"))
+	Net.start_solo()
+	await _wait(0.5)
+	var player := world.local_player()
+	player.global_position = Vector3(0, 0.1, 10)
+	player.aim_override = PI * 0.75
+	world.camera.distance = 6.5
+	await _wait(1.5)
+	var sheet := Image.create(1600, 800, false, Image.FORMAT_RGB8)
+	for blow in 2:
+		player.play_attack("primary", PI * 0.75)
+		for frame in 4:
+			await _wait(0.06)
+			var shot := get_viewport().get_texture().get_image()
+			shot.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(shot, Rect2i(shot.get_size() / 2 - Vector2i(200, 200), Vector2i(400, 400)), Vector2i(frame * 400, blow * 400))
+		await _wait(0.6)
+	sheet.save_png(folder.path_join("thrust.png"))
+	world.camera.distance = 12.0
+	Settings.camera_yaw = -2.0
+	Settings.camera_pitch = deg_to_rad(30.0)
+	for i in 3:
+		var enemy_id := world.combat.spawn_enemy("thug", player.global_position + player.facing() * (1.2 + i * 0.6))
+		world.combat.enemies[enemy_id].set_physics_process(false)
+	await _wait(1.0)
+	Save.add_xp(200.0)
+	player._use_slot("primary")
+	await _wait(0.4)
+	_check(world.combat.enemies.values().all(func(e: Enemy) -> bool: return e.life < e.max_life), "stab pierces three enemies")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("turned.png"))
+
+
 func _skill_look(folder: String) -> void:
 	for hero: String in Data.HEROES:
 		Settings.hero = hero
@@ -1213,7 +1266,7 @@ func _skill_look(folder: String) -> void:
 		_check(build.stats.is_empty() and Progress.free_stat_points(build) == (build.level - 1) * Progress.STAT_POINTS, "reset returns all attribute points")
 		_check(player.build.stats.is_empty() and not build.skills.is_empty(), "host knows, skills are untouched")
 		await _click(hud.windows._reset_skills_rect().get_center(), MOUSE_BUTTON_LEFT)
-		_check(Progress.free_skill_points(build) == build.level and Save.character.skill_bar.is_empty(), "reset returns all skill points")
+		_check(Progress.free_skill_points(build) == build.level and Save.character.skill_bar.values().all(func(v: String) -> bool: return v in ["", "primary", "secondary"]), "reset returns all skill points")
 		_check(not player.use_skill(id), "forgotten skill cannot be used")
 		for branch: Array in Progress.BRANCHES[hero].values():
 			_check(Save.spend_skill(branch[0]), "skill can be learned again")
@@ -1302,6 +1355,50 @@ func _windows(folder: String) -> void:
 	_check(Save.stash.size() == stored + 1, "right click stores an item while the stash is open")
 	await _click(hud.windows._stash_cell_rect(0).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Save.stash.size() == stored, "click takes it from the stash")
+	# Esc pauses the solo game, the middle button turns the camera, codes open the tools.
+	hud.windows.toggle_options()
+	await _wait(0.15)
+	_check(get_tree().paused, "options pause the solo game")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_esc.png"))
+	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("code")).get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows._code.has_focus(), "code can be typed")
+	hud.windows._code.text_submitted.emit("wrong")
+	_check(not DevTools.unlocked, "wrong code does nothing")
+	hud.windows._code.text_submitted.emit(" Dziesiecina ")
+	await _wait(0.15)
+	_check(DevTools.unlocked and hud.windows.dev_open and not get_tree().paused, "code opens the tools")
+	var old_level: int = Save.character.build.level
+	await _click(hud.windows._dev_rect(DevTools.ACTIONS.find("level")).get_center(), MOUSE_BUTTON_LEFT)
+	_check(Save.character.build.level == old_level + 1 and hud._banner.visible, "tool gives a level, banner is shown")
+	await _click(hud.windows._dev_rect(DevTools.ACTIONS.find("god")).get_center(), MOUSE_BUTTON_LEFT)
+	world.combat.damage_player(1, 99999.0)
+	_check(not player.downed, "immortality works")
+	await _wait(0.3)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dev.png"))
+	DevTools.run("god", world)
+	DevTools.run("skill_points", world)
+	_check(Progress.free_skill_points(Save.character.build) == old_level + 11, "extra skill points")
+	DevTools.run("restore", world)
+	_check(Save.character.build.level == old_level and Progress.free_skill_points(Save.character.build) == old_level, "changes can be undone")
+	hud.windows.dev_open = false
+	DevTools.unlocked = false
+	var turn := InputEventMouseMotion.new()
+	turn.button_mask = MOUSE_BUTTON_MASK_MIDDLE
+	turn.relative = Vector2(100, -40)
+	world.camera._unhandled_input(turn)
+	_check(absf(Settings.camera_yaw - GameCamera.YAW + 0.6) < 0.01 and Settings.camera_pitch < GameCamera.PITCH, "middle button turns the camera")
+	await _wait(0.1)
+	hud.windows._change_option("camera")
+	_check(Settings.camera_yaw == GameCamera.YAW and Settings.camera_pitch == GameCamera.PITCH, "camera reset")
+	# Choosing what is on a slot by clicking it.
+	await _click(hud.bar._slot_rect(ActionBar.FIRST_SKILL).get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.bar.is_picking(), "click on the LMB slot opens the list")
+	await _wait(0.1)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_picker.png"))
+	await _click(hud.bar._choice_rect(1).get_center(), MOUSE_BUTTON_LEFT)
+	_check(Save.character.skill_bar.attack_primary == "secondary" and Save.character.skill_bar.attack_secondary == "primary", "attacks swap places")
+	Save.assign_skill("primary", "attack_primary")
+	_check(player._attack_cooldown == 0.0, "choosing does not attack")
 	# Page controls with real clicks.
 	var corner_of := func(index: int) -> Vector2:
 		var control: Control = hud.windows._stash_controls.get_child(index)
@@ -1399,15 +1496,15 @@ func _windows(folder: String) -> void:
 	_check(hud.windows.inventory_open and hud.windows.sheet_open and hud.windows.options_open, "bar buttons open windows")
 	_check(player._attack_cooldown == 0.0, "bar buttons do not attack")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_options.png"))
-	await _click(hud.windows._options_row(0).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("hide_helmet")).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.hide_helmet and player.hide_helmet, "option hides the helmet")
-	await _click(hud.windows._options_row(2).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("show_numbers")).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.show_numbers, "numbers are switched on")
-	await _click(hud.windows._options_row(3).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("show_fps")).get_center(), MOUSE_BUTTON_LEFT)
 	await _wait(0.1)
 	_check(Settings.show_fps and hud._fps.visible, "FPS counter is shown")
 	# Key bindings by real key presses, conflicts are resolved.
-	await _click(hud.windows._options_row(4).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("keys")).get_center(), MOUSE_BUTTON_LEFT)
 	var actions := Settings.DEFAULT_KEYS.keys()
 	await _click(hud.windows._key_rect(actions.find("dodge"), 1).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows._capturing == ["dodge", 1] and not player.input_enabled, "waiting for a key")
@@ -1427,7 +1524,7 @@ func _windows(folder: String) -> void:
 	_check(hud.windows.sheet_open != sheet_was, "Shift+C toggles the character sheet")
 	await _key_press(KEY_C, false)
 	_check(hud.windows.sheet_open != sheet_was, "C alone does not")
-	await _click(hud.windows._options_row(5).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("resume")).get_center(), MOUSE_BUTTON_LEFT)
 	_check(not hud.windows.options_open, "return to game closes options")
 	inventory.bag.clear()
 	var unknown := Items.roll(6, rng)
@@ -1453,6 +1550,12 @@ func _windows(folder: String) -> void:
 	var globe := screen.get_region(Rect2i(310, 750, 330, 150))
 	globe.resize(1320, 600, Image.INTERPOLATE_NEAREST)
 	globe.save_png(folder.path_join("w_globe.png"))
+	world.combat.damage_player(1, 99999.0)
+	await _wait(0.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_death.png"))
+	await _click(hud._death._button.global_position + Vector2(40, 20), MOUSE_BUTTON_LEFT)
+	await _wait(0.2)
+	_check(not player.downed and World.in_camp(player.global_position), "button brings the hero back")
 	Net.leave()
 	await _wait(0.3)
 	menu._character_option.select(0)

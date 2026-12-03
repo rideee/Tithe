@@ -26,7 +26,11 @@ const EDGE := Color("5a4a38")
 const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
 ## Rows of the options window; those in SWITCHES are turned on and off.
-const OPTIONS := ["hide_helmet", "gore", "show_numbers", "show_fps", "keys", "resume", "leave", "quit"]
+const OPTIONS := ["resume", "hide_helmet", "gore", "show_numbers", "show_fps", "keys", "camera", "defaults", "code", "leave", "quit"]
+## Rows that begin a new group, set apart by a gap.
+const OPTION_GROUPS := ["hide_helmet", "leave"]
+const OPTION_ROW := 42
+const OPTION_GAP := 22
 const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps"]
 ## Slot -> position and size in cells within the equipment area.
 const DOLL := {
@@ -37,12 +41,15 @@ const DOLL := {
 }
 
 var world: World
+var bar: ActionBar
 var inventory_open := false
 var stash_open := false
 var sheet_open := false
 var options_open := false
 var keys_open := false
 var skills_open := false
+var dev_open := false
+var _code: LineEdit
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
 
@@ -58,7 +65,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "keys", "skills"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "keys", "skills", "dev"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -76,6 +83,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UiStyle.theme()
 	_build_stash_controls()
+	_code = LineEdit.new()
+	_code.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code.placeholder_text = Lang.t("options.code")
+	_code.text_submitted.connect(_try_code)
+	_code.focus_exited.connect(_code.hide)
+	_code.hide()
+	add_child(_code)
 	Save.inventory.changed.connect(_refresh_stash)
 	add_child(ItemIcons.new())
 	_update_visibility()
@@ -182,11 +196,11 @@ func _stored_on(page: int) -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or options_open or keys_open or skills_open or not partner.is_empty()
+	return inventory_open or stash_open or sheet_open or options_open or keys_open or skills_open or dev_open or not partner.is_empty()
 
 
 func is_typing() -> bool:
-	return _search.has_focus() or _page_name.has_focus() or not _capturing.is_empty() or _capture_pause > 0.0
+	return _search.has_focus() or _page_name.has_focus() or _code.has_focus() or not _capturing.is_empty() or _capture_pause > 0.0
 
 
 ## True when a click belongs to the windows and not to the game world.
@@ -199,6 +213,9 @@ func owns_mouse() -> bool:
 
 ## Name of the topmost open window under the mouse, or "".
 func _window_at(mouse: Vector2) -> String:
+	# The list of skills for a slot lies above all windows.
+	if bar and bar.is_picking():
+		return ""
 	for i in range(_order.size() - 1, -1, -1):
 		if _is_window_open(_order[i]) and _rect(_order[i]).has_point(mouse):
 			return _order[i]
@@ -206,7 +223,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "keys": keys_open, "skills": skills_open}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "keys": keys_open, "skills": skills_open, "dev": dev_open}[window]
 
 
 func _raise(window: String) -> void:
@@ -267,6 +284,7 @@ func close_all() -> void:
 	options_open = false
 	keys_open = false
 	skills_open = false
+	dev_open = false
 	_capturing = []
 	partner = {}
 	close()
@@ -307,6 +325,7 @@ func _close_window(window: String) -> void:
 		"sheet": sheet_open = false
 		"options": options_open = false
 		"skills": skills_open = false
+		"dev": dev_open = false
 		"keys":
 			keys_open = false
 			_capturing = []
@@ -351,6 +370,17 @@ func _input(event: InputEvent) -> void:
 	_capture_pause = 0.25
 
 
+func _try_code(text: String) -> void:
+	_code.hide()
+	if text.strip_edges().to_lower() != DevTools.CODE:
+		show_message(Lang.t("options.wrong_code"))
+		return
+	DevTools.unlocked = true
+	options_open = false
+	dev_open = true
+	_raise("dev")
+
+
 func show_message(text: String) -> void:
 	_message = text
 	_message_left = 3.0
@@ -369,6 +399,12 @@ func _process(delta: float) -> void:
 			Settings.windows[_dragged] = _rect(_dragged).position
 		else:
 			_stop_drag()
+	if not options_open:
+		_code.hide()
+	elif _code.visible:
+		var row := _options_row(OPTIONS.find("code"))
+		_code.position = row.position
+		_code.size = row.size
 	if stash_open:
 		var area := _stash_rect()
 		_stash_controls.position = area.position + Vector2(PAD, 54)
@@ -402,6 +438,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	_search.release_focus()
 	_page_name.release_focus()
+	_code.release_focus()
 	var mouse := button.position
 	var window := _window_at(mouse)
 	if not window.is_empty():
@@ -430,6 +467,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _options_row(i).has_point(mouse):
 				_change_option(OPTIONS[i])
 				break
+	elif window == "dev" and button.button_index == MOUSE_BUTTON_LEFT:
+		for i in DevTools.ACTIONS.size():
+			if _dev_rect(i).has_point(mouse):
+				if DevTools.ACTIONS[i] in DevTools.HOST_ONLY and not Net.is_host():
+					show_message(Lang.t("dev.host_only"))
+				else:
+					DevTools.run(DevTools.ACTIONS[i], world)
 	elif window == "sheet" and button.button_index == MOUSE_BUTTON_LEFT:
 		if _reset_stats_rect().has_point(mouse) and not Save.character.build.stats.is_empty():
 			Save.reset_stats()
@@ -594,13 +638,24 @@ func _option_rect(index: int, count: int) -> Rect2:
 
 
 func _options_rect() -> Rect2:
-	var panel := Vector2(OPTIONS_WIDTH, 70 + OPTIONS.size() * 46 + (36 if Net.online and Net.is_host() else 8))
+	var panel := Vector2(OPTIONS_WIDTH, 74 + OPTIONS.size() * OPTION_ROW + OPTION_GROUPS.size() * OPTION_GAP + 32)
 	return _placed("options", panel, (size - panel) / 2.0 - Vector2(0, 50))
 
 
 func _options_row(index: int) -> Rect2:
 	var area := _options_rect()
-	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + index * 46, area.size.x - PAD * 2 - 12, 38)
+	var gaps := OPTION_GROUPS.filter(func(first: String) -> bool: return index >= OPTIONS.find(first)).size()
+	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + index * OPTION_ROW + gaps * OPTION_GAP, area.size.x - PAD * 2 - 12, 35)
+
+
+func _dev_area() -> Rect2:
+	var panel := Vector2(500, 76 + ceili(DevTools.ACTIONS.size() / 2.0) * 42)
+	return _placed("dev", panel, Vector2(size.x - panel.x - 24, 60))
+
+
+func _dev_rect(index: int) -> Rect2:
+	var area := _dev_area()
+	return Rect2(area.position.x + PAD + (index % 2) * 234, area.position.y + 62 + (index / 2) * 42, 228, 35)
 
 
 func _skills_rect() -> Rect2:
@@ -681,6 +736,22 @@ func _change_option(option: String) -> void:
 			keys_open = true
 			_raise("keys")
 		"resume": options_open = false
+		"camera":
+			Settings.reset_camera()
+			world.camera.distance = GameCamera.DEFAULT_DISTANCE
+		"defaults":
+			Settings.reset_options()
+			world.camera.distance = GameCamera.DEFAULT_DISTANCE
+			world.send_gear()
+		"code":
+			if DevTools.unlocked:
+				options_open = false
+				dev_open = true
+				_raise("dev")
+			else:
+				_code.text = ""
+				_code.show()
+				_code.grab_focus()
 		"leave":
 			Net.leave()
 			return
@@ -700,6 +771,7 @@ func _rect(window: String) -> Rect2:
 		"options": return _options_rect()
 		"keys": return _keys_rect()
 		"skills": return _skills_rect()
+		"dev": return _dev_area()
 	return _sheet_rect()
 
 
@@ -759,6 +831,7 @@ func _draw() -> void:
 			"options": _draw_options(pointer)
 			"keys": _draw_keys(pointer)
 			"skills": _draw_skills(pointer)
+			"dev": _draw_dev(pointer)
 		_draw_close(_rect(window), pointer)
 		if not found.is_empty():
 			hovered = found
@@ -865,12 +938,30 @@ func _draw_options(mouse: Vector2) -> void:
 		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered else Color(0.1, 0.085, 0.075, 0.9),
 				UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, 7, 1), place)
 		var text := Lang.t("options." + OPTIONS[i])
+		if OPTIONS[i] == "code" and DevTools.unlocked:
+			text = Lang.t("dev.title")
 		if OPTIONS[i] in SWITCHES:
 			text += ": " + Lang.t("options.on" if Settings.get(OPTIONS[i]) else "options.off")
 		_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
-	var y := _options_row(OPTIONS.size() - 1).end.y + 26
-	if Net.online and Net.is_host():
+	var y := _options_row(OPTIONS.size() - 1).end.y + 25
+	if not Net.online:
+		_text(Vector2(area.get_center().x, y), Lang.t("pause.paused"), HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	elif Net.is_host():
 		_text(Vector2(area.get_center().x, y), Lang.t("pause.host_warning"), Color("d08a60"), 16, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_dev(mouse: Vector2) -> void:
+	_panel(_dev_area(), Lang.t("dev.title"))
+	for i in DevTools.ACTIONS.size():
+		var tool: String = DevTools.ACTIONS[i]
+		var place := _dev_rect(i)
+		var is_on: bool = tool in DevTools.FLAGS and world.combat.dev.get(tool, false)
+		draw_style_box(UiStyle.box(Color(0.12, 0.26, 0.12, 0.95) if is_on else Color(0.1, 0.085, 0.075, 0.95),
+				UiStyle.GOLD if place.has_point(mouse) else UiStyle.GOLD_DIM, 7, 1), place)
+		var text := Lang.t("dev." + tool)
+		if tool in DevTools.FLAGS:
+			text += ": " + Lang.t("options.on" if is_on else "options.off")
+		_text(Vector2(place.get_center().x, place.position.y + 23), text, TEXT, 17, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_keys(mouse: Vector2) -> void:
@@ -979,7 +1070,7 @@ func _draw_sheet(mouse: Vector2) -> void:
 		["crit_damage", "+%d%%" % roundi(Data.BASE_CRIT_DAMAGE + sum.crit_damage)],
 		["life_on_hit", "%d" % roundi(sum.life_on_hit)],
 		["life_leech", "%d%%" % roundi(sum.life_leech)],
-		["life_regen", "%.1f" % (sum.max_life * Data.LIFE_REGEN + sum.life_regen)],
+		["life_regen", "%d" % roundi(sum.life_regen)],
 		["resource_on_hit", "%d" % roundi(sum.resource_on_hit)],
 		["resource_regen", "%d" % roundi(sum.resource_regen + (Data.FOCUS_REGEN * sum.resource_factor if player.stats.resource == "focus" else 0.0))],
 		["speed", "+%d%%" % roundi(sum.speed)],

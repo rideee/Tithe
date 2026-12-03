@@ -16,6 +16,8 @@ static var waves_enabled := true
 var world: World
 var enemies: Dictionary = {}
 var ng_level := 0
+## Testing tools switched on by the host; they only affect the host's hero.
+var dev: Dictionary = {}
 var wave := 0
 
 ## Host only: player id -> health and timers.
@@ -113,12 +115,14 @@ func _update_vitals(delta: float) -> void:
 		v.potion = maxf(v.potion - delta, 0.0)
 		v.tonic = maxf(v.tonic - delta, 0.0)
 		v.buff_left = maxf(v.buff_left - delta, 0.0)
+		if id == 1 and dev.get("resource", false):
+			v.resource = v.totals.max_resource
 		if v.downed:
 			continue
 		if v.healing > 0.0:
 			v.healing -= delta
 			v.life += v.totals.max_life * Data.POTION_HEAL * (1.0 + v.totals.potion / 100.0) / Data.POTION_TIME * delta
-		v.life = minf(v.life + (v.totals.max_life * Data.LIFE_REGEN + v.totals.life_regen) * delta, v.totals.max_life)
+		v.life = minf(v.life + v.totals.life_regen * delta, v.totals.max_life)
 		if hero.resource == "focus":
 			v.resource = minf(v.resource + Data.FOCUS_REGEN * v.totals.resource_factor * delta, v.totals.max_resource)
 		else:
@@ -198,9 +202,15 @@ func _resolve_player_attack(blow: Dictionary) -> void:
 	var damage := Items.attack_damage(attack, v.totals)
 	if damage.is_empty():
 		return
-	var origin := player.sim_position
+	# A lunge is measured from where it began.
+	var origin: Vector3 = blow.get("origin", player.sim_position)
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, blow.yaw)
-	if attack.type != "melee":
+	if attack.type == "thrust":
+		for enemy in _enemies_in_line(origin, forward, attack.range, attack.width, attack.max_hits):
+			_player_hits(enemy, randf_range(damage[0], damage[1]), forward, attack.knockback, player.id)
+			v.resource = minf(v.resource + attack.gain, v.totals.max_resource)
+		return
+	if attack.type == "arrow":
 		_launch(origin + Vector3.UP * 1.1 + forward * 0.5, forward, attack.speed, attack.range,
 				randf_range(damage[0], damage[1]), attack.knockback, player.id)
 		return
@@ -210,6 +220,22 @@ func _resolve_player_attack(blow: Dictionary) -> void:
 			_player_hits(enemy, randf_range(damage[0], damage[1]), direction, attack.knockback, player.id)
 			v.resource = minf(v.resource + attack.gain, v.totals.max_resource)
 			v.fury_hold = Data.FURY_HOLD
+
+
+## The nearest enemies on a narrow line, not behind trees or rocks.
+func _enemies_in_line(origin: Vector3, forward: Vector3, reach: float, width: float, limit: int) -> Array[Enemy]:
+	var wall := _ray(origin + Vector3.UP * 1.1, origin + Vector3.UP * 1.1 + forward * reach)
+	if not wall.is_empty():
+		reach = minf(reach, origin.distance_to(Vector3(wall.position.x, origin.y, wall.position.z)))
+	var found: Array[Enemy] = []
+	for enemy: Enemy in enemies.values():
+		var offset := Vector3(enemy.global_position.x - origin.x, 0, enemy.global_position.z - origin.z)
+		var along := offset.dot(forward)
+		if along > -0.2 and along < reach + 0.35 and (offset - forward * along).length() < width + 0.35:
+			found.append(enemy)
+	found.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return a.global_position.distance_squared_to(origin) < b.global_position.distance_squared_to(origin))
+	return found.slice(0, limit)
 
 
 ## A hero's blow or arrow: may be critical and may heal.
@@ -244,7 +270,7 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 func damage_player(id: int, amount: float) -> void:
 	var player: Player = world.players[id]
 	var v: Dictionary = _vitals[id]
-	if v.downed or player.sim_dodging:
+	if v.downed or player.sim_dodging or (id == 1 and dev.get("god", false)):
 		return
 	v.hit_at = _now()
 	amount *= Items.damage_taken(v.totals.armor, area_level())
@@ -392,10 +418,34 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				v.tonic = Data.POTION_COOLDOWN
 				v.resource = minf(v.resource + v.totals.max_resource * Data.TONIC_POWER, v.totals.max_resource)
 				v.fury_hold = Data.FURY_HOLD
+		"dev":
+			if id == 1 and args.size() == 1 and args[0] is String:
+				_use_dev_tool(args[0])
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
 				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
+
+
+## Testing tools; the request is accepted from the host's own machine only.
+func _use_dev_tool(tool: String) -> void:
+	var here: Vector3 = world.players[1].sim_position
+	match tool:
+		"god", "resource", "cooldown": dev[tool] = not dev.get(tool, false)
+		"spawn":
+			for i in 5:
+				spawn_enemy(["thug", "thug", "knifer", "knifer", "crossbowman"][i], here + Vector3(0, 0.1, 6).rotated(Vector3.UP, i * 0.35 + randf()))
+		"kill":
+			for enemy: Enemy in enemies.values():
+				_damage_enemy(enemy, enemy.life + 1.0, Vector3.ZERO, 0.0, 1)
+		"wave":
+			wave += 5
+			Net.send_event("wave", [wave])
+		"items":
+			var rng := RandomNumberGenerator.new()
+			rng.randomize()
+			for i in 10:
+				world.loot.place(Items.roll(area_level(), rng), here + Vector3(0, 0, 1.6).rotated(Vector3.UP, i * TAU / 10.0), 1)
 
 
 func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool, build: Dictionary) -> void:
@@ -435,7 +485,8 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 	var attack := {} if skill.kind == "buff" else Progress.as_attack(skill_id, rank)
 	if not attack.is_empty() and Items.attack_damage(attack, v.totals).is_empty():
 		return
-	if _now() < v.skill_ready.get(skill_id, 0.0) - 0.08 or v.resource < skill.cost - 2.0:
+	var ready: bool = _now() >= v.skill_ready.get(skill_id, 0.0) - 0.08 or (id == 1 and dev.get("cooldown", false))
+	if not ready or v.resource < skill.cost - 2.0:
 		return
 	v.skill_ready[skill_id] = _now() + skill.cooldown
 	v.resource = maxf(v.resource - skill.cost, 0.0)
@@ -446,12 +497,14 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 		"spin":
 			for i: int in skill.hits:
 				_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": 0.08 + i * 0.18})
-		"leap", "lunge":
+		"leap":
 			_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": skill.time})
+		"lunge":
+			_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": skill.time * 0.6, "origin": from})
 		"arrows":
 			var count := Progress.arrow_count(rank)
 			for i in count:
-				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(skill.angle) * (i - (count - 1) / 2.0), "left": 0.15})
+				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(Progress.arrow_step(rank)) * (i - (count - 1) / 2.0), "left": 0.15})
 		"cloud":
 			var damage := Items.attack_damage(attack, v.totals)
 			_clouds.append({"pos": target, "left": skill.time, "tick": 0.3, "radius": skill.radius, "damage": damage, "owner": id})
@@ -513,7 +566,9 @@ func _on_event(event: String, args: Array) -> void:
 		"level_up":
 			if world.players.has(args[0]):
 				var hero: Player = world.players[args[0]]
-				Fx.text(self, hero.visual_position() + Vector3.UP * 2.6, Lang.t("level_up", {"level": args[1]}), Color("ffd977"))
+				# The local player gets a large banner instead.
+				if args[0] != multiplayer.get_unique_id():
+					Fx.text(self, hero.visual_position() + Vector3.UP * 2.6, Lang.t("level_up", {"level": args[1]}), Color("ffd977"))
 				Fx.burst(self, hero.visual_position(), Color("ffcf60"), 1.6)
 		"player_hit": _show_player_hit(args[0], args[1])
 		"vitals":

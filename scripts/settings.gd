@@ -28,6 +28,9 @@ var hide_helmet := false
 ## Life and resource are always written on the globes.
 var show_numbers := false
 var show_fps := false
+## Chosen with the middle mouse button.
+var camera_yaw := GameCamera.YAW
+var camera_pitch := GameCamera.PITCH
 ## Window name -> position of its corner, for windows moved by the player.
 var windows: Dictionary = {}
 ## Id of the character played last.
@@ -57,6 +60,8 @@ func _load() -> void:
 	hide_helmet = bool(cfg.get_value("game", "hide_helmet", hide_helmet))
 	show_numbers = bool(cfg.get_value("ui", "show_numbers", show_numbers))
 	show_fps = bool(cfg.get_value("ui", "show_fps", show_fps))
+	camera_yaw = _finite(cfg.get_value("ui", "camera_yaw", camera_yaw), GameCamera.YAW)
+	camera_pitch = clampf(_finite(cfg.get_value("ui", "camera_pitch", camera_pitch), GameCamera.PITCH), GameCamera.MIN_PITCH, GameCamera.MAX_PITCH)
 	var saved: Variant = cfg.get_value("ui", "windows", {})
 	if saved is Dictionary:
 		for window: Variant in saved:
@@ -66,7 +71,8 @@ func _load() -> void:
 		var pair: Variant = cfg.get_value("keys", action, [])
 		if pair is Array and pair.size() == 2:
 			for i in 2:
-				if pair[i] is String and (pair[i].is_empty() or decode(pair[i]) != null):
+				# The middle button turns the camera.
+				if pair[i] is String and pair[i] != "Mouse3" and (pair[i].is_empty() or decode(pair[i]) != null):
 					keys[action][i] = pair[i]
 	address = str(cfg.get_value("net", "address", address))
 	port = clampi(int(cfg.get_value("net", "port", port)), 1024, 65535)
@@ -82,6 +88,8 @@ func save() -> void:
 	cfg.set_value("game", "hide_helmet", hide_helmet)
 	cfg.set_value("ui", "show_numbers", show_numbers)
 	cfg.set_value("ui", "show_fps", show_fps)
+	cfg.set_value("ui", "camera_yaw", camera_yaw)
+	cfg.set_value("ui", "camera_pitch", camera_pitch)
 	cfg.set_value("ui", "windows", windows)
 	for action: String in keys:
 		cfg.set_value("keys", action, keys[action])
@@ -89,6 +97,26 @@ func save() -> void:
 	cfg.set_value("net", "port", port)
 	if cfg.save(path) != OK:
 		push_warning("Could not save settings")
+
+
+static func _finite(value: Variant, default: float) -> float:
+	return float(value) if (value is float or value is int) and is_finite(value) else default
+
+
+func reset_camera() -> void:
+	camera_yaw = GameCamera.YAW
+	camera_pitch = GameCamera.PITCH
+	save()
+
+
+## Everything in the options window and all window positions. Keys have their own button.
+func reset_options() -> void:
+	gore = true
+	hide_helmet = false
+	show_numbers = false
+	show_fps = false
+	windows = {}
+	reset_camera()
 
 
 # --- Key bindings ---------------------------------------------------------------------
@@ -129,7 +157,7 @@ static func encode(event: InputEvent) -> String:
 	var key := event as InputEventKey
 	var prefix := ""
 	if button:
-		if button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		if button.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
 			return ""
 		return "Mouse%d" % button.button_index
 	if key == null:
@@ -160,7 +188,6 @@ func binding_label(binding: String) -> String:
 		"": return ""
 		"Mouse1": return Lang.t("key.LMB")
 		"Mouse2": return Lang.t("key.RMB")
-		"Mouse3": return Lang.t("key.MMB")
 		"Space": return Lang.t("key.Space")
 	var parts := binding.split("+")
 	var code := OS.find_keycode_from_string(parts[-1])

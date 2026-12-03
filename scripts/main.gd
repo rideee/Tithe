@@ -30,6 +30,7 @@ func _show_world() -> void:
 
 
 func _show_menu(reason_key: String) -> void:
+	get_tree().paused = false
 	if world:
 		world.queue_free()
 		hud.queue_free()

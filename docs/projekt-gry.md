@@ -15,7 +15,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 | Tytuł | Tithe, nietłumaczony w żadnym języku |
 | Silnik | Godot 4 (używana wersja: 4.7.2) |
 | Grafika | Mroczne low-poly: światło, gęsta mgła, cienie |
-| Kamera | Z góry, pod kątem (P) |
+| Kamera | Z góry, kąt ustawia gracz |
 | Platforma | Windows (P), mocniejszy PC, klawiatura i mysz |
 | Wydanie | Darmowe, np. itch.io lub GitHub |
 | Języki na start | Polski i angielski |
@@ -50,8 +50,11 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 - Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
 - Domyślne klawisze: `1` mikstura, `F` interakcja, spacja unik. Lewy i prawy przycisk myszy oraz `Q`, `E`, `R`, `Z`, `X`, `C` są przeznaczone na umiejętności.
 - `I` oraz `V` otwierają ekwipunek, `K` osobną kartę postaci (klawisz `K` to propozycja). Okna można przesuwać, a gra pamięta ich położenie. Zaplanowane: `M` mapa główna, `Tab` nakładka mapy.
-- Mikstury leczenia pod jednym przyciskiem. Wypadają z wrogów, nie zajmują plecaka i mają limit 5, który zwiększają cechy przedmiotów. Między łykami krótka przerwa, 4 s (P). Tak samo działają osobne mikstury zasobu, klawisz `2` (P).
-- Życie powoli odnawia się samo. Przedmioty mogą dawać regenerację i kradzież życia oraz zasobu.
+- Mikstury leczenia pod jednym przyciskiem. Wypadają z wrogów, nie zajmują plecaka i mają limit 5, który zwiększają cechy przedmiotów. Między łykami przerwa, 6 s (P). Tak samo działają osobne mikstury zasobu, klawisz `2` (P).
+- Życie nie odnawia się samo. Regenerację oraz kradzież życia i zasobu dają tylko przedmioty i umiejętności.
+- Solo menu Esc wstrzymuje grę.
+- Każdą umiejętność i oba ataki można przypisać do dowolnego slotu, także do przycisków myszy (kliknięcie slotu).
+- Wciśnięty środkowy przycisk myszy obraca kamerę. W ustawieniach jest przywracanie widoku i ustawień domyślnych.
 - Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
 
 ## 4. Klasy
@@ -84,6 +87,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 
 **Automatyczna zmiana broni.** Umiejętność sama wyciąga właściwą broń.
 
+- Zwykły atak to pchnięcie sztyletem w linii prostej, przebija najwyżej 3 wrogów. Doskok przebija wszystkich na drodze.
+- Wielostrzał: 3 strzały, każdy stopień dodaje jedną, limit 12 (P).
 - Łuk i para sztyletów są założone jednocześnie (P).
 - Lewy przycisk myszy to sztylety, prawy to łuk (P).
 - Obrażenia liczy się z użytej broni, pozostałe cechy działają z obu. Wymaga pilnowania balansu (P).
@@ -280,6 +285,8 @@ Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymcza
 5. Losowe mapy, obóz i handlarz
 6. Poborca, dźwięk i testy w 4 osoby
 
+Narzędzia testowe (poziomy, punkty, nieśmiertelność i inne) odblokowuje kod w ustawieniach. W gotowej grze ich nie będzie.
+
 Tłumaczenia z plików działają od pierwszego ekranu z tekstem.
 
 ### Wersja 1.0: pełny akt pierwszy
@@ -296,7 +303,7 @@ Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze
 - **Opóźnienia sieci** w walce zręcznościowej. Testować od pierwszego etapu.
 - **Wygląd:** gra nie może przypominać Minecrafta ani bajki. Podłoże, skały, kora i ubrania mają tekstury ze zdjęć, a kolory są przygaszone. Modele mają mieć ludzkie proporcje. Styl paczek Quaternius (CC0) jest zatwierdzony dla postaci, używamy ich też w lesie i obozie.
 - **Spójność darmowych assetów,** szczególnie animacji łuku i sztyletów.
-- **Losowy łup:** musi wypadać go na tyle dużo, by nietrafione przedmioty nie frustrowały.
+- **Losowy łup:** ma wypadać rzadko (decyzja po testach), ale nietrafione przedmioty nie mogą frustrować.
 - **Darmowa identyfikacja przez inną postać** dzięki wspólnej skrzynce osłabia karę za zabicie mnicha. Akceptujemy to (P).
 
 ## 17. Otwarte sprawy

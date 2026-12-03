@@ -36,7 +36,7 @@ const PHOTO_TEXTURES: Array[String] = ["Ground037", "Ground106", "Rock030", "Bar
 ## Less saturated colours for a grim world.
 const SATURATION := {NATURE: 0.4, PROPS: 0.5, CHARACTERS: 0.65}
 const CLIPS := {
-	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack"],
+	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack", "Punch_Jab", "Punch_Cross"],
 	"UAL2_Standard.glb": ["Sword_Regular_A", "Sword_Regular_B"],
 }
 

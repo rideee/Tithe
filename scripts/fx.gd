@@ -108,6 +108,28 @@ static func _stain(parent: Node3D, pos: Vector3, size: float, lifetime: float, g
 	tween.tween_callback(instance.queue_free)
 
 
+## Narrow streak of a dagger thrust.
+static func thrust(parent: Node3D, pos: Vector3, yaw: float, length: float, width := 0.16) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point: Vector3 in [Vector3(0, 0, -0.5), Vector3(-width, 0, -length * 0.6), Vector3(width, 0, -length * 0.6),
+			Vector3(-width, 0, -length * 0.6), Vector3(0, 0, -length), Vector3(width, 0, -length * 0.6)]:
+		tool.add_vertex(point)
+	var material := _flat(Color(0.85, 0.9, 1.0, 0.3))
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var instance := MeshInstance3D.new()
+	instance.mesh = tool.commit()
+	instance.material_override = material
+	instance.position = pos + Vector3.UP * 1.4
+	instance.rotation.y = yaw
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+	var tween := instance.create_tween()
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.16)
+	tween.tween_callback(instance.queue_free)
+
+
 ## Ring of light running outwards over the ground.
 static func burst(parent: Node3D, pos: Vector3, color: Color, size: float) -> void:
 	var torus := TorusMesh.new()

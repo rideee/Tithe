@@ -3,6 +3,14 @@ extends Node3D
 ## Glowing oval gate in the colour of its owner, with the owner's name above.
 
 
+var _gate: MeshInstance3D
+
+
+func _process(_delta: float) -> void:
+	# Always face the camera. Leaning back a little keeps it tall in a steep view.
+	_gate.rotation = Vector3(-0.35, Settings.camera_yaw, 0)
+
+
 func build(owner_name: String, color: Color) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.6, 3.1)
@@ -14,9 +22,7 @@ func build(owner_name: String, color: Color) -> void:
 	gate.mesh = quad
 	gate.material_override = material
 	gate.position.y = 1.45
-	# The camera never turns, so the gate simply faces it.
-	# Leaning back a little keeps it tall in the steep view.
-	gate.rotation = Vector3(-0.35, GameCamera.YAW, 0)
+	_gate = gate
 	gate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(gate)
 	var light := OmniLight3D.new()

@@ -27,13 +27,17 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
 - Forest, small monastery from modules, layout from the host's seed. The camp stays fixed.
 - Merchant and blacksmith use the dialog window; gold needs a use. `M` main map, `Tab` map overlay.
 - Enemies placed on maps replace the waves; `Combat.area_level()` must then come from the place.
+
+### Testing tools
+
+`dev_tools.gd`: typing the code (`DevTools.CODE`) into the options window opens them until the game is closed. World changes work only for the host. **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
 
 ### Known gaps
 
@@ -66,6 +70,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `item_icons.gd`, `item_model.gd`, `weapon_mesh.gd` | Icons rendered from 3D models |
 | `portals.gd`, `portal_model.gd` | Player portals, kept by the host |
 | `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
+| `death_screen.gd`, `dev_tools.gd` | Death screen; testing tools |
 | `dialogs.gd` | Conversations; quests will go here |
 | `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
@@ -80,6 +85,8 @@ Rules of the code:
 - **New item or affix:** entry in `items.gd` plus texts in both language files. **Every text** belongs in `lang/en.txt` and `lang/pl.txt`.
 - **Build** (`level, stats, skills`) lives in `Save.character.build`, is sent with the `gear` request and always goes through `Progress.sanitize`. Never drop worn items on load: level requirements are only checked when putting things on.
 - **New skill:** entry in `Progress.SKILLS` and `BRANCHES`, an icon, texts; the `kind` is handled in `Combat._use_skill` and `Player._perform`.
+- **Slots:** `Save.character.skill_bar` maps an action to `primary`, `secondary`, a skill id or an empty text.
+- **Camera direction** comes from `Settings.camera_yaw`, never from the constant. While solo is paused only the interface runs.
 - **New action:** entry in `Settings.DEFAULT_KEYS` plus an `action.*` text; it appears in the key window by itself.
 - **Protocol change:** raise `config/version` in `project.godot`.
 - **3D textures need mipmaps** (default in `project.godot`), the campfire has no specular and hair is matt on purpose: otherwise surfaces glitter.
@@ -104,6 +111,7 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `crowd` | Performance with 30 enemies |
 | `shimmer`, `fireside` | Flickering surfaces |
 | `skill_look` | Skill window, sheet, every skill |
+| `thrust` | Dagger stabs up close, turned camera, level banner |
 | `details` | Helmets and hoods, potions, blood |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 

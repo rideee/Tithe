@@ -1,10 +1,14 @@
 class_name GameCamera
 extends Camera3D
-## Fixed-angle camera that follows the local player. Zooming in all the way
+## Camera that follows the local player. Dragging with the middle mouse button
+## turns it; the angle is kept in Settings. Zooming in all the way
 ## lowers it to eye level, to admire the hero and the worn equipment.
 
 const YAW := PI / 4.0
 const PITCH := deg_to_rad(52.0)
+const MIN_PITCH := deg_to_rad(25.0)
+const MAX_PITCH := deg_to_rad(80.0)
+const DEFAULT_DISTANCE := 15.0
 const CLOSE_PITCH := deg_to_rad(8.0)
 const MAX_DISTANCE := 20.0
 ## Below this distance the camera starts to drop.
@@ -23,7 +27,7 @@ var _shake := 0.0
 
 func _ready() -> void:
 	fov = 45.0
-	rotation = Vector3(-PITCH, YAW, 0)
+	rotation = Vector3(-Settings.camera_pitch, Settings.camera_yaw, 0)
 	make_current()
 	# Run after the players, so the camera uses this frame's position.
 	process_priority = 10
@@ -34,7 +38,7 @@ func _process(delta: float) -> void:
 		return
 	_current = lerpf(_current, distance, 1.0 - exp(-10.0 * delta))
 	var near := closeness()
-	rotation.x = -lerpf(PITCH, CLOSE_PITCH, near)
+	rotation = Vector3(-lerpf(Settings.camera_pitch, CLOSE_PITCH, near), Settings.camera_yaw, 0)
 	# Locked to the hero: any lag would make the hero shake on screen.
 	global_position = target.visual_position() + Vector3.UP * lerpf(HEIGHT, CLOSE_HEIGHT, near) \
 			+ global_basis.z * _current
@@ -53,7 +57,14 @@ func shake(strength: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var motion := event as InputEventMouseMotion
+	if motion and motion.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+		Settings.camera_yaw = wrapf(Settings.camera_yaw - motion.relative.x * 0.006, -PI, PI)
+		Settings.camera_pitch = clampf(Settings.camera_pitch + motion.relative.y * 0.005, MIN_PITCH, MAX_PITCH)
+		return
 	var button := event as InputEventMouseButton
+	if button and button.button_index == MOUSE_BUTTON_MIDDLE and not button.pressed:
+		Settings.save()
 	if button == null or not button.pressed:
 		return
 	if button.button_index == MOUSE_BUTTON_WHEEL_UP:

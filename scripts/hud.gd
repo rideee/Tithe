@@ -9,12 +9,16 @@ var bar: ActionBar
 
 var _info: Label
 var _fps: Label
-var _downed: Label
+var _death: DeathScreen
+var _banner: VBoxContainer
+var _banner_tween: Tween
 var _addresses := ""
 
 
 func _ready() -> void:
 	_addresses = _lan_addresses()
+	# The interface must keep working while the solo game is paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,12 +43,20 @@ func _ready() -> void:
 	_fps.offset_right = -20
 	_fps.offset_top = 14
 	root.add_child(_fps)
-	_downed = _label(34)
-	_downed.text = Lang.t("hud.downed")
-	_downed.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_downed.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_downed.hide()
-	root.add_child(_downed)
+	_death = DeathScreen.new()
+	root.add_child(_death)
+	_banner = VBoxContainer.new()
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.offset_top = 130
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_child(_label(64))
+	_banner.add_child(_label(24))
+	(_banner.get_child(0) as Label).add_theme_font_override("font", UiStyle.TITLE_FONT)
+	(_banner.get_child(0) as Label).add_theme_color_override("font_color", Color("ffd977"))
+	_banner.hide()
+	root.add_child(_banner)
+	Save.leveled_up.connect(_show_level)
 
 	bar = ActionBar.new()
 	bar.world = world
@@ -53,6 +65,7 @@ func _ready() -> void:
 	windows.world = world
 	root.add_child(windows)
 	bar.windows = windows
+	windows.bar = bar
 	loot_labels.windows = windows
 
 
@@ -72,13 +85,14 @@ func _process(_delta: float) -> void:
 			lines.append(Lang.t("hud.ping", {"ms": Net.ping()}))
 	lines.append(Lang.t("hud.enemies", {"count": world.combat.enemies.size()}))
 	_info.text = "\n".join(lines)
+	get_tree().paused = not Net.online and (windows.options_open or windows.keys_open)
 	var player := world.local_player()
 	if player:
-		_downed.visible = player.downed
+		_death.visible = player.downed
 		# A click that began on a window or item name never attacks, even if that
 		# window or name is gone before the button is released. An attack that is
 		# already going on is not interrupted by names under the mouse.
-		var pressed := Input.is_action_pressed("attack_primary") or Input.is_action_pressed("attack_secondary")
+		var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		if not pressed:
 			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse()
 		player.input_enabled = not windows.is_typing()
@@ -87,6 +101,8 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Exact matches: Shift+C must not also count as C.
 	if event.is_action_pressed("pause"):
+		if bar.close_picker():
+			return
 		if windows.is_open():
 			windows.close_all()
 		else:
@@ -99,6 +115,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		windows.toggle_skills()
 	elif event.is_action_pressed("interact") and not world.local_player().downed:
 		loot_labels.interact()
+
+
+func _show_level(level: int) -> void:
+	(_banner.get_child(0) as Label).text = Lang.t("level_up", {"level": level})
+	(_banner.get_child(1) as Label).text = Lang.t("level_up_points", {"stats": Progress.STAT_POINTS})
+	_banner.modulate.a = 0.0
+	_banner.show()
+	if _banner_tween:
+		_banner_tween.kill()
+	_banner_tween = create_tween()
+	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.25)
+	_banner_tween.tween_interval(3.0)
+	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.8)
+	_banner_tween.tween_callback(_banner.hide)
 
 
 func _lan_addresses() -> String:

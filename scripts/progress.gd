@@ -6,14 +6,14 @@ const STATS: Array[String] = ["strength", "dexterity", "vitality", "energy"]
 const STAT_POINTS := 5
 const MAX_LEVEL := 100000
 const MAX_RANK := 20
-const LIFE_PER_LEVEL := 4.0
+const LIFE_PER_LEVEL := 2.0
 ## Effects of one attribute point.
 const DAMAGE_PER_MAIN := 1.0
 const ARMOR_PER_STRENGTH := 0.5
 const CRIT_PER_DEXTERITY := 0.12
 const SPEED_PER_DEXTERITY := 0.25
 const MAX_ATTACK_SPEED := 75.0
-const LIFE_PER_VITALITY := 3.0
+const LIFE_PER_VITALITY := 2.0
 const RESOURCE_PER_ENERGY := 0.5
 const REGEN_PER_ENERGY := 1.0
 ## Each rank adds this part of the base power, less and less above rank 10.
@@ -29,14 +29,15 @@ const SKILLS := {
 	"whirlwind": {"hero": "warrior", "kind": "spin", "weapon": "weapon", "power": 0.75, "hits": 3, "radius": 2.9, "cost": 25.0, "cooldown": 1.0},
 	"war_cry": {"hero": "warrior", "kind": "buff", "power": 15.0, "radius": 14.0, "time": 10.0, "cost": 15.0, "cooldown": 14.0},
 	"leap": {"hero": "warrior", "kind": "leap", "weapon": "weapon", "power": 1.4, "radius": 2.8, "range": 8.0, "time": 0.45, "cost": 20.0, "cooldown": 4.0},
-	"multishot": {"hero": "rogue", "kind": "arrows", "weapon": "offhand", "power": 0.7, "arrows": 3, "angle": 11.0, "cost": 22.0, "cooldown": 0.8},
-	"lunge": {"hero": "rogue", "kind": "lunge", "weapon": "weapon", "power": 2.6, "radius": 2.6, "range": 5.5, "time": 0.2, "cost": 18.0, "cooldown": 3.0},
+	"multishot": {"hero": "rogue", "kind": "arrows", "weapon": "offhand", "power": 0.7, "rank_power": 0.05, "arrows": 3, "max_arrows": 12, "angle": 11.0, "cost": 22.0, "cooldown": 0.8},
+	"lunge": {"hero": "rogue", "kind": "lunge", "weapon": "weapon", "power": 2.4, "width": 0.45, "range": 5.5, "time": 0.2, "cost": 18.0, "cooldown": 3.0},
 	"poison_cloud": {"hero": "rogue", "kind": "cloud", "weapon": "weapon", "power": 0.55, "radius": 2.8, "range": 12.0, "time": 5.0, "cost": 30.0, "cooldown": 6.0},
 }
 
 
 static func new_build() -> Dictionary:
-	return {"level": 1, "stats": {}, "skills": {}}
+	# The extra points come from the testing tools only.
+	return {"level": 1, "stats": {}, "skills": {}, "extra_stats": 0, "extra_skills": 0}
 
 
 ## Experience needed to reach the next level. There is no last level.
@@ -45,12 +46,12 @@ static func xp_needed(level: int) -> float:
 
 
 static func free_stat_points(build: Dictionary) -> int:
-	return (build.level - 1) * STAT_POINTS - _sum(build.stats)
+	return (build.level - 1) * STAT_POINTS + build.extra_stats - _sum(build.stats)
 
 
 ## One skill point per level, including the first.
 static func free_skill_points(build: Dictionary) -> int:
-	return build.level - _sum(build.skills)
+	return build.level + build.extra_skills - _sum(build.skills)
 
 
 static func _sum(points: Dictionary) -> int:
@@ -67,6 +68,8 @@ static func sanitize(raw: Variant, hero: String) -> Dictionary:
 	if not raw is Dictionary:
 		return build
 	build.level = clampi(_whole(raw.get("level"), 1), 1, MAX_LEVEL)
+	build.extra_stats = clampi(_whole(raw.get("extra_stats"), 0), 0, MAX_LEVEL)
+	build.extra_skills = clampi(_whole(raw.get("extra_skills"), 0), 0, MAX_LEVEL)
 	if raw.get("stats") is Dictionary:
 		for stat in STATS:
 			var points := clampi(_whole(raw.stats.get(stat), 0), 0, MAX_LEVEL * STAT_POINTS)
@@ -103,12 +106,17 @@ static func apply(sum: Dictionary, hero: String, build: Dictionary) -> void:
 	sum.resource_factor = 1.0 + energy * REGEN_PER_ENERGY / 100.0
 
 
-static func rank_factor(rank: int) -> float:
-	return 1.0 + RANK_POWER * (minf(rank - 1, 9) + maxf(rank - 10, 0) * 0.5)
+static func rank_factor(id: String, rank: int) -> float:
+	return 1.0 + SKILLS[id].get("rank_power", RANK_POWER) * (minf(rank - 1, 9) + maxf(rank - 10, 0) * 0.5)
 
 
 static func arrow_count(rank: int) -> int:
-	return mini(SKILLS.multishot.arrows + rank / 3 * 2, 9)
+	return mini(SKILLS.multishot.arrows + rank - 1, SKILLS.multishot.max_arrows)
+
+
+## Degrees between arrows; a large volley is packed more tightly.
+static func arrow_step(rank: int) -> float:
+	return minf(SKILLS.multishot.angle, 100.0 / (arrow_count(rank) - 1))
 
 
 ## Percent of extra damage from the war cry.
@@ -120,9 +128,11 @@ static func buff_power(rank: int) -> float:
 static func as_attack(id: String, rank: int) -> Dictionary:
 	var skill: Dictionary = SKILLS[id]
 	return {
-		"type": "arrow" if skill.kind == "arrows" else "melee", "weapon": skill.weapon,
-		"power": skill.power * rank_factor(rank), "range": 20.0 if skill.kind == "arrows" else skill.get("radius", 2.5),
-		"arc": 140.0 if skill.kind == "lunge" else 360.0, "speed": 22.0,
+		"type": {"arrows": "arrow", "lunge": "thrust"}.get(skill.kind, "melee"), "weapon": skill.weapon,
+		"power": skill.power * rank_factor(id, rank),
+		# The lunge pierces everyone on the way and a little further.
+		"range": {"arrows": 20.0, "lunge": skill.get("range", 0.0) + 1.5}.get(skill.kind, skill.get("radius", 2.5)),
+		"arc": 360.0, "speed": 22.0, "width": skill.get("width", 0.3), "max_hits": 99,
 		"knockback": {"spin": 1.0, "leap": 7.0, "lunge": 3.0, "arrows": 1.5, "cloud": 0.0}[skill.kind], "gain": 0.0,
 	}
 
