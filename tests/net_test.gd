@@ -40,6 +40,7 @@ func _ready() -> void:
 		"items": await _items()
 		"quit_write": await _quit_write()
 		"quit_check":
+			_delete_folder(Save.folder)
 			Save.folder = QUIT_FOLDER
 			_check(Save.list_characters().size() == 1 and Save.open(Save.list_characters()[0].id), "character was saved on quitting")
 			_check(Save.character.get("gold", 0) == 77 and Save.stash.size() == 1, "gold and stash were saved on quitting")
@@ -976,6 +977,7 @@ func _drag(from: Vector2, to: Vector2) -> void:
 
 ## Leaves the game through the options window. The process must end by itself.
 func _quit_write() -> void:
+	_delete_folder(Save.folder)
 	Save.folder = QUIT_FOLDER
 	_delete_folder(QUIT_FOLDER)
 	Save.open(Save.create_character("Ala", "warrior"))
