@@ -15,7 +15,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 | Tytuł | Tithe, nietłumaczony w żadnym języku |
 | Silnik | Godot 4 (używana wersja: 4.7.2) |
 | Grafika | Mroczne low-poly: światło, gęsta mgła, cienie |
-| Kamera | Z góry, kąt ustawia gracz |
+| Kamera | Z góry, kąt ustawia gracz. `F9`: widok zza pleców z celownikiem |
 | Platforma | Windows (P), mocniejszy PC, klawiatura i mysz |
 | Wydanie | Darmowe, np. itch.io lub GitHub |
 | Języki na start | Polski i angielski |
@@ -43,7 +43,8 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 - W ustawieniach można ukryć hełm, jego statystyki nadal działają.
 - **Portal (`T` lub przycisk):** po 1,5 s bez ruchu (P) otwiera przejście do obozu, a drugie w obozie. Każdy gracz ma własny, w swoim kolorze i z imieniem, i każdy może z niego korzystać. Zamyka się, gdy właściciel wróci nim z obozu.
 - Każdą akcję można przypisać do dwóch klawiszy, głównego i alternatywnego. Karta postaci: `K` i `Shift+C`.
-- W ustawieniach: stałe liczby na kulach, licznik FPS, ukrycie hełmu, zapis i wyjście z gry.
+- Menu pod Esc: powrót do gry, opcje, kod, wyjście. Osobne okno opcji: liczby na kulach, licznik FPS, limit klatek, synchronizacja pionowa, ukrycie hełmu, widok, kamera, klawisze.
+- Na górze ekranu nazwa i życie wroga, w którego celuje mysz (albo celownik).
 - Przy największym zbliżeniu kamera schodzi na wysokość bohatera, żeby było widać całą postać i założony ekwipunek.
 - W ruchu tułów skręca się względem nóg tylko w ograniczonym zakresie, więc postać nie zawsze patrzy dokładnie na kursor. Ataki zawsze idą w stronę kursora.
 - Postać i jej imię nie mogą drgać na ekranie podczas ruchu.
@@ -115,14 +116,15 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 - **Całkowicie losowy.** Klasa gracza ani skład drużyny nie wpływają na to, co wypada.
 - Na jakość wpływają poziom lokacji, rodzaj wroga i poziom NG+ (P).
 - W co-opie każdy gracz ma własny łup. Przedmioty można wymieniać lub wyrzucić dla kolegi.
-- Rzadkości: zwykłe, magiczne, rzadkie i unikaty, z losowymi cechami.
+- Rzadkości: zwykłe, magiczne, rzadkie i legendarne, z losowymi cechami.
+- Przedmioty legendarne są rzadkie, ale mocne: lepsze obrażenia i pancerz niż zwykłe, mocniejsze cechy i własna moc. Moc zmienia umiejętność (np. więcej obrotów wiru) albo zwykły atak (np. fala, rzucane ostrza). Na ziemi świeci nad nimi słup światła.
 - Identyfikacja zwojem (prawy przycisk na przedmiocie) albo u mnicha. Zwoje wypadają z wrogów i też są liczone poza plecakiem, limit 20 (P).
 - Dwa miejsca na pierścienie. `Ctrl` + lewy przycisk wyrzuca przedmiot na ziemię, gdzie widzą go wszyscy gracze.
 - Porównanie: założony przedmiot jest wyraźnie oznaczony i leży dalej od kursora.
 - Plecak ma 10 x 8 pól.
 - Plecak to siatka jak w D2: przedmioty zajmują różną liczbę pól.
 - Przedmioty magiczne i lepsze wypadają niezidentyfikowane (P).
-- Mocne przedmioty mają wymagany poziom postaci (P).
+- Przedmioty wymagają punktów jednej statystyki, zależnie od rodzaju i poziomu przedmiotu. Bez nich przedmiot zostaje założony, ale nie działa (P).
 - Filtr ukrywa nazwy zwykłych przedmiotów na ziemi, nie zmienia losowania (P).
 
 ### Skrzynka

@@ -8,7 +8,7 @@ var _gate: MeshInstance3D
 
 func _process(_delta: float) -> void:
 	# Always face the camera. Leaning back a little keeps it tall in a steep view.
-	_gate.rotation = Vector3(-0.35, Settings.camera_yaw, 0)
+	_gate.rotation = Vector3(-0.35, Settings.view_yaw(), 0)
 
 
 func build(owner_name: String, color: Color) -> void:

@@ -300,7 +300,7 @@ func _clean_bar(raw: Variant) -> Dictionary:
 
 
 func _build_updated() -> void:
-	inventory.level = character.build.level
+	inventory.build = character.build
 	mark_dirty()
 	build_changed.emit()
 
@@ -429,7 +429,7 @@ func _use(new_character: Dictionary, data: Dictionary) -> void:
 	var source := data.duplicate()
 	source.hero = character.hero
 	inventory = Inventory.new(source)
-	inventory.level = character.build.level
+	inventory.build = character.build
 	inventory.changed.connect(mark_dirty)
 
 

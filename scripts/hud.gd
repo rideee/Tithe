@@ -67,6 +67,7 @@ func _ready() -> void:
 	bar.windows = windows
 	windows.bar = bar
 	loot_labels.windows = windows
+	overlay.windows = windows
 
 
 func _process(_delta: float) -> void:
@@ -85,15 +86,19 @@ func _process(_delta: float) -> void:
 			lines.append(Lang.t("hud.ping", {"ms": Net.ping()}))
 	lines.append(Lang.t("hud.enemies", {"count": world.combat.enemies.size()}))
 	_info.text = "\n".join(lines)
-	get_tree().paused = not Net.online and (windows.options_open or windows.keys_open)
+	get_tree().paused = not Net.online and (windows.options_open or windows.settings_open or windows.keys_open)
 	var player := world.local_player()
+	_capture_mouse(Settings.third_person and player != null and not player.downed and not windows.is_open() \
+			and not bar.is_picking() and Save.inventory != null and Save.inventory.held.is_empty())
 	if player:
 		_death.visible = player.downed
 		# A click that began on a window or item name never attacks, even if that
 		# window or name is gone before the button is released. An attack that is
 		# already going on is not interrupted by names under the mouse.
 		var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-		if not pressed:
+		if Settings.mouse_captured:
+			player.mouse_blocked = false
+		elif not pressed:
 			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse()
 		player.input_enabled = not windows.is_typing()
 
@@ -103,10 +108,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if bar.close_picker():
 			return
+		if windows.go_back():
+			return
 		if windows.is_open():
 			windows.close_all()
 		else:
 			windows.toggle_options()
+	elif event.is_action_pressed("view", false, true):
+		world.camera.toggle_view()
 	elif event.is_action_pressed("inventory", false, true):
 		windows.toggle_inventory()
 	elif event.is_action_pressed("character", false, true):
@@ -115,6 +124,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		windows.toggle_skills()
 	elif event.is_action_pressed("interact") and not world.local_player().downed:
 		loot_labels.interact()
+
+
+## In the view from behind the mouse turns the camera unless a window needs it.
+func _capture_mouse(capture: bool) -> void:
+	if capture == Settings.mouse_captured:
+		return
+	Settings.mouse_captured = capture
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
+
+
+func _exit_tree() -> void:
+	_capture_mouse(false)
 
 
 func _show_level(level: int) -> void:

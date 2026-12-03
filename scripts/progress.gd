@@ -6,6 +6,9 @@ const STATS: Array[String] = ["strength", "dexterity", "vitality", "energy"]
 const STAT_POINTS := 5
 const MAX_LEVEL := 100000
 const MAX_RANK := 20
+## Legendary items: cost with the hood, cooldown with the gloves.
+const CHEAPER := 0.7
+const QUICKER := 0.6
 const LIFE_PER_LEVEL := 2.0
 ## Effects of one attribute point.
 const DAMAGE_PER_MAIN := 1.0
@@ -115,8 +118,32 @@ static func arrow_count(rank: int) -> int:
 
 
 ## Degrees between arrows; a large volley is packed more tightly.
-static func arrow_step(rank: int) -> float:
-	return minf(SKILLS.multishot.angle, 100.0 / (arrow_count(rank) - 1))
+## The further away the aim, the closer together they fly.
+static func arrow_step(rank: int, distance := 0.0) -> float:
+	var focus := lerpf(1.0, 0.2, clampf(inverse_lerp(2.5, 11.0, distance), 0.0, 1.0))
+	return minf(SKILLS.multishot.angle, 100.0 / (arrow_count(rank) - 1)) * focus
+
+
+## Skill data as changed by legendary items.
+static func shape(id: String, totals: Dictionary) -> Dictionary:
+	var skill: Dictionary = SKILLS[id]
+	var powers: Dictionary = totals.get("powers", {})
+	if powers.is_empty():
+		return skill
+	skill = skill.duplicate()
+	if powers.has("penitent_hood"):
+		skill.cost *= CHEAPER
+	if powers.has("thiefs_hands"):
+		skill.cooldown *= QUICKER
+	if id == "whirlwind" and powers.has("widowmaker"):
+		skill.hits += 2
+		skill.radius += 0.8
+	if id == "poison_cloud" and powers.has("plague_sisters"):
+		skill.radius *= 1.5
+		skill.power *= 1.5
+	if id == "leap" and powers.has("dead_bell"):
+		skill.shocks = 2
+	return skill
 
 
 ## Percent of extra damage from the war cry.
@@ -125,21 +152,22 @@ static func buff_power(rank: int) -> float:
 
 
 ## Attack description understood by Combat and Items.attack_damage.
-static func as_attack(id: String, rank: int) -> Dictionary:
-	var skill: Dictionary = SKILLS[id]
+static func as_attack(id: String, rank: int, totals := {}) -> Dictionary:
+	var skill := shape(id, totals)
 	return {
 		"type": {"arrows": "arrow", "lunge": "thrust"}.get(skill.kind, "melee"), "weapon": skill.weapon,
 		"power": skill.power * rank_factor(id, rank),
 		# The lunge pierces everyone on the way and a little further.
 		"range": {"arrows": 20.0, "lunge": skill.get("range", 0.0) + 1.5}.get(skill.kind, skill.get("radius", 2.5)),
 		"arc": 360.0, "speed": 22.0, "width": skill.get("width", 0.3), "max_hits": 99,
+		"pierce": totals.get("powers", {}).has("poachers_pride"),
 		"knockback": {"spin": 1.0, "leap": 7.0, "lunge": 3.0, "arrows": 1.5, "cloud": 0.0}[skill.kind], "gain": 0.0,
 	}
 
 
 ## Lines of the skill tooltip: [text, color].
 static func describe(id: String, build: Dictionary, totals: Dictionary) -> Array[Array]:
-	var skill: Dictionary = SKILLS[id]
+	var skill := shape(id, totals)
 	var rank: int = build.skills.get(id, 0)
 	var lines: Array[Array] = [[Lang.t("skill." + id), Color("e6d3a3")]]
 	for line in Lang.t("skill_text." + id).split("\n"):
@@ -157,12 +185,12 @@ static func describe(id: String, build: Dictionary, totals: Dictionary) -> Array
 static func _numbers(id: String, rank: int, totals: Dictionary) -> String:
 	if id == "war_cry":
 		return Lang.t("skill.buff", {"power": roundi(buff_power(rank)), "time": roundi(SKILLS[id].time)})
-	var damage := Items.attack_damage(as_attack(id, rank), totals)
+	var damage := Items.attack_damage(as_attack(id, rank, totals), totals)
 	if damage.is_empty():
 		return Lang.t("skill.no_weapon")
 	var text := "%d-%d" % [damage[0], damage[1]]
 	match id:
-		"whirlwind": return Lang.t("skill.hits", {"damage": text, "count": SKILLS[id].hits})
+		"whirlwind": return Lang.t("skill.hits", {"damage": text, "count": shape(id, totals).hits})
 		"multishot": return Lang.t("skill.arrows", {"damage": text, "count": arrow_count(rank)})
 		"poison_cloud": return Lang.t("skill.poison", {"damage": text, "time": roundi(SKILLS[id].time)})
 	return Lang.t("skill.damage", {"damage": text})

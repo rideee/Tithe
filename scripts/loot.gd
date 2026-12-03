@@ -154,6 +154,9 @@ func _on_event(event: String, args: Array) -> void:
 			node.position = args[2]
 			add_child(node)
 			visible_items[args[0]] = {"item": args[1], "node": node}
+			if args[1].rarity == Items.Rarity.UNIQUE and not args[1].known:
+				Fx.text(self, args[2] + Vector3.UP * 2.0, Lang.t("item.legendary"), Items.LEGENDARY_TEXT)
+				Fx.burst(self, args[2], Combat.LEGENDARY_COLOR, 3.0)
 		"ground_remove":
 			if not visible_items.has(args[0]):
 				return

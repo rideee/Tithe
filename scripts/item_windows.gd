@@ -11,7 +11,7 @@ const SHEET_SIZE := Vector2(340, 700)
 const SKILLS_SIZE := Vector2(470, 470)
 const DIALOG_WIDTH := 400.0
 const OPTIONS_WIDTH := 400.0
-const KEYS_SIZE := Vector2(600, 676)
+const KEYS_SIZE := Vector2(600, 703)
 const KEY_ROW := 27
 const DOLL_ROWS := 7.1
 const DIALOG_REACH := 5.5
@@ -25,13 +25,14 @@ const SORT_ORDERS := ["kind", "rarity", "level"]
 const EDGE := Color("5a4a38")
 const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
-## Rows of the options window; those in SWITCHES are turned on and off.
-const OPTIONS := ["resume", "hide_helmet", "gore", "show_numbers", "show_fps", "keys", "camera", "defaults", "code", "leave", "quit"]
-## Rows that begin a new group, set apart by a gap.
-const OPTION_GROUPS := ["hide_helmet", "leave"]
-const OPTION_ROW := 42
-const OPTION_GAP := 22
-const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps"]
+## Rows of the menu under Esc and of the options; an empty text is a gap.
+const MENUS := {
+	"options": ["resume", "", "settings", "code", "", "leave", "quit"],
+	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "", "fps_limit", "vsync", "", "third_person", "camera", "keys", "", "defaults", "back"],
+}
+const MENU_ROW := 42
+const MENU_GAP := 20
+const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps", "vsync", "third_person"]
 ## Slot -> position and size in cells within the equipment area.
 const DOLL := {
 	"weapon": Rect2(1.8, 0.8, 2, 3.8), "offhand": Rect2(6.2, 0.8, 2, 3.8),
@@ -46,6 +47,7 @@ var inventory_open := false
 var stash_open := false
 var sheet_open := false
 var options_open := false
+var settings_open := false
 var keys_open := false
 var skills_open := false
 var dev_open := false
@@ -65,7 +67,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "keys", "skills", "dev"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "settings", "keys", "skills", "dev"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -196,7 +198,7 @@ func _stored_on(page: int) -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or options_open or keys_open or skills_open or dev_open or not partner.is_empty()
+	return inventory_open or stash_open or sheet_open or options_open or settings_open or keys_open or skills_open or dev_open or not partner.is_empty()
 
 
 func is_typing() -> bool:
@@ -223,7 +225,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "keys": keys_open, "skills": skills_open, "dev": dev_open}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open}[window]
 
 
 func _raise(window: String) -> void:
@@ -279,9 +281,23 @@ func _choose(option: Dictionary) -> void:
 		partner = {}
 
 
+## Esc leaves the key window and the options one step at a time.
+func go_back() -> bool:
+	if keys_open:
+		_close_window("keys")
+		return true
+	if settings_open:
+		settings_open = false
+		options_open = true
+		_raise("options")
+		return true
+	return false
+
+
 func close_all() -> void:
 	sheet_open = false
 	options_open = false
+	settings_open = false
 	keys_open = false
 	skills_open = false
 	dev_open = false
@@ -324,6 +340,7 @@ func _close_window(window: String) -> void:
 			_update_visibility()
 		"sheet": sheet_open = false
 		"options": options_open = false
+		"settings": settings_open = false
 		"skills": skills_open = false
 		"dev": dev_open = false
 		"keys":
@@ -402,7 +419,7 @@ func _process(delta: float) -> void:
 	if not options_open:
 		_code.hide()
 	elif _code.visible:
-		var row := _options_row(OPTIONS.find("code"))
+		var row := _menu_row("options", "code")
 		_code.position = row.position
 		_code.size = row.size
 	if stash_open:
@@ -462,10 +479,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _option_rect(i, options.size()).has_point(mouse):
 				_choose(options[i])
 				break
-	elif window == "options" and button.button_index == MOUSE_BUTTON_LEFT:
-		for i in OPTIONS.size():
-			if _options_row(i).has_point(mouse):
-				_change_option(OPTIONS[i])
+	elif MENUS.has(window) and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		for option: String in MENUS[window]:
+			if not option.is_empty() and _menu_row(window, option).has_point(mouse):
+				if button.button_index == MOUSE_BUTTON_LEFT:
+					_change_option(option)
+				elif option == "fps_limit":
+					_change_fps_limit(-1)
 				break
 	elif window == "dev" and button.button_index == MOUSE_BUTTON_LEFT:
 		for i in DevTools.ACTIONS.size():
@@ -564,8 +584,8 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 func _why_not(item: Dictionary) -> String:
 	if not item.known:
 		return Lang.t("item.identify_first")
-	if Items.can_wear(item, Save.inventory.hero) and Save.inventory.level < Items.required_level(item):
-		return Lang.t("item.required", {"value": Items.required_level(item)})
+	if Items.can_wear(item, Save.inventory.hero):
+		return Items.requirement_text(item)
 	return Lang.t("item.cannot_wear")
 
 
@@ -637,15 +657,19 @@ func _option_rect(index: int, count: int) -> Rect2:
 	return Rect2(area.position.x + PAD, area.end.y - 16 - (count - index) * 28, area.size.x - PAD * 2, 27)
 
 
-func _options_rect() -> Rect2:
-	var panel := Vector2(OPTIONS_WIDTH, 74 + OPTIONS.size() * OPTION_ROW + OPTION_GROUPS.size() * OPTION_GAP + 32)
-	return _placed("options", panel, (size - panel) / 2.0 - Vector2(0, 50))
+func _menu_rect(window: String) -> Rect2:
+	var rows: Array = MENUS[window]
+	var gaps := rows.count("")
+	# Under the rows of the Esc menu there is a line about the pause.
+	var panel := Vector2(OPTIONS_WIDTH, 74 + (rows.size() - gaps) * MENU_ROW + gaps * MENU_GAP + (32 if window == "options" else 4))
+	return _placed(window, panel, (size - panel) / 2.0 - Vector2(0, 50))
 
 
-func _options_row(index: int) -> Rect2:
-	var area := _options_rect()
-	var gaps := OPTION_GROUPS.filter(func(first: String) -> bool: return index >= OPTIONS.find(first)).size()
-	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + index * OPTION_ROW + gaps * OPTION_GAP, area.size.x - PAD * 2 - 12, 35)
+func _menu_row(window: String, option: String) -> Rect2:
+	var area := _menu_rect(window)
+	var before: Array = MENUS[window].slice(0, MENUS[window].find(option))
+	var gaps := before.count("")
+	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + (before.size() - gaps) * MENU_ROW + gaps * MENU_GAP, area.size.x - PAD * 2 - 12, 35)
 
 
 func _dev_area() -> Rect2:
@@ -736,9 +760,23 @@ func _change_option(option: String) -> void:
 			keys_open = true
 			_raise("keys")
 		"resume": options_open = false
+		"settings":
+			options_open = false
+			settings_open = true
+			_raise("settings")
+		"back":
+			go_back()
+			return
+		"fps_limit": _change_fps_limit(1)
+		"vsync":
+			Settings.vsync = not Settings.vsync
+			Settings.apply_display()
+		"third_person": world.camera.toggle_view()
 		"camera":
 			Settings.reset_camera()
 			world.camera.distance = GameCamera.DEFAULT_DISTANCE
+			world.camera.behind_distance = 4.2
+			world.camera.behind_pitch = GameCamera.BEHIND_PITCH
 		"defaults":
 			Settings.reset_options()
 			world.camera.distance = GameCamera.DEFAULT_DISTANCE
@@ -763,12 +801,19 @@ func _change_option(option: String) -> void:
 	Settings.save()
 
 
+func _change_fps_limit(step: int) -> void:
+	var index := Settings.FPS_LIMITS.find(Settings.fps_limit) + step
+	Settings.fps_limit = Settings.FPS_LIMITS[posmod(index, Settings.FPS_LIMITS.size())]
+	Settings.apply_display()
+	Settings.save()
+
+
 func _rect(window: String) -> Rect2:
 	match window:
 		"inventory": return _inventory_rect()
 		"stash": return _stash_rect()
 		"dialog": return _dialog_rect()
-		"options": return _options_rect()
+		"options", "settings": return _menu_rect(window)
 		"keys": return _keys_rect()
 		"skills": return _skills_rect()
 		"dev": return _dev_area()
@@ -828,7 +873,7 @@ func _draw() -> void:
 			"stash": found = _draw_stash(pointer)
 			"sheet": _draw_sheet(pointer)
 			"dialog": _draw_dialog(pointer)
-			"options": _draw_options(pointer)
+			"options", "settings": _draw_menu(window, pointer)
 			"keys": _draw_keys(pointer)
 			"skills": _draw_skills(pointer)
 			"dev": _draw_dev(pointer)
@@ -875,6 +920,8 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 		UiStyle.draw_slot(self, place)
 		if inventory.equipment.has(slot):
 			_draw_item(inventory.equipment[slot], place)
+			if not Items.meets(inventory.equipment[slot], Save.character.build):
+				draw_rect(place.grow(-2), Color(0.8, 0.08, 0.05, 0.3))
 			if place.has_point(mouse):
 				hovered = inventory.equipment[slot]
 		elif place.size.x > CELL:
@@ -929,21 +976,27 @@ func _draw_dialog(mouse: Vector2) -> void:
 		_text(Vector2(place.get_center().x, place.position.y + 20), Lang.t(option.text), color, 18, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _draw_options(mouse: Vector2) -> void:
-	var area := _options_rect()
-	_panel(area, Lang.t("options.title"))
-	for i in OPTIONS.size():
-		var place := _options_row(i)
+func _draw_menu(window: String, mouse: Vector2) -> void:
+	var area := _menu_rect(window)
+	_panel(area, Lang.t("options.title" if window == "options" else "options.settings"))
+	for option: String in MENUS[window]:
+		if option.is_empty():
+			continue
+		var place := _menu_row(window, option)
 		var hovered := place.has_point(mouse)
 		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered else Color(0.1, 0.085, 0.075, 0.9),
 				UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, 7, 1), place)
-		var text := Lang.t("options." + OPTIONS[i])
-		if OPTIONS[i] == "code" and DevTools.unlocked:
+		var text := Lang.t("options." + option)
+		if option == "code" and DevTools.unlocked:
 			text = Lang.t("dev.title")
-		if OPTIONS[i] in SWITCHES:
-			text += ": " + Lang.t("options.on" if Settings.get(OPTIONS[i]) else "options.off")
+		if option in SWITCHES:
+			text += ": " + Lang.t("options.on" if Settings.get(option) else "options.off")
+		elif option == "fps_limit":
+			text += ": " + (str(Settings.fps_limit) if Settings.fps_limit > 0 else Lang.t("options.no_limit"))
 		_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
-	var y := _options_row(OPTIONS.size() - 1).end.y + 25
+	if window != "options":
+		return
+	var y := _menu_row("options", "quit").end.y + 25
 	if not Net.online:
 		_text(Vector2(area.get_center().x, y), Lang.t("pause.paused"), HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	elif Net.is_host():
@@ -1092,6 +1145,11 @@ func _draw_sheet(mouse: Vector2) -> void:
 
 func _draw_item(item: Dictionary, place: Rect2) -> void:
 	draw_style_box(UiStyle.box(Color(Items.color(item), 0.12 if item.rarity > 0 else 0.04), Color(Items.color(item), 0.6 if item.rarity > 0 else 0.22), 5, 1), place)
+	if item.rarity == Items.Rarity.UNIQUE:
+		# A second frame and a slow glow: this one is special.
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 700.0)
+		draw_rect(place.grow(-3), Color(1.0, 0.55, 0.12, 0.1 + 0.1 * pulse))
+		draw_style_box(UiStyle.box(Color(0, 0, 0, 0), Items.LEGENDARY_TEXT, 5, 2), place)
 	var icon := ItemIcons.get_icon(item.base)
 	if icon:
 		var inner := place.grow(-3)
@@ -1108,11 +1166,11 @@ func _draw_tooltip(item: Dictionary, mouse: Vector2) -> void:
 	var hero := Save.inventory.hero
 	var equipment := Save.inventory.equipment
 	var is_worn := equipment.values().any(func(worn: Dictionary) -> bool: return worn.uid == item.uid)
-	var cards: Array[Dictionary] = [{"lines": Items.describe(item, hero, Save.inventory.level), "worn": is_worn}]
+	var cards: Array[Dictionary] = [{"lines": Items.describe(item, hero, Save.character.build), "worn": is_worn, "legendary": item.rarity == Items.Rarity.UNIQUE}]
 	if not is_worn:
 		for slot in Items.slots_for(item):
 			if equipment.has(slot):
-				cards.append({"lines": Items.describe(equipment[slot], hero, Save.inventory.level), "worn": true})
+				cards.append({"lines": Items.describe(equipment[slot], hero, Save.character.build), "worn": true})
 	_draw_cards(cards, mouse)
 
 
@@ -1134,6 +1192,9 @@ func _draw_cards(cards: Array[Dictionary], mouse: Vector2) -> void:
 		var area := Rect2(pos, card.size)
 		draw_style_box(UiStyle.box(Color(0.03, 0.07, 0.035, 0.97), WORN_COLOR, 8, 2, 8) if card.worn \
 				else UiStyle.box(Color(0.03, 0.028, 0.025, 0.97), Color("b09a70"), 8, 2, 8), area)
+		if card.get("legendary", false):
+			draw_style_box(UiStyle.box(Color(0.5, 0.24, 0.04, 0.16), Items.LEGENDARY_TEXT, 8, 3), area)
+			draw_style_box(UiStyle.box(Color(0, 0, 0, 0), Color(Items.LEGENDARY_TEXT, 0.35), 5, 1), area.grow(-6))
 		var top := 24.0
 		if card.worn:
 			draw_rect(Rect2(pos + Vector2(6, 5), Vector2(card.size.x - 12, 23)), WORN_COLOR.darkened(0.55))

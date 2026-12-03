@@ -59,6 +59,17 @@ static func on_ground(item: Dictionary) -> Node3D:
 		light.light_energy = 0.8 + item.rarity * 0.5
 		light.omni_range = 1.8
 		root.add_child(light)
+	if item.rarity == Items.Rarity.UNIQUE:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.9, 4.5)
+		var glow := ShaderMaterial.new()
+		glow.shader = load("res://shaders/beam.gdshader")
+		var beam := MeshInstance3D.new()
+		beam.mesh = quad
+		beam.material_override = glow
+		beam.position.y = 2.2
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(beam)
 	return root
 
 

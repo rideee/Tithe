@@ -17,6 +17,11 @@ func _ready() -> void:
 	Settings.show_fps = false
 	Settings.camera_yaw = GameCamera.YAW
 	Settings.camera_pitch = GameCamera.PITCH
+	Settings.camera_distance = GameCamera.DEFAULT_DISTANCE
+	Settings.third_person = false
+	Settings.fps_limit = 0
+	Settings.vsync = true
+	Settings.apply_display()
 	Settings.hide_helmet = false
 	Settings.keys = Settings.DEFAULT_KEYS.duplicate(true)
 	Settings.apply_keys()
@@ -51,7 +56,11 @@ func _ready() -> void:
 				_check(Save.open(saved.id), "character opens")
 				_check(Save.inventory.equipment.size() == raw.equipment.size(), "all worn items are kept")
 				_check(Save.inventory.bag.size() == raw.bag.size() + (0 if raw.get("held", {}).is_empty() else 1), "all bag items are kept")
-				print("%s: level %d, worn %d, bag %d, stash %d" % [saved.hero, Save.character.build.level, Save.inventory.equipment.size(), Save.inventory.bag.size(), Save.stash.size()])
+				print("%s: level %d, worn %d, bag %d, stash %d, stats %s" % [saved.hero, Save.character.build.level, Save.inventory.equipment.size(), Save.inventory.bag.size(), Save.stash.size(), Save.character.build.stats])
+				for slot: String in Save.inventory.equipment:
+					var item: Dictionary = Save.inventory.equipment[slot]
+					print("  %s %s level %d needs %s, %s" % [slot, item.base, item.level, Items.requirement(item), "ok" if Items.meets(item, Save.character.build) else "INACTIVE"])
+		"legend": await _legend(args[1])
 		"thrust": await _thrust(args[1])
 		"skill_look": await _skill_look(args[1])
 		"quit_write": await _quit_write()
@@ -82,6 +91,10 @@ func _ready() -> void:
 	if FileAccess.file_exists(Settings.path):
 		DirAccess.remove_absolute(Settings.path)
 	get_tree().quit(1 if _failed else 0)
+
+
+func _exit_tree() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 
 
 func _delete_folder(path: String) -> void:
@@ -801,7 +814,7 @@ func _items() -> void:
 		if copy != item:
 			_check(false, "item survives JSON: %s vs %s" % [item, copy])
 			break
-	_check(rarities[0] > rarities[1] and rarities[1] > rarities[2] and rarities[2] > rarities[3] and rarities[3] > 40, "rarities %s" % [rarities])
+	_check(rarities[0] > rarities[1] and rarities[1] > rarities[2] and rarities[2] > rarities[3] and rarities[3] > 8, "rarities %s" % [rarities])
 	_check(heroes.size() == 3, "loot for every class drops")
 	for bad: Variant in [null, 5, {}, {"base": "nope", "rarity": 0, "level": 1}, {"base": "hood", "rarity": "x", "level": 1},
 			{"base": "hood", "rarity": 3, "level": 1}, {"base": "hood", "rarity": 0, "level": NAN}]:
@@ -812,7 +825,9 @@ func _items() -> void:
 	for key: String in Items.BASES:
 		_check(Lang.languages.en.has("item." + key), "text for item." + key)
 	for key: String in Items.UNIQUES:
-		_check(Lang.languages.en.has("unique." + key), "text for unique." + key)
+		_check(Lang.languages.en.has("unique." + key) and Lang.languages.en.has("power_text." + key), "texts for unique." + key)
+		var special := Items.create_unique(key, 3)
+		_check(Items.sanitize(JSON.parse_string(JSON.stringify(special))) == special, "legendary item survives JSON: " + key)
 	for key: String in Items.AFFIXES:
 		_check(Lang.languages.en.has("affix." + key) and Lang.languages.en.has("suffix." + key), "text for affix " + key)
 
@@ -907,13 +922,14 @@ func _items() -> void:
 
 	# In the game: drops, picking up, identifying, wearing, dying.
 	Save.open(second)
-	Save.inventory.level = 1
+	Save.inventory.build = Progress.new_build()
 	var strong := Items.create("linen_trousers", 10)
 	Save.inventory.bag.clear()
 	Save.inventory.add(strong)
-	_check(not Save.inventory.quick_wear(Save.inventory.bag[0]), "required level stops a beginner")
+	_check(not Save.inventory.quick_wear(Save.inventory.bag[0]), "missing strength stops a beginner")
 	Save.character.build.level = 50
-	Save.inventory.level = 50
+	Save.character.build.stats = {"strength": 60, "dexterity": 60, "energy": 60, "vitality": 60}
+	Save.inventory.build = Save.character.build
 	_check(Save.inventory.quick_wear(Save.inventory.bag[0]), "experienced hero wears it")
 	Save.inventory.bag.clear()
 	Save.inventory.add(Items.create("hatchet"))
@@ -1234,6 +1250,95 @@ func _thrust(folder: String) -> void:
 	get_viewport().get_texture().get_image().save_png(folder.path_join("turned.png"))
 
 
+## Legendary items, the view from behind with the target, trails of blows.
+func _legend(folder: String) -> void:
+	Scenery.clear_area = Rect2(-8, 2, 16, 16)
+	Settings.hero = "rogue"
+	Save.open(Save.create_character("Ala", "rogue"))
+	Net.start_solo()
+	await _wait(0.6)
+	var player := world.local_player()
+	player.global_position = Vector3(0, 0.1, 10)
+	world.combat._use_dev_tool("legendary")
+	await _wait(1.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_ground.png"))
+	_check(world.loot.visible_items.size() == 7, "rogue gets all legendary items she can use")
+	var bow := Items.create_unique("poachers_pride", 4)
+	Save.inventory.bag.clear()
+	Save.inventory.add(bow)
+	hud.windows.toggle_inventory()
+	await _wait(0.2)
+	get_viewport().warp_mouse(hud.windows._grid_rect().position + Vector2(30, 40))
+	await _wait(0.3)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_tooltip.png"))
+	_check(not Save.inventory.quick_wear(Save.inventory.bag[0]), "dexterity is required")
+	DevTools.run("stat_points", world)
+	Save.spend_stat("dexterity", 20)
+	_check(Save.inventory.quick_wear(Save.inventory.bag[0]), "with dexterity it can be worn")
+	Save.inventory.equipment.weapon = Items.create_unique("last_confession", 4)
+	Save.inventory.equipment_changed.emit()
+	hud.windows.close_all()
+	await _wait(0.3)
+	_check(player.totals.powers.has("poachers_pride") and player.totals.powers.has("last_confession"), "powers of worn legendary items")
+	Save.reset_stats()
+	await _wait(0.3)
+	_check(not player.totals.powers.has("poachers_pride") and Save.inventory.equipment.has("offhand"), "without attributes they stay on but do nothing")
+	Save.spend_stat("dexterity", 20)
+	await _wait(0.3)
+	# A line of enemies: blades and piercing arrows.
+	var line: Array[Enemy] = []
+	for i in 4:
+		var enemy_id := world.combat.spawn_enemy("thug", player.global_position + Vector3(0.3 * (i % 2), 0, -4.0 - i * 1.3))
+		await _wait(0.05)
+		line.append(world.combat.enemies[enemy_id])
+		line[-1].set_physics_process(false)
+	player.aim_override = 0.0
+	await _wait(0.3)
+	player._use_slot("secondary")
+	await _wait(0.6)
+	_check(line.all(func(e: Enemy) -> bool: return e.life < e.max_life), "legendary bow pierces the whole line")
+	for i in 2:
+		var enemy_id := world.combat.spawn_enemy("thug", player.global_position + Vector3(0.6 * i, 0, -5.0 - i * 2.0))
+		await _wait(0.05)
+		world.combat.enemies[enemy_id].set_physics_process(false)
+	Settings.third_person = true
+	world.camera.toggle_view()
+	world.camera.toggle_view()
+	player.aim_override = null
+	Settings.behind_yaw = 0.0
+	world.camera.behind_pitch = 0.12
+	await _wait(0.5)
+	_check(Settings.mouse_captured or DisplayServer.get_name() == "headless", "view from behind takes the mouse")
+	player._use_slot("primary")
+	await _wait(0.12)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_behind.png"))
+	_check(hud.get_child(0).get_child(0)._target != null, "the aimed enemy is shown")
+	Save.spend_skill("multishot")
+	for i in 8:
+		Save.spend_skill("multishot")
+	world.combat._vitals[1].resource = 100.0
+	player.use_skill("multishot")
+	await _wait(0.15)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_volley.png"))
+	world.camera.toggle_view()
+	await _wait(0.6)
+	_check(not Settings.mouse_captured, "top view gives the mouse back")
+	Net.leave()
+	await _wait(0.2)
+	Settings.hero = "warrior"
+	Save.open(Save.create_character("Bor", "warrior"))
+	Net.start_solo()
+	await _wait(0.6)
+	player = world.local_player()
+	player.global_position = Vector3(0, 0.1, 10)
+	player.aim_override = PI * 0.75
+	world.camera.distance = 8.0
+	await _wait(1.0)
+	player._use_slot("primary")
+	await _wait(0.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_slash.png"))
+
+
 func _skill_look(folder: String) -> void:
 	for hero: String in Data.HEROES:
 		Settings.hero = hero
@@ -1360,11 +1465,11 @@ func _windows(folder: String) -> void:
 	await _wait(0.15)
 	_check(get_tree().paused, "options pause the solo game")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_esc.png"))
-	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("code")).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("options", "code").get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows._code.has_focus(), "code can be typed")
 	hud.windows._code.text_submitted.emit("wrong")
 	_check(not DevTools.unlocked, "wrong code does nothing")
-	hud.windows._code.text_submitted.emit(" Dziesiecina ")
+	hud.windows._code.text_submitted.emit(" Marvin ")
 	await _wait(0.15)
 	_check(DevTools.unlocked and hud.windows.dev_open and not get_tree().paused, "code opens the tools")
 	var old_level: int = Save.character.build.level
@@ -1494,17 +1599,23 @@ func _windows(folder: String) -> void:
 	for i in 4:
 		await _click(hud.bar._button_rect(i).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.inventory_open and hud.windows.sheet_open and hud.windows.options_open, "bar buttons open windows")
+	await _click(hud.windows._menu_row("options", "settings").get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.settings_open and not hud.windows.options_open and get_tree().paused, "options have their own window")
+	await _click(hud.windows._menu_row("settings", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
+	_check(Engine.max_fps == 30, "frame limit is set")
+	await _click(hud.windows._menu_row("settings", "fps_limit").get_center(), MOUSE_BUTTON_RIGHT)
+	_check(Engine.max_fps == 0, "frame limit is removed")
 	_check(player._attack_cooldown == 0.0, "bar buttons do not attack")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_options.png"))
-	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("hide_helmet")).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "hide_helmet").get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.hide_helmet and player.hide_helmet, "option hides the helmet")
-	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("show_numbers")).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "show_numbers").get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.show_numbers, "numbers are switched on")
-	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("show_fps")).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "show_fps").get_center(), MOUSE_BUTTON_LEFT)
 	await _wait(0.1)
 	_check(Settings.show_fps and hud._fps.visible, "FPS counter is shown")
 	# Key bindings by real key presses, conflicts are resolved.
-	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("keys")).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "keys").get_center(), MOUSE_BUTTON_LEFT)
 	var actions := Settings.DEFAULT_KEYS.keys()
 	await _click(hud.windows._key_rect(actions.find("dodge"), 1).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows._capturing == ["dodge", 1] and not player.input_enabled, "waiting for a key")
@@ -1517,14 +1628,15 @@ func _windows(folder: String) -> void:
 	await _click(hud.windows._reset_rect().get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.keys == Settings.DEFAULT_KEYS, "defaults are restored")
 	await _click(hud.windows._close_rect(hud.windows._keys_rect()).get_center(), MOUSE_BUTTON_LEFT)
-	_check(not hud.windows.keys_open and hud.windows.options_open, "cross closes one window")
+	_check(not hud.windows.keys_open and hud.windows.settings_open, "cross closes one window")
 	await _wait(0.3)
 	var sheet_was: bool = hud.windows.sheet_open
 	await _key_press(KEY_C, true)
 	_check(hud.windows.sheet_open != sheet_was, "Shift+C toggles the character sheet")
 	await _key_press(KEY_C, false)
 	_check(hud.windows.sheet_open != sheet_was, "C alone does not")
-	await _click(hud.windows._options_row(ItemWindows.OPTIONS.find("resume")).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "back").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("options", "resume").get_center(), MOUSE_BUTTON_LEFT)
 	_check(not hud.windows.options_open, "return to game closes options")
 	inventory.bag.clear()
 	var unknown := Items.roll(6, rng)

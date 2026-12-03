@@ -9,6 +9,8 @@ const VITALS_INTERVAL := 0.1
 const ENEMIES_PER_PACKET := 40
 const WAVE_DELAY := 6.0
 const CLOUD_TICK := 0.5
+const BLAST_RADIUS := 2.8
+const LEGENDARY_COLOR := Color("ffa040")
 
 ## Tests switch the automatic waves off.
 static var waves_enabled := true
@@ -28,6 +30,8 @@ var _pending: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 ## Host only: poison clouds { pos, left, tick, damage, owner }
 var _clouds: Array[Dictionary] = []
+## Host only: delayed explosions { pos, damage, owner, left }
+var _blasts: Array[Dictionary] = []
 ## Projectile id -> { node, velocity, left }
 var _missiles: Dictionary = {}
 var _next_id := 1
@@ -48,6 +52,9 @@ func _ready() -> void:
 		model.build(Data.ENEMIES[kind].look)
 		model.warm_up()
 		model.queue_free()
+	# Compiles the shaders of trails and arrows now, not in the first fight.
+	Fx.slash(self, Vector3(0, -40, 0), 0.0, 1.0, 90.0)
+	Fx.missile(self, Vector3(0, -40, 0), Vector3.FORWARD, true).queue_free()
 
 
 # --- Called by World --------------------------------------------------------
@@ -59,7 +66,7 @@ func add_player(id: int) -> void:
 	_vitals[id] = {
 		"totals": totals, "dressed": false, "life": totals.max_life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
 		"downed": false, "ready_at": 0.0, "hit_at": -10.0, "fury_hold": 0.0, "potion": 0.0, "tonic": 0.0,
-		"healing": 0.0, "build": Progress.new_build(), "skill_ready": {}, "buff_left": 0.0, "buff": 0.0,
+		"healing": 0.0, "build": Progress.new_build(), "skill_ready": {}, "buff_left": 0.0, "buff": 0.0, "was_dodging": false,
 	}
 	if id != Net.my_id():
 		Net.send_event_to(id, "wave", [wave])
@@ -101,6 +108,7 @@ func _physics_process(delta: float) -> void:
 			_resolve_player_attack(blow)
 	_update_projectiles(delta)
 	_update_clouds(delta)
+	_update_blasts(delta)
 	_update_waves(delta)
 	_state_timer -= delta
 	if _state_timer <= 0.0:
@@ -117,6 +125,11 @@ func _update_vitals(delta: float) -> void:
 		v.buff_left = maxf(v.buff_left - delta, 0.0)
 		if id == 1 and dev.get("resource", false):
 			v.resource = v.totals.max_resource
+		var dodged: bool = world.players[id].sim_dodging
+		if dodged and not v.was_dodging and not v.downed and v.totals.powers.has("gravediggers_boots"):
+			var harm := Items.attack_damage({"weapon": "weapon", "power": 1.5}, v.totals)
+			_blasts.append({"pos": world.players[id].sim_position, "damage": randf_range(harm[0], harm[1]), "owner": id, "left": 0.12})
+		v.was_dodging = dodged
 		if v.downed:
 			continue
 		if v.healing > 0.0:
@@ -209,11 +222,22 @@ func _resolve_player_attack(blow: Dictionary) -> void:
 		for enemy in _enemies_in_line(origin, forward, attack.range, attack.width, attack.max_hits):
 			_player_hits(enemy, randf_range(damage[0], damage[1]), forward, attack.knockback, player.id)
 			v.resource = minf(v.resource + attack.gain, v.totals.max_resource)
+		# Legendary daggers throw more blades ahead.
+		for i: int in attack.get("blades", 0):
+			var way := forward.rotated(Vector3.UP, deg_to_rad((i - (attack.blades - 1) / 2.0) * 13.0))
+			_launch(origin + Vector3.UP * 1.1 + way * 0.8, way, 20.0, 8.0, randf_range(damage[0], damage[1]) * 0.5, 0.0, player.id)
 		return
 	if attack.type == "arrow":
 		_launch(origin + Vector3.UP * 1.1 + forward * 0.5, forward, attack.speed, attack.range,
-				randf_range(damage[0], damage[1]), attack.knockback, player.id)
+				randf_range(damage[0], damage[1]), attack.knockback, player.id, attack.get("pierce", false))
 		return
+	if blow.get("shock", false):
+		Net.send_event("blast", [origin, attack.range])
+	if attack.has("wave"):
+		# Those close enough for the blade itself are not hit twice.
+		for enemy in _enemies_in_line(origin, forward, attack.wave, 0.8, 99):
+			if not _in_arc(origin, forward, enemy.global_position, float(attack.range) + 0.35, attack.arc):
+				_player_hits(enemy, randf_range(damage[0], damage[1]), forward, attack.knockback, player.id)
 	for enemy: Enemy in enemies.values():
 		if _in_arc(origin, forward, enemy.global_position, float(attack.range) + 0.35, attack.arc):
 			var direction := (enemy.global_position - origin).normalized()
@@ -261,9 +285,25 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
 		world.loot.drop_from_enemy(pos, area_level())
+		if _vitals.has(attacker) and _vitals[attacker].totals.powers.has("broken_vow"):
+			_blasts.append({"pos": pos, "damage": enemy.max_life * 0.4, "owner": attacker, "left": 0.18})
 		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), area_level())
 		for id: int in _vitals:
 			Net.send_event_private(id, "xp", [xp])
+
+
+## Explosions of legendary items. One death may set off the next.
+func _update_blasts(delta: float) -> void:
+	for blast: Dictionary in _blasts.duplicate():
+		blast.left -= delta
+		if blast.left > 0.0:
+			continue
+		_blasts.erase(blast)
+		Net.send_event("blast", [blast.pos, BLAST_RADIUS])
+		for enemy: Enemy in enemies.values():
+			var offset := Vector3(enemy.global_position.x - blast.pos.x, 0, enemy.global_position.z - blast.pos.z)
+			if offset.length() < BLAST_RADIUS + 0.3:
+				_damage_enemy(enemy, blast.damage, offset.normalized(), 4.0, blast.owner)
 
 
 ## Damages a player unless they are dodging or already down.
@@ -323,12 +363,13 @@ func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
 
 ## An owner of 0 means an enemy fired the projectile.
 func _launch(pos: Vector3, direction: Vector3, speed: float, reach: float,
-		damage: float, knockback: float, owner_id: int) -> void:
+		damage: float, knockback: float, owner_id: int, pierce := false) -> void:
 	var id := _next_id
 	_next_id += 1
 	_projectiles.append({
 		"id": id, "pos": pos, "velocity": direction * speed, "left": reach / speed,
 		"damage": damage, "knockback": knockback, "owner": owner_id,
+		"pierce": pierce, "hit": {},
 	})
 	Net.send_event("missile", [id, pos, direction * speed, reach / speed, owner_id == 0])
 
@@ -354,9 +395,11 @@ func _projectile_hits(p: Dictionary, from: Vector3, to: Vector3) -> bool:
 				return true
 	else:
 		for enemy: Enemy in enemies.values():
-			if _touches(enemy.global_position, from, to):
+			if not p.hit.has(enemy.id) and _touches(enemy.global_position, from, to):
+				p.hit[enemy.id] = true
 				_player_hits(enemy, p.damage, p.velocity.normalized(), p.knockback, p.owner)
-				return true
+				if not p.pierce:
+					return true
 	return not _ray(from, to).is_empty()
 
 
@@ -446,6 +489,11 @@ func _use_dev_tool(tool: String) -> void:
 			rng.randomize()
 			for i in 10:
 				world.loot.place(Items.roll(area_level(), rng), here + Vector3(0, 0, 1.6).rotated(Vector3.UP, i * TAU / 10.0), 1)
+		"legendary":
+			var hero: String = Net.players[1].hero
+			var names := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", hero) == hero)
+			for i in names.size():
+				world.loot.place(Items.create_unique(names[i], area_level()), here + Vector3(0, 0, 2.4).rotated(Vector3.UP, i * TAU / names.size()), 1)
 
 
 func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool, build: Dictionary) -> void:
@@ -464,7 +512,7 @@ func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bo
 func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> void:
 	if v.downed or slot not in ["primary", "secondary"]:
 		return
-	var attack: Dictionary = Data.HEROES[Net.players[id].hero][slot]
+	var attack := Items.attack(Net.players[id].hero, slot, v.totals)
 	if Items.attack_damage(attack, v.totals).is_empty():
 		return
 	# Small tolerance, because network jitter can bunch two valid requests.
@@ -481,8 +529,8 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 	var rank: int = v.build.skills.get(skill_id, 0)
 	if v.downed or rank < 1:
 		return
-	var skill: Dictionary = Progress.SKILLS[skill_id]
-	var attack := {} if skill.kind == "buff" else Progress.as_attack(skill_id, rank)
+	var skill := Progress.shape(skill_id, v.totals)
+	var attack := {} if skill.kind == "buff" else Progress.as_attack(skill_id, rank, v.totals)
 	if not attack.is_empty() and Items.attack_damage(attack, v.totals).is_empty():
 		return
 	var ready: bool = _now() >= v.skill_ready.get(skill_id, 0.0) - 0.08 or (id == 1 and dev.get("cooldown", false))
@@ -499,12 +547,14 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 				_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": 0.08 + i * 0.18})
 		"leap":
 			_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": skill.time})
+			for i: int in skill.get("shocks", 0):
+				_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": skill.time + 0.4 * (i + 1), "shock": true})
 		"lunge":
 			_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": skill.time * 0.6, "origin": from})
 		"arrows":
 			var count := Progress.arrow_count(rank)
 			for i in count:
-				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(Progress.arrow_step(rank)) * (i - (count - 1) / 2.0), "left": 0.15})
+				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(Progress.arrow_step(rank, offset.length())) * (i - (count - 1) / 2.0), "left": 0.0})
 		"cloud":
 			var damage := Items.attack_damage(attack, v.totals)
 			_clouds.append({"pos": target, "left": skill.time, "tick": 0.3, "radius": skill.radius, "damage": damage, "owner": id})
@@ -513,6 +563,8 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 				if world.players[other].sim_position.distance_to(from) < skill.radius and not _vitals[other].downed:
 					_vitals[other].buff = Progress.buff_power(rank)
 					_vitals[other].buff_left = skill.time
+					if v.totals.powers.has("martyrs_shield"):
+						_vitals[other].life = minf(_vitals[other].life + _vitals[other].totals.max_life * 0.3, _vitals[other].totals.max_life)
 					Net.send_event("buff", [other, skill.time])
 	Net.send_event("player_skill", [id, skill_id, yaw, target])
 
@@ -561,6 +613,7 @@ func _on_event(event: String, args: Array) -> void:
 		"buff":
 			if world.players.has(args[0]):
 				world.players[args[0]].show_buff(args[1])
+		"blast": Fx.burst(self, args[0], LEGENDARY_COLOR, args[1])
 		"xp":
 			Save.add_xp(args[0])
 		"level_up":

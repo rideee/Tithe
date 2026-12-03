@@ -10,8 +10,8 @@ const COLUMNS := 10
 const ROWS := 8
 
 var hero: String
-## Level of the character, for the requirements of items.
-var level := 1
+## Attributes of the character, for the requirements of items.
+var build: Dictionary = Progress.new_build()
 ## slot -> item
 var equipment: Dictionary
 ## [{ item, x, y }]
@@ -162,7 +162,7 @@ func wear_held(slot: String) -> bool:
 
 
 func can_put_on(item: Dictionary) -> bool:
-	return Items.can_wear(item, hero) and level >= Items.required_level(item)
+	return Items.can_wear(item, hero) and Items.meets(item, build)
 
 
 func take_worn(slot: String) -> void:

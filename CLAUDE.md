@@ -27,7 +27,7 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, view from behind (F9), target frame, options window with frame limit, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
@@ -85,8 +85,10 @@ Rules of the code:
 - **New item or affix:** entry in `items.gd` plus texts in both language files. **Every text** belongs in `lang/en.txt` and `lang/pl.txt`.
 - **Build** (`level, stats, skills`) lives in `Save.character.build`, is sent with the `gear` request and always goes through `Progress.sanitize`. Never drop worn items on load: level requirements are only checked when putting things on.
 - **New skill:** entry in `Progress.SKILLS` and `BRANCHES`, an icon, texts; the `kind` is handled in `Combat._use_skill` and `Player._perform`.
+- **Legendary powers:** key of `Items.UNIQUES`, text `power_text.*`, effect in `Items.attack` (basic attacks), `Progress.shape` (skills) or `Combat`. Use these two functions instead of the raw tables.
+- **Requirements:** `Items.requirement`; worn items that are not met stay on and are skipped in `Items.totals`.
 - **Slots:** `Save.character.skill_bar` maps an action to `primary`, `secondary`, a skill id or an empty text.
-- **Camera direction** comes from `Settings.camera_yaw`, never from the constant. While solo is paused only the interface runs.
+- **Camera direction** comes from `Settings.view_yaw()`, never from the constant. With `Settings.mouse_captured` (view from behind) nothing on the screen may react to the mouse. While solo is paused only the interface runs.
 - **New action:** entry in `Settings.DEFAULT_KEYS` plus an `action.*` text; it appears in the key window by itself.
 - **Protocol change:** raise `config/version` in `project.godot`.
 - **3D textures need mipmaps** (default in `project.godot`), the campfire has no specular and hair is matt on purpose: otherwise surfaces glitter.
@@ -112,6 +114,7 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `shimmer`, `fireside` | Flickering surfaces |
 | `skill_look` | Skill window, sheet, every skill |
 | `thrust` | Dagger stabs up close, turned camera, level banner |
+| `legend` | Legendary items, requirements, view from behind, target, trails |
 | `details` | Helmets and hoods, potions, blood |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 

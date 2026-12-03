@@ -7,7 +7,11 @@ enum Rarity { NORMAL, MAGIC, RARE, UNIQUE }
 
 const SLOTS: Array[String] = ["weapon", "offhand", "head", "body", "hands", "legs", "feet", "amulet", "ring", "ring2"]
 const RARITY_COLORS: Array[Color] = [Color("c9c5ba"), Color("6f8fe0"), Color("e0cf5a"), Color("c88a3c")]
-const RARITY_WEIGHTS: Array[float] = [58.0, 31.0, 9.0, 2.0]
+const LEGENDARY_TEXT := Color("ffb057")
+const RARITY_WEIGHTS: Array[float] = [58.0, 32.0, 9.2, 0.8]
+## Legendary weapons and armour are better already as plain pieces.
+const UNIQUE_DAMAGE := 1.35
+const UNIQUE_ARMOR := 1.6
 const FISTS := [3, 5]
 const MAX_LEVEL := 100000
 ## Item power grows by this part for every level, without end (NG+).
@@ -67,15 +71,20 @@ const AFFIXES := {
 }
 const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "potion": 150.0, "potion_slots": 15.0, "life_leech": 15.0, "resource_on_hit": 20.0, "resource_regen": 20.0, "resource": 100.0}
 
+## Each legendary item also has a power of its own, see power_text.* and:
+## attack() below, Progress.shape() and Combat.
 const UNIQUES := {
-	"tithe_taker": {"base": "broad_sword", "affixes": {"damage_percent": 28, "gold": 40, "life_on_hit": 3}},
-	"widowmaker": {"base": "war_axe", "affixes": {"damage_percent": 22, "crit_damage": 60, "life": 18}},
-	"last_confession": {"base": "stilettos", "affixes": {"crit": 12, "crit_damage": 45, "damage": 4}},
-	"poachers_pride": {"base": "long_bow", "affixes": {"damage_percent": 25, "crit": 9, "speed": 6}},
-	"penitent_hood": {"base": "hood", "affixes": {"life": 30, "life_regen": 3, "resource": 15}},
-	"gravediggers_boots": {"base": "strapped_boots", "affixes": {"speed": 12, "armor": 10, "life": 15}},
-	"broken_vow": {"base": "silver_ring", "affixes": {"damage_percent": 20, "crit": 7, "life": -10}},
-	"martyrs_shield": {"base": "wooden_shield", "affixes": {"armor": 18, "life": 35, "life_regen": 2}},
+	"tithe_taker": {"base": "broad_sword", "affixes": {"damage_percent": 35, "gold": 60, "life_on_hit": 4}},
+	"widowmaker": {"base": "war_axe", "affixes": {"damage_percent": 32, "crit_damage": 80, "life": 24}},
+	"dead_bell": {"base": "great_sword", "affixes": {"damage_percent": 38, "life": 30, "armor": 12}},
+	"last_confession": {"base": "stilettos", "affixes": {"crit": 14, "crit_damage": 60, "damage": 5}},
+	"plague_sisters": {"base": "daggers", "affixes": {"damage_percent": 35, "resource": 15, "life_on_hit": 3}},
+	"poachers_pride": {"base": "long_bow", "affixes": {"damage_percent": 35, "crit": 10, "speed": 8}},
+	"penitent_hood": {"base": "hood", "affixes": {"life": 40, "life_regen": 4, "resource": 20}},
+	"thiefs_hands": {"base": "leather_gloves", "affixes": {"crit": 10, "damage": 5, "gold": 50}},
+	"gravediggers_boots": {"base": "strapped_boots", "affixes": {"speed": 14, "armor": 14, "life": 22}},
+	"broken_vow": {"base": "silver_ring", "affixes": {"damage_percent": 30, "crit": 9, "life": -10}},
+	"martyrs_shield": {"base": "wooden_shield", "affixes": {"armor": 24, "life": 45, "life_regen": 3}},
 }
 
 const START := {
@@ -111,6 +120,16 @@ static func starting_equipment(hero: String) -> Dictionary:
 	return result
 
 
+static func create_unique(unique: String, level: int) -> Dictionary:
+	var item := create(UNIQUES[unique].base, level)
+	item.rarity = Rarity.UNIQUE
+	item.unique = unique
+	for key: String in UNIQUES[unique].affixes:
+		var value: float = UNIQUES[unique].affixes[key]
+		item.affixes.append([key, roundi(value * (growth(level) if AFFIXES[key][2] else 1.0))])
+	return item
+
+
 ## Completely random: the class of the finder never matters.
 static func roll(level: int, rng: RandomNumberGenerator) -> Dictionary:
 	var rarity := rng.rand_weighted(PackedFloat32Array(RARITY_WEIGHTS))
@@ -118,13 +137,8 @@ static func roll(level: int, rng: RandomNumberGenerator) -> Dictionary:
 		var names := UNIQUES.keys().filter(func(key: String) -> bool:
 			return BASES[UNIQUES[key].base].level <= level + 2)
 		var unique: String = names[rng.randi() % names.size()]
-		var special := create(UNIQUES[unique].base, level)
-		special.rarity = Rarity.UNIQUE
-		special.unique = unique
+		var special := create_unique(unique, level)
 		special.known = false
-		for key: String in UNIQUES[unique].affixes:
-			var value: float = UNIQUES[unique].affixes[key]
-			special.affixes.append([key, roundi(value * (growth(level) if AFFIXES[key][2] else 1.0))])
 		return special
 	var bases := BASES.keys().filter(func(key: String) -> bool: return BASES[key].level <= level)
 	var item := create(bases[rng.randi() % bases.size()], level)
@@ -223,22 +237,30 @@ static func can_wear(item: Dictionary, hero: String) -> bool:
 
 
 static func armor(item: Dictionary) -> int:
-	return roundi(BASES[item.base].get("armor", 0) * growth(item.level))
+	return roundi(BASES[item.base].get("armor", 0) * growth(item.level) * (UNIQUE_ARMOR if item.rarity == Rarity.UNIQUE else 1.0))
 
 
 ## [min, max], or [] for items that are not weapons.
 static func damage(item: Dictionary) -> Array:
 	var base: Array = BASES[item.base].get("damage", [])
-	return base.map(func(value: int) -> int: return roundi(value * growth(item.level)))
+	var factor := growth(item.level) * (UNIQUE_DAMAGE if item.rarity == Rarity.UNIQUE else 1.0)
+	return base.map(func(value: int) -> int: return roundi(value * factor))
 
 
 ## Sum of everything worn. Also holds the damage of both weapon slots.
 static func totals(hero: String, equipment: Dictionary, build := {}) -> Dictionary:
-	var sum := {"weapon_damage": FISTS, "offhand_damage": []}
+	if build.is_empty():
+		build = Progress.new_build()
+	var sum := {"weapon_damage": FISTS, "offhand_damage": [], "powers": {}}
 	for key: String in AFFIXES:
 		sum[key] = 0.0
 	for slot: String in equipment:
 		var item: Dictionary = equipment[slot]
+		# Worn without the needed attributes, it stays on but does nothing.
+		if not meets(item, build):
+			continue
+		if item.rarity == Rarity.UNIQUE:
+			sum.powers[item.unique] = true
 		sum.armor += armor(item)
 		var weapon_damage := damage(item)
 		if not weapon_damage.is_empty():
@@ -249,13 +271,54 @@ static func totals(hero: String, equipment: Dictionary, build := {}) -> Dictiona
 		sum[key] = clampf(sum[key], 0.0, CAPS[key])
 	sum.max_life = maxf(float(Data.HEROES[hero].life) + sum.life, 20.0)
 	sum.max_resource = float(Data.HEROES[hero].max_resource) + sum.resource
-	Progress.apply(sum, hero, build if not build.is_empty() else Progress.new_build())
+	Progress.apply(sum, hero, build)
 	return sum
 
 
-## Character level needed to put an item on. Things already worn may stay on.
-static func required_level(item: Dictionary) -> int:
-	return maxi(roundi(item.level * 0.8), 1)
+## [attribute, points] needed to use an item, with 0 points for none.
+static func requirement(item: Dictionary) -> Array:
+	var base: Dictionary = BASES[item.base]
+	var stat := "strength"
+	var factor := 0.5
+	match base.slot:
+		"weapon", "offhand":
+			stat = Data.HEROES[base.hero].main_stat
+			factor = 1.6
+		"body": factor = 0.9 if base.armor > 10 else 0.5
+		"hands", "feet":
+			stat = "dexterity"
+			factor = 0.4
+		"amulet", "ring":
+			stat = "energy"
+			factor = 0.35
+	return [stat, roundi((item.level - 1) * factor)]
+
+
+static func meets(item: Dictionary, build: Dictionary) -> bool:
+	var needed := requirement(item)
+	return build.stats.get(needed[0], 0) >= needed[1]
+
+
+static func requirement_text(item: Dictionary) -> String:
+	var needed := requirement(item)
+	return Lang.t("item.required", {"stat": Lang.t("stat." + needed[0]), "value": needed[1]})
+
+
+## Basic attack ("primary" or "secondary") as changed by legendary items.
+static func attack(hero: String, slot: String, sum: Dictionary) -> Dictionary:
+	var result: Dictionary = Data.HEROES[hero][slot]
+	if sum.powers.is_empty():
+		return result
+	result = result.duplicate()
+	if sum.powers.has("penitent_hood"):
+		result.cost *= Progress.CHEAPER
+	if slot == "primary" and sum.powers.has("tithe_taker"):
+		result.wave = 8.0
+	if slot == "primary" and sum.powers.has("last_confession"):
+		result.blades = 3
+	if result.type == "arrow" and sum.powers.has("poachers_pride"):
+		result.pierce = true
+	return result
 
 
 ## Damage range of an attack, or [] when the needed weapon is missing.
@@ -327,9 +390,11 @@ static func display_name(item: Dictionary) -> String:
 
 
 ## Lines of the tooltip: [text, color].
-static func describe(item: Dictionary, hero: String, level := 1) -> Array[Array]:
+static func describe(item: Dictionary, hero: String, build: Dictionary) -> Array[Array]:
 	var grey := Color("a39d90")
 	var lines: Array[Array] = [[display_name(item), color(item)]]
+	if item.rarity == Rarity.UNIQUE:
+		lines.append([Lang.t("item.legendary"), LEGENDARY_TEXT])
 	if item.known and item.rarity >= Rarity.RARE:
 		lines.append([Lang.t("item." + item.base), color(item)])
 	lines.append([Lang.t("slot." + BASES[item.base].slot), grey])
@@ -341,14 +406,16 @@ static func describe(item: Dictionary, hero: String, level := 1) -> Array[Array]
 	if item.known:
 		for affix: Array in item.affixes:
 			lines.append([Lang.t("affix." + affix[0], {"value": "%+d" % affix[1]}), Color("8fb0f0")])
+		if item.rarity == Rarity.UNIQUE:
+			for line in Lang.t("power_text." + item.unique).split("\n"):
+				lines.append([line, LEGENDARY_TEXT])
 	else:
 		lines.append([Lang.t("item.unidentified"), Color("d05548")])
 	var only_for: String = BASES[item.base].get("hero", "")
 	if not only_for.is_empty():
 		lines.append([Lang.t("item.only_for", {"hero": Lang.t("hero." + only_for)}),
 				grey if only_for == hero else Color("d05548")])
-	if required_level(item) > 1:
-		lines.append([Lang.t("item.required", {"value": required_level(item)}),
-				grey if level >= required_level(item) else Color("d05548")])
+	if requirement(item)[1] > 0:
+		lines.append([requirement_text(item), grey if meets(item, build) else Color("d05548")])
 	lines.append([Lang.t("item.level", {"value": item.level}), grey])
 	return lines

@@ -51,6 +51,11 @@ var _dodge_left := 0.0
 var _dodge_direction := Vector3.ZERO
 var _send_timer := 0.0
 var _attack_cooldown := 0.0
+## Skills do not wait for the end of a basic attack, only for the previous skill.
+var _skill_lock := 0.0
+## A short press at a wrong moment is remembered: action and seconds left.
+var _wanted := ""
+var _wanted_left := 0.0
 var _slow_left := 0.0
 ## Leap and lunge: forced movement.
 var _dash_left := 0.0
@@ -135,7 +140,7 @@ func teleport(pos: Vector3) -> void:
 
 
 func play_attack(slot: String, yaw: float) -> void:
-	var attack: Dictionary = stats[slot]
+	var attack := Items.attack(hero, slot, totals)
 	_model.rotation.y = yaw
 	var windup: float = attack.windup / _pace()
 	_model.attack(attack.type, windup)
@@ -147,6 +152,10 @@ func play_attack(slot: String, yaw: float) -> void:
 		create_tween().tween_callback(func() -> void:
 			Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, attack.range, attack.arc)
 		).set_delay(windup)
+	if attack.has("wave"):
+		create_tween().tween_callback(func() -> void:
+			Fx.thrust(get_parent(), _visual.global_position + Vector3.DOWN * 0.6, _model.rotation.y, attack.wave, 0.9, Combat.LEGENDARY_COLOR, 0.35)
+		).set_delay(windup)
 
 
 func _pace() -> float:
@@ -155,7 +164,7 @@ func _pace() -> float:
 
 ## Skills of the local hero are shown at once, those of others when the host tells.
 func show_skill(id: String, yaw: float, target: Vector3) -> void:
-	var skill: Dictionary = Progress.SKILLS[id]
+	var skill := Progress.shape(id, totals)
 	if skill.kind == "cloud":
 		Fx.poison(get_parent(), target, skill.radius, skill.time)
 	if is_local:
@@ -164,15 +173,15 @@ func show_skill(id: String, yaw: float, target: Vector3) -> void:
 
 
 func _perform(id: String, yaw: float) -> void:
-	var skill: Dictionary = Progress.SKILLS[id]
+	var skill := Progress.shape(id, totals)
 	_model.rotation.y = yaw
 	match skill.kind:
 		"spin":
 			_model.attack("melee", 0.1)
-			_model.spin(0.55)
+			_model.spin(0.18 * skill.hits)
 			for i: int in skill.hits:
 				create_tween().tween_callback(func() -> void:
-					Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, skill.radius, 359.0, 0.2)
+					Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, skill.radius, 359.0)
 				).set_delay(0.08 + i * 0.18)
 		"leap":
 			_hop_left = skill.time
@@ -183,8 +192,8 @@ func _perform(id: String, yaw: float) -> void:
 			).set_delay(skill.time)
 		"lunge":
 			_model.attack("thrust", skill.time)
-			Fx.thrust(get_parent(), _visual.global_position, yaw, skill.range + 1.5, 0.3)
-		"arrows": _model.attack("arrow", 0.15)
+			Fx.thrust(get_parent(), _visual.global_position, yaw, skill.range + 1.5, 0.12)
+		"arrows": _model.attack("arrow", 0.03)
 		"cloud": _model.attack("melee", 0.2)
 		"buff": Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 5.0)
 
@@ -212,6 +221,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_attack_cooldown = maxf(_attack_cooldown - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
+	_skill_lock = maxf(_skill_lock - delta, 0.0)
+	_wanted_left = maxf(_wanted_left - delta, 0.0)
 	for skill_id: String in skill_cooldowns:
 		skill_cooldowns[skill_id] = maxf(skill_cooldowns[skill_id] - delta, 0.0)
 	if input_enabled:
@@ -295,10 +306,16 @@ func _handle_actions() -> void:
 		drink_tonic()
 	if Input.is_action_just_pressed("town"):
 		start_portal()
-	if dodging or _dash_left > 0.0 or _attack_cooldown > 0.0:
-		return
 	var bar: Dictionary = Save.character.skill_bar
 	var held: Array = bar.keys().filter(func(action: String) -> bool: return Settings.keys.has(action) and _is_slot_pressed(action))
+	for action: String in held:
+		if bar[action] not in Save.ATTACKS and Input.is_action_just_pressed(action):
+			_wanted = action
+			_wanted_left = 0.3
+	if dodging or _dash_left > 0.0:
+		return
+	if _wanted_left > 0.0 and not _wanted in held:
+		held.append(_wanted)
 	# The free basic attack waits until nothing else can be used.
 	for basic: bool in [false, true]:
 		for action: String in held:
@@ -316,9 +333,12 @@ func _use_slot(content: String) -> bool:
 	if content.is_empty():
 		return false
 	if content not in Save.ATTACKS:
-		return use_skill(content)
-	var attack: Dictionary = stats[content]
-	if resource < attack.cost or Items.attack_damage(attack, totals).is_empty():
+		if _skill_lock > 0.0 or not use_skill(content):
+			return false
+		_wanted_left = 0.0
+		return true
+	var attack := Items.attack(hero, content, totals)
+	if _attack_cooldown > 0.0 or resource < attack.cost or Items.attack_damage(attack, totals).is_empty():
 		return false
 	_attack_cooldown = attack.cooldown / _pace()
 	_slow_left = attack.windup / _pace() + 0.15
@@ -338,7 +358,7 @@ func _is_slot_pressed(action: String) -> bool:
 
 
 func can_use(id: String) -> bool:
-	var skill: Dictionary = Progress.SKILLS[id]
+	var skill := Progress.shape(id, totals)
 	var rank: int = build.skills.get(id, 0)
 	if downed or rank < 1 or resource < skill.cost or skill_cooldowns.get(id, 0.0) > 0.0:
 		return false
@@ -348,9 +368,11 @@ func can_use(id: String) -> bool:
 func use_skill(id: String) -> bool:
 	if not can_use(id):
 		return false
-	var skill: Dictionary = Progress.SKILLS[id]
+	var skill := Progress.shape(id, totals)
 	skill_cooldowns[id] = 0.0 if is_testing("cooldown") else float(skill.cooldown)
-	_attack_cooldown = 0.3
+	# The host still counts the rest of the last attack.
+	_attack_cooldown = maxf(_attack_cooldown, 0.3)
+	_skill_lock = 0.25
 	resource -= skill.cost
 	portal_progress = 0.0
 	if skill.kind in ["leap", "lunge"]:
@@ -359,7 +381,7 @@ func use_skill(id: String) -> bool:
 		var distance := minf(offset.length(), skill.range) if skill.kind == "leap" else float(skill.range)
 		_dash_left = skill.time
 		_dash_velocity = facing() * distance / skill.time
-		_attack_cooldown = skill.time + 0.1
+		_attack_cooldown = maxf(_attack_cooldown, skill.time + 0.1)
 	_perform(id, _model.rotation.y)
 	Net.send_request("skill", [id, _model.rotation.y, _aim_point])
 	return true
@@ -370,7 +392,7 @@ func _simulate(delta: float) -> void:
 	var input := Vector2.ZERO
 	if input_enabled and not downed:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, Settings.camera_yaw)
+	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, Settings.view_yaw())
 
 	if input_enabled and not downed and _dash_left <= 0.0 and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
 		dodging = true
@@ -410,13 +432,16 @@ func _aim() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if Settings.third_person:
+		_aim_ahead(camera)
+		return
 	var mouse := get_viewport().get_mouse_position()
 	var game_camera := camera as GameCamera
 	if game_camera and game_camera.closeness() > 0.1:
 		# Close to eye level the ground is nearly edge-on, so aim by screen direction.
 		var direction := mouse - camera.unproject_position(_visual.global_position + Vector3.UP)
 		if direction.length() > 20.0:
-			_model.rotation.y = Settings.camera_yaw + atan2(-direction.x, -direction.y)
+			_model.rotation.y = Settings.view_yaw() + atan2(-direction.x, -direction.y)
 		_aim_point = global_position + facing() * 5.0
 		return
 	# Aim at chest height, where weapons and arrows travel.
@@ -430,13 +455,30 @@ func _aim() -> void:
 		_model.rotation.y = atan2(-offset.x, -offset.z)
 
 
+## View from behind: towards whatever is under the crosshair.
+func _aim_ahead(camera: Camera3D) -> void:
+	if not Settings.mouse_captured:
+		return
+	var ahead := -camera.global_basis.z
+	# Things between the camera and the hero do not count.
+	var from := camera.global_position + ahead * maxf((_visual.global_position + Vector3.UP - camera.global_position).dot(ahead), 0.0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, from + ahead * 25.0, 1 | 4))
+	_aim_point = from + ahead * 25.0 if hit.is_empty() else hit.position
+	var offset := _aim_point - _visual.global_position
+	if Vector2(offset.x, offset.z).length() > 1.5:
+		_model.rotation.y = atan2(-offset.x, -offset.z)
+	else:
+		_model.rotation.y = Settings.behind_yaw
+
+
 ## Up close the face needs light from the front.
 func _adapt_to_zoom() -> void:
 	var camera := get_viewport().get_camera_3d() as GameCamera
 	if camera == null:
 		return
 	var near := camera.closeness()
-	_light.position = Vector3(0, 3.5, 0).lerp(Vector3(0, 2.2, 2.6).rotated(Vector3.UP, Settings.camera_yaw - 0.5), near)
+	_light.position = Vector3(0, 3.5, 0).lerp(Vector3(0, 2.2, 2.6).rotated(Vector3.UP, Settings.view_yaw() - 0.5), near)
 
 
 func _build(display_name: String, color: Color) -> void:

@@ -25,7 +25,7 @@ const HEROES := {
 		},
 		"secondary": {
 			"type": "arrow", "weapon": "offhand", "power": 1.0, "speed": 22.0, "range": 20.0,
-			"windup": 0.15, "cooldown": 0.55, "cost": 14.0, "gain": 0.0, "knockback": 2.0,
+			"windup": 0.08, "cooldown": 0.55, "cost": 14.0, "gain": 0.0, "knockback": 2.0,
 		},
 	},
 }

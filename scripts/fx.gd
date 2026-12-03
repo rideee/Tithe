@@ -3,11 +3,13 @@ class_name Fx
 
 
 const MAX_STAINS := 70
+const TRAIL := Color(0.8, 0.86, 1.0)
 
 ## Shared by all stains and drops.
 static var _stain_mesh: PlaneMesh
 static var _drop_mesh: SphereMesh
 static var _smoke_mesh: QuadMesh
+static var _missile_meshes: Dictionary = {}
 
 
 static func number(parent: Node3D, pos: Vector3, amount: float, color: Color) -> void:
@@ -108,34 +110,41 @@ static func _stain(parent: Node3D, pos: Vector3, size: float, lifetime: float, g
 	tween.tween_callback(instance.queue_free)
 
 
-## Narrow streak of a dagger thrust.
-static func thrust(parent: Node3D, pos: Vector3, yaw: float, length: float, width := 0.16) -> void:
+## Narrow trail of a dagger thrust.
+static func thrust(parent: Node3D, pos: Vector3, yaw: float, length: float, width := 0.07, color := TRAIL, strength := 0.3) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for point: Vector3 in [Vector3(0, 0, -0.5), Vector3(-width, 0, -length * 0.6), Vector3(width, 0, -length * 0.6),
-			Vector3(-width, 0, -length * 0.6), Vector3(0, 0, -length), Vector3(width, 0, -length * 0.6)]:
-		tool.add_vertex(point)
-	var material := _flat(Color(0.85, 0.9, 1.0, 0.3))
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		tool.set_uv(corner)
+		tool.add_vertex(Vector3((corner.y - 0.5) * width * 2.0, 0, -0.4 - corner.x * (length - 0.4)))
+	_trail(parent, tool.commit(), pos + Vector3.UP * 1.4, yaw, 0.2, color, strength, true)
+
+
+static func _trail(parent: Node3D, mesh: Mesh, pos: Vector3, yaw: float, time: float, color: Color, strength: float, straight: bool) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/streak.gdshader")
+	material.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+	material.set_shader_parameter("strength", strength)
+	material.set_shader_parameter("straight", straight)
+	material.set_shader_parameter("progress", 0.15)
 	var instance := MeshInstance3D.new()
-	instance.mesh = tool.commit()
+	instance.mesh = mesh
 	instance.material_override = material
-	instance.position = pos + Vector3.UP * 1.4
+	instance.position = pos
 	instance.rotation.y = yaw
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 	var tween := instance.create_tween()
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.16)
+	tween.tween_property(material, "shader_parameter/progress", 1.0, time)
 	tween.tween_callback(instance.queue_free)
 
 
 ## Ring of light running outwards over the ground.
 static func burst(parent: Node3D, pos: Vector3, color: Color, size: float) -> void:
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.9
+	torus.inner_radius = 0.95
 	torus.outer_radius = 1.0
-	var material := _flat(Color(color, 0.7))
+	var material := _flat(Color(color, 0.35))
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var instance := MeshInstance3D.new()
 	instance.mesh = torus
@@ -197,49 +206,76 @@ static func poison(parent: Node3D, pos: Vector3, radius: float, time: float) -> 
 	_free_later(particles, time + 1.6)
 
 
-## Translucent fan showing the reach of a melee blow.
-static func slash(parent: Node3D, pos: Vector3, yaw: float, reach: float, arc: float, opacity := 0.07) -> void:
+## Soft trail of a swung blade.
+static func slash(parent: Node3D, pos: Vector3, yaw: float, reach: float, arc: float, strength := 0.16) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := 12
+	var steps := maxi(ceili(arc / 5.0), 8)
 	var half := deg_to_rad(arc) / 2.0
 	for i in steps:
-		var a := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, float(i) / steps))
-		var b := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, float(i + 1) / steps))
-		for point: Vector3 in [a * reach * 0.6, a * reach, b * reach, a * reach * 0.6, b * reach, b * reach * 0.6]:
-			tool.add_vertex(point)
-	var material := _flat(Color(0.8, 0.85, 1.0, opacity))
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var instance := MeshInstance3D.new()
-	instance.mesh = tool.commit()
-	instance.material_override = material
-	instance.position = pos + Vector3.UP * 1.05
-	instance.rotation.y = yaw
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(instance)
-	var tween := instance.create_tween()
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.16)
-	tween.tween_callback(instance.queue_free)
+		for corner: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
+			var along := (i + corner.x) / steps
+			tool.set_uv(Vector2(along, corner.y))
+			tool.add_vertex(Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, along)) * reach * lerpf(0.5, 1.0, corner.y))
+	_trail(parent, tool.commit(), pos + Vector3.UP * 1.05, yaw, 0.22, TRAIL, strength, false)
 
 
-static func missile(parent: Node3D, pos: Vector3, direction: Vector3, hostile: bool) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.01
-	mesh.bottom_radius = 0.04
-	mesh.height = 0.8
-	mesh.radial_segments = 5
-	var color := Color("ff7a45") if hostile else Color("dfe6c8")
-	var material := _flat(color)
-	material.emission_enabled = true
-	material.emission = color
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = pos
-	instance.rotation = Vector3(-PI / 2, atan2(-direction.x, -direction.z), 0)
-	parent.add_child(instance)
-	return instance
+## Arrow or crossbow bolt. The bolts of enemies must be easy to notice.
+static func missile(parent: Node3D, pos: Vector3, direction: Vector3, hostile: bool) -> Node3D:
+	var root := Node3D.new()
+	if not _missile_meshes.has(hostile):
+		_missile_meshes[hostile] = _missile_parts(hostile)
+	for part: Array in _missile_meshes[hostile]:
+		var instance := MeshInstance3D.new()
+		instance.mesh = part[0]
+		instance.position = part[1]
+		instance.rotation = part[2]
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(instance)
+	root.position = pos
+	root.rotation.y = atan2(-direction.x, -direction.z)
+	parent.add_child(root)
+	return root
+
+
+## [mesh, position, rotation] of the shaft, the head, the feathers and a faint trail.
+static func _missile_parts(hostile: bool) -> Array:
+	var thin := 0.012 if hostile else 0.006
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = thin
+	shaft.bottom_radius = thin
+	shaft.height = 0.6
+	shaft.radial_segments = 6
+	shaft.material = _flat(Color("d8663a") if hostile else Color("8d7a5c"))
+	var head := CylinderMesh.new()
+	head.top_radius = 0.0
+	head.bottom_radius = thin * 2.2
+	head.height = 0.07
+	head.radial_segments = 6
+	head.material = _flat(Color("ffa070") if hostile else Color("c4c8cc"))
+	var feathers := PlaneMesh.new()
+	feathers.size = Vector2(0.045, 0.1)
+	var feather_material := _flat(Color("a8503a") if hostile else Color("a39a86"))
+	feather_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	feathers.material = feather_material
+	var trail := Vector2(0.07, 1.3)
+	var soft := ShaderMaterial.new()
+	soft.shader = load("res://shaders/streak.gdshader")
+	soft.set_shader_parameter("tint", Vector3(1.0, 0.45, 0.25) if hostile else Vector3(0.85, 0.88, 0.8))
+	soft.set_shader_parameter("strength", 0.3 if hostile else 0.13)
+	soft.set_shader_parameter("straight", true)
+	soft.set_shader_parameter("progress", 0.56)
+	soft.set_shader_parameter("tail", 1.0)
+	# The trail shader expects its length along UV.x.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		tool.set_uv(corner)
+		tool.add_vertex(Vector3((corner.y - 0.5) * trail.x, 0, (0.5 - corner.x) * trail.y))
+	tool.set_material(soft)
+	return [[shaft, Vector3.ZERO, Vector3(-PI / 2, 0, 0)], [head, Vector3(0, 0, -0.33), Vector3(-PI / 2, 0, 0)],
+			[feathers, Vector3(0, 0, 0.26), Vector3.ZERO], [feathers, Vector3(0, 0, 0.26), Vector3(0, 0, PI / 2)],
+			[tool.commit(), Vector3(0, 0, 0.75), Vector3.ZERO]]
 
 
 static func _flat(color: Color) -> StandardMaterial3D:

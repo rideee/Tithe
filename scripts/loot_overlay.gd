@@ -20,12 +20,16 @@ func _process(_delta: float) -> void:
 
 
 func owns_mouse() -> bool:
+	if Settings.mouse_captured:
+		return false
 	var mouse := get_global_mouse_position()
 	return _label_at(mouse) != 0 or not _target_at(mouse).is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
+	if Settings.mouse_captured:
+		return
 	if button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT and not windows.owns_mouse():
 		var id := _label_at(button.position)
 		if id != 0:
@@ -116,13 +120,18 @@ func _draw() -> void:
 	if not Net.active:
 		return
 	var font := get_theme_default_font()
-	var mouse := get_local_mouse_position()
+	var mouse := Vector2.INF if Settings.mouse_captured else get_local_mouse_position()
 	for id: int in _labels:
 		if not world.loot.visible_items.has(id):
 			continue
 		var item: Dictionary = world.loot.visible_items[id].item
 		var area: Rect2 = _labels[id]
 		draw_style_box(UiStyle.box(Color(0.25, 0.2, 0.15, 0.95), UiStyle.GOLD, 5, 1) if area.has_point(mouse) else UiStyle.box(Color(0, 0, 0, 0.68), Color(0, 0, 0, 0), 5, 0), area)
+		if item.rarity == Items.Rarity.UNIQUE:
+			draw_style_box(UiStyle.box(Color(0.2, 0.1, 0.02, 0.85), Items.LEGENDARY_TEXT, 5, 2), area.grow(2))
+			for x: float in [area.position.x - 9, area.end.x + 9]:
+				var c := Vector2(x, area.get_center().y)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 0), c + Vector2(0, 6), c + Vector2(-5, 0)]), Items.LEGENDARY_TEXT)
 		draw_string(font, area.position + Vector2(6, 16), Items.display_name(item), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				FONT_SIZE, Items.color(item))
 	var player := world.local_player()

@@ -54,6 +54,8 @@ static func resource_color_of(hero: String) -> Color:
 
 
 func owns_mouse() -> bool:
+	if Settings.mouse_captured:
+		return false
 	var mouse := get_global_mouse_position()
 	# While choosing, every click belongs to the list: outside it only closes.
 	if _picker >= 0 or _pill_at(mouse) != "":
@@ -135,7 +137,7 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
-	if button == null or not button.pressed:
+	if button == null or not button.pressed or Settings.mouse_captured:
 		return
 	if _picker >= 0:
 		get_viewport().set_input_as_handled()
@@ -280,7 +282,7 @@ func _draw_front() -> void:
 	for i in SKILLS.size():
 		var skill: String = Save.character.skill_bar.get(SKILLS[i], "")
 		if Progress.SKILLS.has(skill):
-			_draw_cooldown(_slot_rect(i + FIRST_SKILL), player.skill_cooldowns.get(skill, 0.0), Progress.SKILLS[skill].cooldown)
+			_draw_cooldown(_slot_rect(i + FIRST_SKILL), player.skill_cooldowns.get(skill, 0.0), Progress.shape(skill, player.totals).cooldown)
 		_key(_slot_rect(i + FIRST_SKILL), SKILLS[i])
 	if player.buff_left > 0.0:
 		var place := Rect2(_bar_rect().position.x + 20, _bar_rect().position.y - 42, 34, 34)
@@ -325,7 +327,7 @@ func _draw_hints() -> void:
 	if _picker >= 0:
 		_draw_picker(mouse)
 		return
-	if windows.owns_mouse():
+	if windows.owns_mouse() or Settings.mouse_captured:
 		return
 	for i in BUTTONS.size():
 		if _button_rect(i).has_point(mouse):
@@ -361,7 +363,7 @@ func _draw_ability(on: CanvasItem, id: String, area: Rect2, show_usable: bool) -
 		var ready: bool = not show_usable or player.can_use(id) or player.skill_cooldowns.get(id, 0.0) > 0.0
 		SkillIcons.draw(on, id, area.grow(-5), SkillIcons.color(id) if ready else Color(0.3, 0.29, 0.28))
 		return
-	var attack: Dictionary = player.stats[id]
+	var attack := Items.attack(player.hero, id, player.totals)
 	var worn: Dictionary = player.equipment.get(attack.weapon, {})
 	if worn.is_empty():
 		return

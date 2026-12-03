@@ -9,8 +9,10 @@ const DEFAULT_KEYS := {
 	"skill_1": ["Q", ""], "skill_2": ["E", ""], "skill_3": ["R", ""],
 	"skill_4": ["Z", ""], "skill_5": ["X", ""], "skill_6": ["C", ""],
 	"potion": ["1", ""], "tonic": ["2", ""], "interact": ["F", ""],
-	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["T", ""],
+	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["T", ""], "view": ["F9", ""],
 }
+## 0 = no limit.
+const FPS_LIMITS: Array[int] = [0, 30, 60, 75, 90, 120, 144, 165, 240]
 const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 
 ## Changed only by tests.
@@ -31,6 +33,14 @@ var show_fps := false
 ## Chosen with the middle mouse button.
 var camera_yaw := GameCamera.YAW
 var camera_pitch := GameCamera.PITCH
+var camera_distance := GameCamera.DEFAULT_DISTANCE
+## View from behind the hero, aimed with the mouse.
+var third_person := false
+## Not saved: direction of the view from behind, and whether the mouse turns it now.
+var behind_yaw := GameCamera.YAW
+var mouse_captured := false
+var fps_limit := 0
+var vsync := true
 ## Window name -> position of its corner, for windows moved by the player.
 var windows: Dictionary = {}
 ## Id of the character played last.
@@ -44,6 +54,7 @@ func _ready() -> void:
 	InputMap.action_add_event("pause", decode("Escape"))
 	_load()
 	apply_keys()
+	apply_display()
 
 
 func _load() -> void:
@@ -62,6 +73,11 @@ func _load() -> void:
 	show_fps = bool(cfg.get_value("ui", "show_fps", show_fps))
 	camera_yaw = _finite(cfg.get_value("ui", "camera_yaw", camera_yaw), GameCamera.YAW)
 	camera_pitch = clampf(_finite(cfg.get_value("ui", "camera_pitch", camera_pitch), GameCamera.PITCH), GameCamera.MIN_PITCH, GameCamera.MAX_PITCH)
+	camera_distance = clampf(_finite(cfg.get_value("ui", "camera_distance", camera_distance), GameCamera.DEFAULT_DISTANCE), GameCamera.MIN_DISTANCE, GameCamera.MAX_DISTANCE)
+	third_person = bool(cfg.get_value("ui", "third_person", third_person))
+	vsync = bool(cfg.get_value("ui", "vsync", vsync))
+	var limit: Variant = cfg.get_value("ui", "fps_limit", fps_limit)
+	fps_limit = limit if limit is int and limit in FPS_LIMITS else 0
 	var saved: Variant = cfg.get_value("ui", "windows", {})
 	if saved is Dictionary:
 		for window: Variant in saved:
@@ -90,6 +106,10 @@ func save() -> void:
 	cfg.set_value("ui", "show_fps", show_fps)
 	cfg.set_value("ui", "camera_yaw", camera_yaw)
 	cfg.set_value("ui", "camera_pitch", camera_pitch)
+	cfg.set_value("ui", "camera_distance", camera_distance)
+	cfg.set_value("ui", "third_person", third_person)
+	cfg.set_value("ui", "vsync", vsync)
+	cfg.set_value("ui", "fps_limit", fps_limit)
 	cfg.set_value("ui", "windows", windows)
 	for action: String in keys:
 		cfg.set_value("keys", action, keys[action])
@@ -106,6 +126,7 @@ static func _finite(value: Variant, default: float) -> float:
 func reset_camera() -> void:
 	camera_yaw = GameCamera.YAW
 	camera_pitch = GameCamera.PITCH
+	camera_distance = GameCamera.DEFAULT_DISTANCE
 	save()
 
 
@@ -115,8 +136,22 @@ func reset_options() -> void:
 	hide_helmet = false
 	show_numbers = false
 	show_fps = false
+	third_person = false
+	fps_limit = 0
+	vsync = true
+	apply_display()
 	windows = {}
 	reset_camera()
+
+
+func apply_display() -> void:
+	Engine.max_fps = fps_limit
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+
+
+## Direction of the current view, for movement and everything that faces the camera.
+func view_yaw() -> float:
+	return behind_yaw if third_person else camera_yaw
 
 
 # --- Key bindings ---------------------------------------------------------------------
