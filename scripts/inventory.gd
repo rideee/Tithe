@@ -152,12 +152,28 @@ func take(entry: Dictionary) -> void:
 
 ## Wears the held item; what was worn there goes to the mouse.
 func wear_held(slot: String) -> bool:
-	if held.is_empty() or slot not in Items.slots_for(held) or not can_put_on(held):
+	if held.is_empty() or slot not in Items.slots_for(held) or not can_put_on(held) or not _free_hands(held, slot):
 		return false
 	var old: Dictionary = equipment.get(slot, {})
 	equipment[slot] = held
 	held = old
 	_equipment_updated()
+	return true
+
+
+## A two-handed weapon and a second-hand item cannot be worn together: the other
+## one goes to the bag, or nothing happens when the bag is full.
+func _free_hands(item: Dictionary, slot: String) -> bool:
+	var other := ""
+	if slot == "weapon" and Items.two_handed(item):
+		other = "offhand"
+	elif slot == "offhand" and equipment.has("weapon") and Items.two_handed(equipment.weapon):
+		other = "weapon"
+	if other.is_empty() or not equipment.has(other):
+		return true
+	if not add(equipment[other]):
+		return false
+	equipment.erase(other)
 	return true
 
 
@@ -185,7 +201,7 @@ func quick_wear(entry: Dictionary) -> bool:
 			break
 	var old: Dictionary = equipment.get(slot, {})
 	bag.erase(entry)
-	if not old.is_empty() and not fits(old, entry.x, entry.y) and not has_space(old):
+	if (not old.is_empty() and not fits(old, entry.x, entry.y) and not has_space(old)) or not _free_hands(item, slot):
 		bag.append(entry)
 		return false
 	if not old.is_empty():

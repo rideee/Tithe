@@ -31,6 +31,8 @@ var mouse_blocked := false
 var input_enabled := true
 var dodge_cooldown := 0.0
 var dodging := false
+## Shield raised (warrior's second attack, held).
+var blocking := false
 ## Set by tests to aim without a mouse.
 var aim_override: Variant = null
 
@@ -137,13 +139,14 @@ func teleport(pos: Vector3) -> void:
 		global_position = pos
 		velocity = Vector3.ZERO
 		_steps.reset(pos)
+		(get_parent() as World).local_teleported.emit()
 
 
 func play_attack(slot: String, yaw: float) -> void:
 	var attack := Items.attack(hero, slot, totals)
 	_model.rotation.y = yaw
 	var windup: float = attack.windup / _pace()
-	_model.attack(attack.type, windup)
+	_model.attack(attack.type, windup, attack.get("slow", false))
 	if attack.type == "thrust":
 		create_tween().tween_callback(func() -> void:
 			Fx.thrust(get_parent(), _visual.global_position, _model.rotation.y, attack.range)
@@ -195,7 +198,7 @@ func _perform(id: String, yaw: float) -> void:
 			Fx.thrust(get_parent(), _visual.global_position, yaw, skill.range + 1.5, 0.12)
 		"arrows": _model.attack("arrow", 0.03)
 		"cloud": _model.attack("melee", 0.2)
-		"buff": Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 5.0)
+		"buff": Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 6.0, 3, 0.45)
 
 
 func show_buff(time: float) -> void:
@@ -297,6 +300,7 @@ func _handle_actions() -> void:
 	if Save.inventory == null:
 		return
 	if downed:
+		_set_blocking(false)
 		if Input.is_action_just_pressed("interact"):
 			Net.send_request("respawn", [])
 		return
@@ -312,7 +316,10 @@ func _handle_actions() -> void:
 		if bar[action] not in Save.ATTACKS and Input.is_action_just_pressed(action):
 			_wanted = action
 			_wanted_left = 0.3
-	if dodging or _dash_left > 0.0:
+	var guard: bool = Items.attack(hero, "secondary", totals).type == "block" \
+			and held.any(func(action: String) -> bool: return bar[action] == "secondary")
+	_set_blocking(guard and not dodging and _dash_left <= 0.0)
+	if dodging or _dash_left > 0.0 or blocking:
 		return
 	if _wanted_left > 0.0 and not _wanted in held:
 		held.append(_wanted)
@@ -321,6 +328,18 @@ func _handle_actions() -> void:
 		for action: String in held:
 			if (bar[action] == "primary") == basic and _use_slot(bar[action]):
 				return
+
+
+func _set_blocking(on: bool) -> void:
+	if on == blocking:
+		return
+	show_block(on)
+	Net.send_request("block", [on])
+
+
+func show_block(on: bool) -> void:
+	blocking = on
+	_model.guard(on)
 
 
 ## Testing tools belong to the host's hero.
@@ -372,13 +391,13 @@ func use_skill(id: String) -> bool:
 	skill_cooldowns[id] = 0.0 if is_testing("cooldown") else float(skill.cooldown)
 	# The host still counts the rest of the last attack.
 	_attack_cooldown = maxf(_attack_cooldown, 0.3)
-	_skill_lock = 0.25
+	_skill_lock = Progress.busy_time(skill)
 	resource -= skill.cost
 	portal_progress = 0.0
 	if skill.kind in ["leap", "lunge"]:
 		var offset := _aim_point - global_position
 		offset.y = 0.0
-		var distance := minf(offset.length(), skill.range) if skill.kind == "leap" else float(skill.range)
+		var distance := minf(offset.length(), Progress.reach(id, build.skills.get(id, 1))) if skill.kind == "leap" else float(skill.range)
 		_dash_left = skill.time
 		_dash_velocity = facing() * distance / skill.time
 		_attack_cooldown = maxf(_attack_cooldown, skill.time + 0.1)
@@ -415,6 +434,8 @@ func _simulate(delta: float) -> void:
 		var flat := Vector3(velocity.x, 0, velocity.z).limit_length(speed)
 		if _slow_left > 0.0:
 			speed *= ATTACK_SLOWDOWN
+		if blocking:
+			speed *= Data.BLOCK_SLOWDOWN
 		flat = flat.move_toward(direction * speed, ACCELERATION * delta)
 		velocity.x = flat.x
 		velocity.z = flat.z

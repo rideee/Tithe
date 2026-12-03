@@ -104,7 +104,10 @@ func die(direction: Vector3) -> void:
 		var limb := _model.sever()
 		limb.linear_velocity = direction * 4.0 + Vector3(randf_range(-1, 1), 4.5, randf_range(-1, 1))
 		combat.add_child(limb)
-		limb.create_tween().tween_callback(limb.queue_free).set_delay(10.0)
+		# After one bounce or so it lies still.
+		var rest := limb.create_tween()
+		rest.tween_callback(func() -> void: limb.freeze = true).set_delay(1.6)
+		rest.tween_callback(limb.queue_free).set_delay(8.4)
 	_model.set_fallen(true)
 	create_tween().tween_callback(queue_free).set_delay(10.0)
 

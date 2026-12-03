@@ -5,11 +5,12 @@ class_name WeaponMesh
 const STEEL := Color("a9afb8")
 const WOOD := Color("4b3524")
 const STRING := Color("cfc6b0")
-## Pack model, scale and offset that puts the grip at the origin.
+const GLOW := Color(1.0, 0.45, 0.12)
+## Pack model, scale and offset (before scaling) that puts the grip at the origin.
 const MODELS := {
 	"sword": ["Sword_Bronze", 1.0, Vector3.ZERO],
 	"dagger": ["Sword_Bronze", 0.48, Vector3.ZERO],
-	"axe": ["Axe_Bronze", 1.05, Vector3(0, 0.22, 0)],
+	"axe": ["Axe_Bronze", 1.05, Vector3(0.035, 0.27, 0)],
 	"shield": ["Shield_Wooden", 1.0, Vector3.ZERO],
 }
 
@@ -17,16 +18,17 @@ const MODELS := {
 static var _tinted: Dictionary = {}
 
 
-static func create(kind: String, size := 1.0, tint := Color.WHITE) -> Node3D:
+## Legendary weapons are darker, glow like embers and shed sparks.
+static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:
 	var root := Node3D.new()
 	if MODELS.has(kind):
 		var entry: Array = MODELS[kind]
 		var model: Node3D = (load("res://assets/props/%s.gltf" % entry[0]) as PackedScene).instantiate()
 		model.scale = Vector3.ONE * float(entry[1]) * size
-		model.position = entry[2]
+		model.position = entry[2] * float(entry[1]) * size
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			for surface in mesh.mesh.get_surface_count():
-				mesh.set_surface_override_material(surface, _material(mesh.mesh.surface_get_material(surface), tint))
+				mesh.set_surface_override_material(surface, _material(mesh.mesh.surface_get_material(surface), tint, legendary))
 		root.add_child(model)
 	elif kind == "bow":
 		_bow(root, 0.62 * size, 0.16 * size)
@@ -42,16 +44,65 @@ static func create(kind: String, size := 1.0, tint := Color.WHITE) -> Node3D:
 		root.add_child(limbs)
 		_bow(limbs, 0.36, 0.12, true)
 		_rod(root, Vector3(0, 0.02, -0.04), Vector3(0, 0.4, -0.04), 0.008, STEEL)
+	if legendary:
+		_add_embers(root, kind, size)
+		if kind in ["bow", "crossbow"]:
+			for rod: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+				var glowing := (rod.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+				glowing.emission_enabled = true
+				glowing.emission = GLOW
+				glowing.emission_energy_multiplier = 0.15
+				rod.material_override = glowing
 	return root
 
 
+## Slow sparks rising from the blade.
+static func _add_embers(root: Node3D, kind: String, size: float) -> void:
+	var particles := CPUParticles3D.new()
+	var length: float = {"sword": 0.8, "axe": 0.7, "dagger": 0.35, "shield": 0.5, "bow": 1.0, "crossbow": 0.5}.get(kind, 0.6) * size
+	particles.position = Vector3(0, length * 0.55, 0)
+	particles.amount = 10
+	particles.lifetime = 0.9
+	particles.local_coords = false
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	particles.emission_box_extents = Vector3(0.03, length * 0.45, 0.03)
+	particles.direction = Vector3.UP
+	particles.spread = 25.0
+	particles.gravity = Vector3(0, 0.6, 0)
+	particles.initial_velocity_min = 0.05
+	particles.initial_velocity_max = 0.25
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1, 0.8, 0.45, 1), Color(1, 0.45, 0.1, 0)])
+	particles.color_ramp = fade
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.008
+	mesh.height = 0.016
+	mesh.radial_segments = 4
+	mesh.rings = 2
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material = material
+	particles.mesh = mesh
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(particles)
+
+
 ## Fully metallic surfaces turn black, because the night sky has nothing to reflect.
-static func _material(original: BaseMaterial3D, tint: Color) -> BaseMaterial3D:
-	var key := [original, tint]
+static func _material(original: BaseMaterial3D, tint: Color, legendary := false) -> BaseMaterial3D:
+	var key := [original, tint, legendary]
 	if not _tinted.has(key):
 		var copy: BaseMaterial3D = original.duplicate()
 		copy.metallic = minf(copy.metallic, 0.35)
 		copy.albedo_color = tint
+		if legendary:
+			copy.albedo_color = tint.darkened(0.35).lerp(Color(0.6, 0.38, 0.2), 0.3)
+			copy.emission_enabled = true
+			copy.emission = GLOW
+			copy.emission_energy_multiplier = 0.12
+			copy.rim_enabled = true
+			copy.rim = 0.6
 		_tinted[key] = copy
 	return _tinted[key]
 
@@ -69,10 +120,10 @@ static func _bow(root: Node3D, half_length: float, bend: float, sideways := fals
 			_rod(root, last, point, lerpf(0.022, 0.01, part), WOOD)
 			last = point
 		tips.append(last)
-	_rod(root, tips[0], tips[1], 0.004, STRING)
+	_rod(root, tips[0], tips[1], 0.0016, STRING, 0.45)
 
 
-static func _rod(parent: Node3D, from: Vector3, to: Vector3, radius: float, color: Color) -> void:
+static func _rod(parent: Node3D, from: Vector3, to: Vector3, radius: float, color: Color, alpha := 1.0) -> void:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
@@ -83,9 +134,15 @@ static func _rod(parent: Node3D, from: Vector3, to: Vector3, radius: float, colo
 	material.albedo_color = color
 	material.roughness = 0.45 if color == STEEL else 0.85
 	material.metallic = 0.5 if color == STEEL else 0.0
+	if alpha < 1.0:
+		# The string crosses the hand; thin and see-through it does not disturb.
+		material.albedo_color.a = alpha
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
 	instance.position = (from + to) / 2.0
 	instance.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
+	if alpha < 1.0:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)

@@ -13,6 +13,11 @@ const CROSSBOW_POSE := {
 	"upperarm_l": Vector3(-0.2, -0.35, 0.9), "lowerarm_l": Vector3(-0.35, 0.3, 0.9),
 }
 
+## Shield arm raised across the chest; the shield is strapped to the forearm.
+const BLOCK_POSE := {
+	"upperarm_l": Vector3(0.45, -0.35, 0.85), "lowerarm_l": Vector3(-0.85, 0.5, 0.35),
+}
+
 ## Chest rotation around the vertical axis, relative to the hips.
 var twist := 0.0
 ## Extra rotation of the head relative to the chest.
@@ -20,6 +25,8 @@ var head_twist := 0.0
 ## 0 = animation only, 1 = fully aiming.
 var aim := 0.0
 var aim_pose: Dictionary = BOW_POSE
+## 0 = no block, 1 = shield fully raised.
+var guard := 0.0
 ## Hand that keeps the aimed weapon level.
 var grip_hand := "hand_l"
 var hidden_bones: Array[int] = []
@@ -56,6 +63,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 			var direction: Vector3 = aim_pose[bone_name].normalized().rotated(Vector3.UP, twist)
 			var turn := Quaternion(pose.basis.y.normalized(), direction)
 			pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, aim)) * pose.basis
+			skeleton.set_bone_global_pose(bone, pose)
+	if guard > 0.01:
+		for bone_name: String in BLOCK_POSE:
+			var bone := skeleton.find_bone(bone_name)
+			var pose := skeleton.get_bone_global_pose(bone)
+			var direction: Vector3 = BLOCK_POSE[bone_name].normalized().rotated(Vector3.UP, twist)
+			var turn := Quaternion(pose.basis.y.normalized(), direction)
+			pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, guard)) * pose.basis
 			skeleton.set_bone_global_pose(bone, pose)
 	if aim > 0.5:
 		var hand := skeleton.find_bone(grip_hand)

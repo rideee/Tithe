@@ -29,12 +29,12 @@ const BRANCHES := {
 	"rogue": {"archery": ["multishot", "", ""], "daggers": ["lunge", "", ""], "poisons": ["poison_cloud", "", ""]},
 }
 const SKILLS := {
-	"whirlwind": {"hero": "warrior", "kind": "spin", "weapon": "weapon", "power": 0.75, "hits": 3, "radius": 2.9, "cost": 25.0, "cooldown": 1.0},
-	"war_cry": {"hero": "warrior", "kind": "buff", "power": 15.0, "radius": 14.0, "time": 10.0, "cost": 15.0, "cooldown": 14.0},
-	"leap": {"hero": "warrior", "kind": "leap", "weapon": "weapon", "power": 1.4, "radius": 2.8, "range": 8.0, "time": 0.45, "cost": 20.0, "cooldown": 4.0},
-	"multishot": {"hero": "rogue", "kind": "arrows", "weapon": "offhand", "power": 0.7, "rank_power": 0.05, "arrows": 3, "max_arrows": 12, "angle": 11.0, "cost": 22.0, "cooldown": 0.8},
-	"lunge": {"hero": "rogue", "kind": "lunge", "weapon": "weapon", "power": 2.4, "width": 0.45, "range": 5.5, "time": 0.2, "cost": 18.0, "cooldown": 3.0},
-	"poison_cloud": {"hero": "rogue", "kind": "cloud", "weapon": "weapon", "power": 0.55, "radius": 2.8, "range": 12.0, "time": 5.0, "cost": 30.0, "cooldown": 6.0},
+	"whirlwind": {"hero": "warrior", "kind": "spin", "weapon": "weapon", "power": 0.75, "hits": 3, "radius": 2.9, "cost": 18.0, "cooldown": 0.0},
+	"war_cry": {"hero": "warrior", "kind": "buff", "power": 15.0, "radius": 14.0, "time": 10.0, "cost": 15.0, "cooldown": 8.0},
+	"leap": {"hero": "warrior", "kind": "leap", "weapon": "weapon", "power": 1.4, "radius": 2.8, "range": 8.0, "range_per_rank": 0.4, "max_range": 16.0, "time": 0.45, "cost": 22.0, "cooldown": 1.2},
+	"multishot": {"hero": "rogue", "kind": "arrows", "weapon": "offhand", "power": 0.7, "rank_power": 0.05, "arrows": 3, "max_arrows": 12, "angle": 11.0, "cost": 26.0, "cooldown": 0.4},
+	"lunge": {"hero": "rogue", "kind": "lunge", "weapon": "weapon", "power": 2.4, "width": 0.45, "range": 5.5, "time": 0.2, "cost": 24.0, "cooldown": 0.8},
+	"poison_cloud": {"hero": "rogue", "kind": "cloud", "weapon": "weapon", "power": 0.55, "radius": 2.8, "range": 12.0, "time": 5.0, "cost": 36.0, "cooldown": 2.0},
 }
 
 
@@ -113,6 +113,18 @@ static func rank_factor(id: String, rank: int) -> float:
 	return 1.0 + SKILLS[id].get("rank_power", RANK_POWER) * (minf(rank - 1, 9) + maxf(rank - 10, 0) * 0.5)
 
 
+## How far a skill reaches at a rank; the leap grows with points.
+static func reach(id: String, rank: int) -> float:
+	var skill: Dictionary = SKILLS[id]
+	return minf(skill.get("range", 12.0) + skill.get("range_per_rank", 0.0) * maxf(rank - 1, 0), skill.get("max_range", 99.0))
+
+
+## Seconds a skill keeps the hero busy before the next one; the cyclone chains
+## its spins while the key is held.
+static func busy_time(skill: Dictionary) -> float:
+	return 0.18 * skill.hits - 0.04 if skill.kind == "spin" else 0.25
+
+
 static func arrow_count(rank: int) -> int:
 	return mini(SKILLS.multishot.arrows + rank - 1, SKILLS.multishot.max_arrows)
 
@@ -175,8 +187,12 @@ static func describe(id: String, build: Dictionary, totals: Dictionary) -> Array
 	for shown: int in ([maxi(rank, 1)] if rank == 0 or rank >= MAX_RANK else [rank, rank + 1]):
 		lines.append([Lang.t("skill.rank", {"rank": shown}), UiStyle.GOLD if shown == rank else UiStyle.TEXT_DIM])
 		lines.append([_numbers(id, shown, totals), Color("8fb0f0") if shown == rank else UiStyle.TEXT_DIM])
-	lines.append([Lang.t("skill.cost", {"cost": roundi(skill.cost), "resource": Lang.t("hud." + str(Data.HEROES[skill.hero].resource)),
-			"cooldown": "%.1f" % skill.cooldown}), UiStyle.TEXT_DIM])
+	var resource_name := Lang.t("hud." + str(Data.HEROES[skill.hero].resource))
+	if skill.cooldown > 0.0:
+		lines.append([Lang.t("skill.cost", {"cost": roundi(skill.cost), "resource": resource_name,
+				"cooldown": "%.1f" % skill.cooldown}), UiStyle.TEXT_DIM])
+	else:
+		lines.append([Lang.t("skill.cost_only", {"cost": roundi(skill.cost), "resource": resource_name}), UiStyle.TEXT_DIM])
 	if rank > 0:
 		lines.append([Lang.t("skill.assign"), UiStyle.TEXT_DIM])
 	return lines
@@ -193,4 +209,5 @@ static func _numbers(id: String, rank: int, totals: Dictionary) -> String:
 		"whirlwind": return Lang.t("skill.hits", {"damage": text, "count": shape(id, totals).hits})
 		"multishot": return Lang.t("skill.arrows", {"damage": text, "count": arrow_count(rank)})
 		"poison_cloud": return Lang.t("skill.poison", {"damage": text, "time": roundi(SKILLS[id].time)})
+		"leap": return Lang.t("skill.leap", {"damage": text, "range": "%.1f" % reach(id, rank)})
 	return Lang.t("skill.damage", {"damage": text})

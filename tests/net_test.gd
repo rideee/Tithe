@@ -1182,9 +1182,11 @@ func _skills() -> void:
 			Input.action_press(action)
 			await _wait(0.1)
 			Input.action_release(action)
-			_check(player.skill_cooldowns.get(id, 0.0) > 0.0, "%s starts" % id)
+			# The cyclone has no cooldown, it only keeps the hero busy for one spin.
+			var waits: bool = Progress.SKILLS[id].cooldown > 0.0
+			_check(player.skill_cooldowns.get(id, 0.0) > 0.0 if waits else player._skill_lock > 0.2, "%s starts" % id)
 			_check(player.resource < 99.0, "%s costs" % id)
-			_check(not player.use_skill(id), "%s has a cooldown" % id)
+			_check(not player.use_skill(id) if waits else player.can_use(id), "%s has a cooldown, or none" % id)
 			await _wait(1.2)
 			if id == "war_cry":
 				_check(player.buff_left > 5.0 and combat._vitals[1].buff_left > 5.0, "war cry strengthens")
@@ -1202,6 +1204,30 @@ func _skills() -> void:
 				_check(combat._enemies_in_line(Vector3(0, 0.1, -10), Vector3.FORWARD, 7.0, 0.45, 99).size() == 4, "lunge pierces the line only")
 			if id in ["leap", "lunge"]:
 				_check(player.global_position.z < -14.0, "%s moves the hero: %s" % [id, player.global_position])
+		if hero == "warrior":
+			_check(Progress.reach("leap", 20) > Progress.reach("leap", 1) + 5.0, "leap grows with points")
+			var v: Dictionary = combat._vitals[1]
+			v.life = 500.0
+			player.aim_override = 0.0
+			Input.action_press("attack_secondary")
+			await _wait(0.3)
+			_check(player.blocking and v.blocking, "shield block reaches the host")
+			var before: float = v.life
+			combat.damage_player(1, 40.0, player.global_position + Vector3.FORWARD * 2.0)
+			var blocked: float = before - v.life
+			combat.damage_player(1, 40.0, player.global_position + Vector3.BACK * 2.0)
+			var unblocked: float = before - blocked - v.life
+			_check(blocked < unblocked * 0.7, "block stops blows from the front: %.1f vs %.1f" % [blocked, unblocked])
+			Input.action_release("attack_secondary")
+			await _wait(0.3)
+			_check(not player.blocking and not v.blocking, "block ends")
+			var gear := Items.starting_equipment("warrior")
+			var single: Array = Items.totals("warrior", gear).weapon_damage
+			gear.offhand = Items.create("hatchet")
+			_check(Items.totals("warrior", gear).weapon_damage[0] > single[0] + 5.0, "a second weapon adds damage")
+			_check("offhand" in Items.slots_for(gear.offhand) and not "offhand" in Items.slots_for(Items.create("war_axe")), "one-handed weapons fit the second hand")
+			gear.weapon = Items.create("war_axe")
+			_check(not Items.works(gear.offhand, "offhand", gear, Progress.new_build()), "a two-handed weapon pushes the second hand out")
 		# The host must refuse what was not learned, is on cooldown or is nonsense.
 		for bad: Array in [[], ["leap"], ["nothing", 0.0, Vector3.ZERO], ["leap", NAN, Vector3.ZERO], ["leap", 0.0, Vector3.INF], ["leap", 0.0, 5], [3, 0.0, Vector3.ZERO]]:
 			Net.send_request("skill", bad)

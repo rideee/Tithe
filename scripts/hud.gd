@@ -12,6 +12,9 @@ var _fps: Label
 var _death: DeathScreen
 var _banner: VBoxContainer
 var _banner_tween: Tween
+## Darkness that clears after going through a portal.
+var _fade: ColorRect
+var _fade_tween: Tween
 var _addresses := ""
 
 
@@ -45,6 +48,14 @@ func _ready() -> void:
 	root.add_child(_fps)
 	_death = DeathScreen.new()
 	root.add_child(_death)
+	_fade = ColorRect.new()
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.material = ShaderMaterial.new()
+	(_fade.material as ShaderMaterial).shader = preload("res://shaders/portal_fade.gdshader")
+	_fade.hide()
+	root.add_child(_fade)
+	world.local_teleported.connect(_through_portal)
 	_banner = VBoxContainer.new()
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -114,6 +125,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			windows.close_all()
 		else:
 			windows.toggle_options()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_HOME 			and DevTools.unlocked and not windows.is_typing():
+		windows.toggle_dev()
 	elif event.is_action_pressed("view", false, true):
 		world.camera.toggle_view()
 	elif event.is_action_pressed("inventory", false, true):
@@ -136,6 +149,16 @@ func _capture_mouse(capture: bool) -> void:
 
 func _exit_tree() -> void:
 	_capture_mouse(false)
+
+
+func _through_portal() -> void:
+	var material := _fade.material as ShaderMaterial
+	if _fade_tween:
+		_fade_tween.kill()
+	_fade.show()
+	_fade_tween = create_tween()
+	_fade_tween.tween_method(func(value: float) -> void: material.set_shader_parameter("amount", value), 1.0, 0.0, 0.8) 			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_fade_tween.tween_callback(_fade.hide)
 
 
 func _show_level(level: int) -> void:

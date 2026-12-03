@@ -365,11 +365,13 @@ func _draw_ability(on: CanvasItem, id: String, area: Rect2, show_usable: bool) -
 		return
 	var attack := Items.attack(player.hero, id, player.totals)
 	var worn: Dictionary = player.equipment.get(attack.weapon, {})
+	if worn.is_empty() and attack.type == "block":
+		worn = player.equipment.get("weapon", {})
 	if worn.is_empty():
 		return
 	var usable: bool = not show_usable or player.resource >= attack.cost
 	# The stronger blow with the same weapon has a fiery tint.
-	var color := Color("ffa860") if id == "secondary" and attack.weapon == "weapon" else Color.WHITE
+	var color := Color("9fc0ff") if attack.type == "block" else Color.WHITE
 	_draw_icon(on, ItemIcons.get_icon(worn.base), area, color if usable else Color(0.35, 0.33, 0.33), true)
 
 

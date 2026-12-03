@@ -282,6 +282,15 @@ func _choose(option: Dictionary) -> void:
 
 
 ## Esc leaves the key window and the options one step at a time.
+## Home opens the testing tools once their code was typed.
+func toggle_dev() -> void:
+	var was_open := dev_open
+	close_all()
+	dev_open = not was_open
+	if dev_open:
+		_raise("dev")
+
+
 func go_back() -> bool:
 	if keys_open:
 		_close_window("keys")
@@ -920,7 +929,7 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 		UiStyle.draw_slot(self, place)
 		if inventory.equipment.has(slot):
 			_draw_item(inventory.equipment[slot], place)
-			if not Items.meets(inventory.equipment[slot], Save.character.build):
+			if not Items.works(inventory.equipment[slot], slot, inventory.equipment, Save.character.build):
 				draw_rect(place.grow(-2), Color(0.8, 0.08, 0.05, 0.3))
 			if place.has_point(mouse):
 				hovered = inventory.equipment[slot]
@@ -1111,13 +1120,16 @@ func _draw_sheet(mouse: Vector2) -> void:
 	var sum: Dictionary = player.totals
 	var primary := Items.attack_damage(player.stats.primary, sum)
 	var secondary := Items.attack_damage(player.stats.secondary, sum)
+	var blocks: bool = player.stats.secondary.type == "block"
+	var shield: bool = player.equipment.has("offhand") and Items.BASES[player.equipment.offhand.base].slot == "offhand"
 	var rows: Array[Array] = [
 		["life", "%d / %d" % [ceili(player.life), roundi(sum.max_life)]],
 		[player.stats.resource, "%d / %d" % [player.resource, roundi(sum.max_resource)]],
 		["armor", "%d" % roundi(sum.armor)],
 		["reduction", "%d%%" % roundi((1.0 - Items.damage_taken(sum.armor, world.combat.area_level())) * 100.0)],
 		["primary", "%d-%d" % [primary[0], primary[1]]],
-		["secondary", "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"],
+		["block", "%d%%" % roundi((Data.BLOCK_SHIELD if shield else Data.BLOCK_BARE) * 100.0)] if blocks else
+				["secondary", "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"],
 		["crit", "%d%%" % roundi(Data.BASE_CRIT + sum.crit)],
 		["attack_speed", "+%d%%" % roundi(sum.attack_speed)],
 		["crit_damage", "+%d%%" % roundi(Data.BASE_CRIT_DAMAGE + sum.crit_damage)],

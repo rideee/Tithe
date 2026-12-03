@@ -13,6 +13,8 @@ const RARITY_WEIGHTS: Array[float] = [58.0, 32.0, 9.2, 0.8]
 const UNIQUE_DAMAGE := 1.35
 const UNIQUE_ARMOR := 1.6
 const FISTS := [3, 5]
+## Part of the second weapon's damage added to the first; its other bonuses count fully.
+const OFFHAND_SHARE := 0.5
 const MAX_LEVEL := 100000
 ## Item power grows by this part for every level, without end (NG+).
 const GROWTH := 0.12
@@ -22,9 +24,9 @@ const RARE_NAMES := 12
 const BASES := {
 	"rusty_sword": {"slot": "weapon", "hero": "warrior", "size": [1, 3], "level": 1, "damage": [14, 20], "model": ["sword", 0.95, Color(0.75, 0.6, 0.5)]},
 	"broad_sword": {"slot": "weapon", "hero": "warrior", "size": [1, 3], "level": 3, "damage": [16, 24], "model": ["sword", 1.05, Color(0.85, 0.87, 0.9)]},
-	"great_sword": {"slot": "weapon", "hero": "warrior", "size": [2, 4], "level": 6, "damage": [17, 31], "model": ["sword", 1.3, Color(0.7, 0.75, 0.85)]},
+	"great_sword": {"slot": "weapon", "hero": "warrior", "size": [2, 4], "level": 6, "damage": [25, 42], "two_handed": true, "model": ["sword", 1.3, Color(0.7, 0.75, 0.85)]},
 	"hatchet": {"slot": "weapon", "hero": "warrior", "size": [1, 3], "level": 1, "damage": [12, 23], "model": ["axe", 1.0, Color(0.8, 0.75, 0.7)]},
-	"war_axe": {"slot": "weapon", "hero": "warrior", "size": [2, 3], "level": 4, "damage": [14, 30], "model": ["axe", 1.25, Color(0.85, 0.87, 0.9)]},
+	"war_axe": {"slot": "weapon", "hero": "warrior", "size": [2, 3], "level": 4, "damage": [21, 40], "two_handed": true, "model": ["axe", 1.25, Color(0.85, 0.87, 0.9)]},
 	"wooden_shield": {"slot": "offhand", "hero": "warrior", "size": [2, 3], "level": 1, "armor": 10, "model": ["shield", 1.0, Color(0.7, 0.7, 0.7)]},
 	"order_shield": {"slot": "offhand", "hero": "warrior", "size": [2, 3], "level": 5, "armor": 16, "model": ["shield", 1.15, Color(0.6, 0.45, 0.42)]},
 	"kitchen_knives": {"slot": "weapon", "hero": "rogue", "size": [1, 2], "level": 1, "damage": [8, 12], "model": ["dagger", 0.9, Color(0.75, 0.65, 0.6)]},
@@ -88,7 +90,7 @@ const UNIQUES := {
 }
 
 const START := {
-	"warrior": {"weapon": "rusty_sword", "body": "linen_shirt", "legs": "linen_trousers", "feet": "worn_shoes"},
+	"warrior": {"weapon": "rusty_sword", "offhand": "wooden_shield", "body": "linen_shirt", "legs": "linen_trousers", "feet": "worn_shoes"},
 	"rogue": {"weapon": "kitchen_knives", "offhand": "hunting_bow", "body": "wool_tunic", "legs": "linen_trousers", "feet": "worn_shoes"},
 }
 
@@ -217,7 +219,22 @@ static func slots_for(item: Dictionary) -> Array[String]:
 	var result: Array[String] = [slot]
 	if slot == "ring":
 		result.append("ring2")
+	# The warrior can carry a one-handed weapon in each hand.
+	if slot == "weapon" and BASES[item.base].get("hero", "") == "warrior" and not two_handed(item):
+		result.append("offhand")
 	return result
+
+
+static func two_handed(item: Dictionary) -> bool:
+	return BASES[item.base].get("two_handed", false)
+
+
+## Worn and doing its job: attributes met and, in the second hand, not pushed out
+## by a two-handed weapon. Old saves may hold both, so nothing is taken off.
+static func works(item: Dictionary, slot: String, equipment: Dictionary, build: Dictionary) -> bool:
+	if slot == "offhand" and equipment.has("weapon") and two_handed(equipment.weapon):
+		return false
+	return meets(item, build)
 
 
 static func sanitize_equipment(raw: Variant, hero: String) -> Dictionary:
@@ -257,7 +274,7 @@ static func totals(hero: String, equipment: Dictionary, build := {}) -> Dictiona
 	for slot: String in equipment:
 		var item: Dictionary = equipment[slot]
 		# Worn without the needed attributes, it stays on but does nothing.
-		if not meets(item, build):
+		if not works(item, slot, equipment, build):
 			continue
 		if item.rarity == Rarity.UNIQUE:
 			sum.powers[item.unique] = true
@@ -267,6 +284,11 @@ static func totals(hero: String, equipment: Dictionary, build := {}) -> Dictiona
 			sum[slot + "_damage"] = weapon_damage
 		for affix: Array in item.affixes:
 			sum[affix[0]] += affix[1]
+	var second: Dictionary = equipment.get("offhand", {})
+	if not second.is_empty() and BASES[second.base].slot == "weapon" and not sum.offhand_damage.is_empty():
+		sum.weapon_damage = [sum.weapon_damage[0] + sum.offhand_damage[0] * OFFHAND_SHARE,
+				sum.weapon_damage[1] + sum.offhand_damage[1] * OFFHAND_SHARE]
+		sum.offhand_damage = []
 	for key: String in CAPS:
 		sum[key] = clampf(sum[key], 0.0, CAPS[key])
 	sum.max_life = maxf(float(Data.HEROES[hero].life) + sum.life, 20.0)
@@ -362,8 +384,12 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 	parts.append_array(result.covered_hair if head.get("style", "") == "Ranger" else result.hair_parts)
 	result.parts = parts
 	for slot: String in ["weapon", "offhand"]:
-		if equipment.has(slot):
-			result[slot + "_model"] = BASES[equipment[slot].base].model
+		if equipment.has(slot) and (slot == "weapon" or not equipment.has("weapon") or not two_handed(equipment.weapon)):
+			var model: Array = BASES[equipment[slot].base].model.duplicate()
+			# A fourth entry marks a legendary weapon, which glows.
+			if equipment[slot].rarity == Rarity.UNIQUE:
+				model.append(true)
+			result[slot + "_model"] = model
 	return result
 
 
@@ -401,6 +427,10 @@ static func describe(item: Dictionary, hero: String, build: Dictionary) -> Array
 	var range_text := damage(item)
 	if not range_text.is_empty():
 		lines.append([Lang.t("item.damage", {"min": range_text[0], "max": range_text[1]}), Color.WHITE])
+	if two_handed(item):
+		lines.append([Lang.t("item.two_handed"), grey])
+	elif "offhand" in slots_for(item) and BASES[item.base].slot == "weapon":
+		lines.append([Lang.t("item.dual", {"value": roundi(OFFHAND_SHARE * 100)}), grey])
 	if armor(item) > 0:
 		lines.append([Lang.t("item.armor", {"value": armor(item)}), Color.WHITE])
 	if item.known:

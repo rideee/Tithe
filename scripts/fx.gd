@@ -9,6 +9,8 @@ const TRAIL := Color(0.8, 0.86, 1.0)
 static var _stain_mesh: PlaneMesh
 static var _drop_mesh: SphereMesh
 static var _smoke_mesh: QuadMesh
+static var _wave_mesh: PlaneMesh
+static var _flame_mesh: QuadMesh
 static var _missile_meshes: Dictionary = {}
 
 
@@ -140,23 +142,120 @@ static func _trail(parent: Node3D, mesh: Mesh, pos: Vector3, yaw: float, time: f
 
 
 ## Ring of light running outwards over the ground.
-static func burst(parent: Node3D, pos: Vector3, color: Color, size: float) -> void:
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.95
-	torus.outer_radius = 1.0
-	var material := _flat(Color(color, 0.35))
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var instance := MeshInstance3D.new()
-	instance.mesh = torus
-	instance.material_override = material
-	instance.position = Vector3(pos.x, 0.12, pos.z)
-	instance.scale = Vector3(0.2, 0.3, 0.2)
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(instance)
-	var tween := instance.create_tween().set_parallel(true)
-	tween.tween_property(instance, "scale", Vector3(size, 0.3, size), 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.4)
-	tween.chain().tween_callback(instance.queue_free)
+## Soft wave over the ground; several waves with different shapes feel less regular.
+static func burst(parent: Node3D, pos: Vector3, color: Color, size: float, waves := 1, strength := 0.5) -> void:
+	if _wave_mesh == null:
+		_wave_mesh = PlaneMesh.new()
+		_wave_mesh.size = Vector2(2, 2)
+	for i in waves:
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://shaders/wave.gdshader")
+		material.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+		material.set_shader_parameter("strength", strength)
+		material.set_shader_parameter("seed", randf() * 100.0)
+		var instance := MeshInstance3D.new()
+		instance.mesh = _wave_mesh
+		instance.material_override = material
+		instance.position = Vector3(pos.x, pos.y + 0.1 + i * 0.01, pos.z)
+		instance.rotation.y = randf() * TAU
+		var reach := size * (1.0 + i * 0.25)
+		instance.scale = Vector3(reach, 1.0, reach)
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(instance)
+		var tween := instance.create_tween()
+		tween.tween_interval(i * 0.14)
+		tween.tween_method(func(value: float) -> void: material.set_shader_parameter("progress", value),
+				0.0, 1.0, 0.55 + 0.1 * i).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		tween.tween_callback(instance.queue_free)
+
+
+## Flames bursting out of a place, with a short flash of light.
+static func fire(parent: Node3D, pos: Vector3, size: float) -> void:
+	if _flame_mesh == null:
+		var round_fade := GradientTexture2D.new()
+		round_fade.fill = GradientTexture2D.FILL_RADIAL
+		round_fade.fill_from = Vector2(0.5, 0.5)
+		round_fade.fill_to = Vector2(0.5, 0.0)
+		round_fade.gradient = Gradient.new()
+		round_fade.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+		var material := _flat(Color.WHITE)
+		material.albedo_texture = round_fade
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		material.vertex_color_use_as_albedo = true
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		material.billboard_keep_scale = true
+		_flame_mesh = QuadMesh.new()
+		_flame_mesh.size = Vector2(0.6, 0.6)
+		_flame_mesh.material = material
+	var particles := CPUParticles3D.new()
+	particles.position = pos + Vector3.UP * 0.5
+	particles.one_shot = true
+	particles.explosiveness = 0.85
+	particles.amount = 70
+	particles.lifetime = 0.75
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	particles.emission_sphere_radius = size * 0.3
+	particles.direction = Vector3.UP
+	particles.spread = 70.0
+	particles.initial_velocity_min = 1.5
+	particles.initial_velocity_max = size * 1.6
+	particles.gravity = Vector3(0, 3.0, 0)
+	particles.damping_min = 2.0
+	particles.damping_max = 4.0
+	particles.scale_amount_min = 0.6
+	particles.scale_amount_max = 1.1 + size * 0.1
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 0.6))
+	shrink.add_point(Vector2(0.25, 1.0))
+	shrink.add_point(Vector2(1, 0.2))
+	particles.scale_amount_curve = shrink
+	var heat := Gradient.new()
+	heat.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
+	heat.colors = PackedColorArray([Color(1, 0.75, 0.4, 0.45), Color(1, 0.45, 0.12, 0.38), Color(0.6, 0.15, 0.04, 0.2), Color(0.2, 0.05, 0.02, 0)])
+	particles.color_ramp = heat
+	particles.mesh = _flame_mesh
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(particles)
+	particles.emitting = true
+	_free_later(particles, 1.2)
+	var light := OmniLight3D.new()
+	light.position = pos + Vector3.UP
+	light.light_color = Color(1, 0.55, 0.2)
+	light.light_energy = 2.5
+	light.omni_range = size * 2.5
+	light.shadow_enabled = false
+	parent.add_child(light)
+	var tween := light.create_tween()
+	tween.tween_property(light, "light_energy", 0.0, 0.45)
+	tween.tween_callback(light.queue_free)
+	burst(parent, pos, Color(1, 0.45, 0.15), size * 1.1, 1, 0.35)
+
+
+## Small sparks, for example where a shield stops a blow.
+static func sparks(parent: Node3D, pos: Vector3, color: Color) -> void:
+	var particles := CPUParticles3D.new()
+	particles.position = pos
+	particles.one_shot = true
+	particles.explosiveness = 1.0
+	particles.amount = 14
+	particles.lifetime = 0.35
+	particles.direction = Vector3.UP
+	particles.spread = 80.0
+	particles.initial_velocity_min = 1.5
+	particles.initial_velocity_max = 3.5
+	particles.gravity = Vector3(0, -6, 0)
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.015
+	mesh.height = 0.03
+	mesh.radial_segments = 4
+	mesh.rings = 2
+	mesh.material = _flat(color)
+	particles.mesh = mesh
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(particles)
+	particles.emitting = true
+	_free_later(particles, 0.6)
 
 
 static func poison(parent: Node3D, pos: Vector3, radius: float, time: float) -> void:

@@ -55,6 +55,8 @@ func _ready() -> void:
 	# Compiles the shaders of trails and arrows now, not in the first fight.
 	Fx.slash(self, Vector3(0, -40, 0), 0.0, 1.0, 90.0)
 	Fx.missile(self, Vector3(0, -40, 0), Vector3.FORWARD, true).queue_free()
+	Fx.fire(self, Vector3(0, -40, 0), 1.0)
+	Fx.burst(self, Vector3(0, -40, 0), Color.WHITE, 1.0)
 
 
 # --- Called by World --------------------------------------------------------
@@ -67,6 +69,7 @@ func add_player(id: int) -> void:
 		"totals": totals, "dressed": false, "life": totals.max_life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
 		"downed": false, "ready_at": 0.0, "hit_at": -10.0, "fury_hold": 0.0, "potion": 0.0, "tonic": 0.0,
 		"healing": 0.0, "build": Progress.new_build(), "skill_ready": {}, "buff_left": 0.0, "buff": 0.0, "was_dodging": false,
+		"blocking": false,
 	}
 	if id != Net.my_id():
 		Net.send_event_to(id, "wave", [wave])
@@ -306,14 +309,21 @@ func _update_blasts(delta: float) -> void:
 				_damage_enemy(enemy, blast.damage, offset.normalized(), 4.0, blast.owner)
 
 
-## Damages a player unless they are dodging or already down.
-func damage_player(id: int, amount: float) -> void:
+## Damages a player unless they are dodging or already down. A raised shield
+## takes most of a blow that comes from the front (`from` is where it came from).
+func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
 	var player: Player = world.players[id]
 	var v: Dictionary = _vitals[id]
 	if v.downed or player.sim_dodging or (id == 1 and dev.get("god", false)):
 		return
 	v.hit_at = _now()
 	amount *= Items.damage_taken(v.totals.armor, area_level())
+	if v.blocking and (not from.is_finite() or _in_arc(player.sim_position, player.facing(), from, 999.0, Data.BLOCK_ARC)):
+		var shield: bool = player.equipment.has("offhand") and Items.BASES[player.equipment.offhand.base].slot == "offhand"
+		amount *= 1.0 - (Data.BLOCK_SHIELD if shield else Data.BLOCK_BARE)
+		v.resource = minf(v.resource + Data.BLOCK_FURY, v.totals.max_resource)
+		v.fury_hold = Data.FURY_HOLD
+		Net.send_event("blocked", [id])
 	v.life = maxf(v.life - amount, 0.0)
 	if v.life <= 0.0:
 		v.downed = true
@@ -331,7 +341,7 @@ func enemy_melee(enemy: Enemy, reach: float, arc: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	for id: int in world.players:
 		if _in_arc(enemy.global_position, forward, world.players[id].sim_position, reach + 0.3, arc):
-			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2))
+			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2), enemy.global_position)
 
 
 func enemy_shoots(enemy: Enemy, speed: float) -> void:
@@ -391,7 +401,7 @@ func _projectile_hits(p: Dictionary, from: Vector3, to: Vector3) -> bool:
 		for id: int in world.players:
 			var player: Player = world.players[id]
 			if not player.downed and not player.sim_dodging and _touches(player.sim_position, from, to):
-				damage_player(id, p.damage)
+				damage_player(id, p.damage, from)
 				return true
 	else:
 		for enemy: Enemy in enemies.values():
@@ -445,6 +455,10 @@ func _on_request(id: int, request: String, args: Array) -> void:
 		"attack":
 			if args.size() == 2 and args[0] is String and args[1] is float and is_finite(args[1]):
 				_start_player_attack(id, v, args[0], args[1])
+		"block":
+			if args.size() == 1 and args[0] is bool and v.blocking != args[0]:
+				v.blocking = args[0] and not v.downed and Items.attack(Net.players[id].hero, "secondary", v.totals).type == "block"
+				Net.send_event("block", [id, v.blocking])
 		"potion":
 			if not v.downed and v.potion <= 0.0:
 				v.potion = Data.POTION_COOLDOWN
@@ -513,7 +527,7 @@ func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> v
 	if v.downed or slot not in ["primary", "secondary"]:
 		return
 	var attack := Items.attack(Net.players[id].hero, slot, v.totals)
-	if Items.attack_damage(attack, v.totals).is_empty():
+	if attack.type == "block" or Items.attack_damage(attack, v.totals).is_empty():
 		return
 	# Small tolerance, because network jitter can bunch two valid requests.
 	if _now() < v.ready_at - 0.08 or v.resource < attack.cost - 2.0:
@@ -539,7 +553,7 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 	v.skill_ready[skill_id] = _now() + skill.cooldown
 	v.resource = maxf(v.resource - skill.cost, 0.0)
 	var from := world.players[id].sim_position as Vector3
-	var offset := Vector3(target.x - from.x, 0, target.z - from.z).limit_length(skill.get("range", 12.0))
+	var offset := Vector3(target.x - from.x, 0, target.z - from.z).limit_length(Progress.reach(skill_id, rank))
 	target = Vector3(from.x, 0, from.z) + offset
 	match skill.kind:
 		"spin":
@@ -613,7 +627,14 @@ func _on_event(event: String, args: Array) -> void:
 		"buff":
 			if world.players.has(args[0]):
 				world.players[args[0]].show_buff(args[1])
-		"blast": Fx.burst(self, args[0], LEGENDARY_COLOR, args[1])
+		"block":
+			if world.players.has(args[0]) and args[0] != Net.my_id():
+				world.players[args[0]].show_block(args[1])
+		"blocked":
+			if world.players.has(args[0]):
+				var guard: Player = world.players[args[0]]
+				Fx.sparks(self, guard.visual_position() + guard.facing() * 0.5 + Vector3.UP * 1.1, Color("ffe2a8"))
+		"blast": Fx.fire(self, args[0], args[1])
 		"xp":
 			Save.add_xp(args[0])
 		"level_up":

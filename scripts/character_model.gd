@@ -63,6 +63,7 @@ var _wears_cap := false
 var _spin_left := 0.0
 var _spin := 0.0
 var _cap_offset := Vector3.ZERO
+var _guard_tween: Tween
 
 
 func build(look: Dictionary) -> void:
@@ -135,7 +136,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
 	_spin_left = maxf(_spin_left - delta, 0.0)
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
-	_rig.rotation.y = PI + _legs_yaw - _spin
+	_rig.rotation.y = PI + _legs_yaw + _spin
 	_pose.grounded = _rolling <= 0.0
 	_facing_left = maxf(_facing_left - delta, 0.0)
 	var wanted := 0.0 if _rolling > 0.0 else -wrapf(_legs_yaw, -PI, PI)
@@ -153,8 +154,16 @@ func spin(time: float) -> void:
 	_spin_left = time
 
 
-## Plays an attack whose blow lands after `windup` seconds.
-func attack(type: String, windup: float) -> void:
+## Raises or lowers the shield arm.
+func guard(on: bool) -> void:
+	if _guard_tween:
+		_guard_tween.kill()
+	_guard_tween = create_tween()
+	_guard_tween.tween_property(_pose, "guard", 1.0 if on else 0.0, 0.1 if on else 0.18)
+
+
+## Plays an attack whose blow lands after `windup` seconds; `slow` uses the heavy swing.
+func attack(type: String, windup: float, slow := false) -> void:
 	if _fallen:
 		return
 	_facing_left = windup + 0.35
@@ -173,7 +182,7 @@ func attack(type: String, windup: float) -> void:
 		return
 	_aim_tween.tween_property(_pose, "aim", 0.0, 0.05)
 	_combo += 1
-	var clip: Array = SLOW_ATTACK if windup >= SLOW_WINDUP else FAST_ATTACKS[_combo % FAST_ATTACKS.size()]
+	var clip: Array = SLOW_ATTACK if slow or windup >= SLOW_WINDUP else FAST_ATTACKS[_combo % FAST_ATTACKS.size()]
 	if type == "thrust":
 		clip = THRUSTS[_combo % THRUSTS.size()]
 		_point_blades(windup)
@@ -234,11 +243,19 @@ func sever() -> RigidBody3D:
 	var body := RigidBody3D.new()
 	body.collision_layer = 0
 	body.collision_mask = 1
-	body.angular_velocity = Vector3(randf(), randf(), randf()) * 10.0
+	body.angular_velocity = Vector3(randf(), randf(), randf()) * 8.0
+	# A box does not roll away like a ball; damping and friction stop it soon.
+	body.linear_damp = 0.6
+	body.angular_damp = 2.5
+	var surface := PhysicsMaterial.new()
+	surface.bounce = 0.15
+	surface.friction = 1.0
+	surface.rough = true
+	body.physics_material_override = surface
 	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = 0.11
-	shape.shape = sphere
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.14, 0.3, 0.14)
+	shape.shape = box
 	body.add_child(shape)
 	for instance in _meshes:
 		var piece := _cut(instance, _bone_family(bone_name), bone_name)
@@ -432,13 +449,17 @@ func _add_weapons(weapon: String) -> void:
 func _add_worn_weapons(look: Dictionary) -> void:
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
-		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2])]
+		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
 		if model[0] == "dagger":
-			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2]))
+			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3))
 	if look.has("offhand_model"):
 		var model: Array = look.offhand_model
-		var offhand := _hold("hand_l" if model[0] == "bow" else "lowerarm_l", model[0], model[1], model[2])
-		if model[0] == "bow":
+		var in_hand: bool = model[0] != "shield"
+		var offhand := _hold("hand_l" if in_hand else "lowerarm_l", model[0], model[1], model[2], model.size() > 3)
+		if model[0] in ["sword", "axe"]:
+			# A second weapon for the warrior.
+			_melee_weapons.append(offhand)
+		elif model[0] == "bow":
 			_ranged_weapon = offhand
 			_ranged_weapon.visible = _melee_weapons.is_empty()
 		else:
@@ -447,11 +468,11 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			offhand.rotation = SHIELD_ROTATION
 
 
-func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE) -> Node3D:
+func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:
 	var attachment := BoneAttachment3D.new()
 	attachment.bone_name = bone
 	_skeleton.add_child(attachment)
-	var weapon := WeaponMesh.create(kind, size, tint)
+	var weapon := WeaponMesh.create(kind, size, tint, legendary)
 	weapon.position = Vector3(0, 0.08, 0.0)
 	weapon.rotation.x = PI / 2
 	attachment.add_child(weapon)

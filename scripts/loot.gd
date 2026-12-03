@@ -3,8 +3,8 @@ extends Node3D
 ## Items on the ground. The host rolls and owns them. Drops from enemies are
 ## private to one player; items thrown away by players are visible to everyone.
 
-const ITEM_CHANCE := 0.1
-const GOLD_CHANCE := 0.28
+const ITEM_CHANCE := 0.06
+const GOLD_CHANCE := 0.22
 const POTION_CHANCE := 0.08
 const TONIC_CHANCE := 0.06
 const SCROLL_CHANCE := 0.04

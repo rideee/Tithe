@@ -6,19 +6,21 @@ const HEROES := {
 		"life": 140.0, "main_stat": "strength", "speed": 6.0, "resource": "fury", "max_resource": 100.0,
 		"look": {"female": false, "weapon": "worn", "idle": "Sword_Idle", "scale": 1.06,
 			"hair_parts": ["Hair_SimpleParted", "Hair_Beard"], "covered_hair": ["Hair_Beard"]},
+		# A broad, heavy swing that builds fury.
 		"primary": {
-			"type": "melee", "weapon": "weapon", "power": 1.0, "range": 2.4, "arc": 120.0,
-			"windup": 0.12, "cooldown": 0.5, "cost": 0.0, "gain": 8.0, "knockback": 2.5,
+			"type": "melee", "weapon": "weapon", "power": 1.2, "range": 2.6, "arc": 115.0,
+			"windup": 0.2, "cooldown": 0.6, "cost": 0.0, "gain": 9.0, "knockback": 4.0, "slow": true,
 		},
+		# Held: the shield takes most of every blow from the front.
 		"secondary": {
-			"type": "melee", "weapon": "weapon", "power": 2.8, "range": 2.8, "arc": 70.0,
-			"windup": 0.28, "cooldown": 0.8, "cost": 30.0, "gain": 0.0, "knockback": 8.0,
+			"type": "block", "weapon": "offhand", "power": 0.0, "range": 0.0, "arc": 0.0,
+			"windup": 0.0, "cooldown": 0.0, "cost": 0.0, "gain": 0.0, "knockback": 0.0,
 		},
 	},
 	"rogue": {
 		"life": 90.0, "main_stat": "dexterity", "speed": 6.4, "resource": "focus", "max_resource": 100.0,
 		"look": {"female": true, "weapon": "worn", "hair": Color("5a2f1e"),
-			"hair_parts": ["Hair_Long"], "covered_hair": ["Hair_Long"]},
+			"hair_parts": ["Hair_Long"], "covered_hair": []},
 		"primary": {
 			"type": "thrust", "weapon": "weapon", "power": 1.0, "range": 2.6, "width": 0.3, "max_hits": 3,
 			"windup": 0.1, "cooldown": 0.3, "cost": 0.0, "gain": 0.0, "knockback": 1.0,
@@ -57,6 +59,13 @@ const MONK_LOOK := {"female": false, "weapon": "none", "hair": Color("6a645c"), 
 ## Growth of enemies with every level of the area.
 const ENEMY_LIFE_GROWTH := 0.13
 const ENEMY_DAMAGE_GROWTH := 0.09
+## Shield block: part of the damage stopped with and without a shield, fury per
+## blocked blow, speed while blocking and the protected angle in front.
+const BLOCK_SHIELD := 0.7
+const BLOCK_BARE := 0.35
+const BLOCK_FURY := 6.0
+const BLOCK_SLOWDOWN := 0.45
+const BLOCK_ARC := 150.0
 const BASE_CRIT := 5.0
 const BASE_CRIT_DAMAGE := 50.0
 const FOCUS_REGEN := 16.0

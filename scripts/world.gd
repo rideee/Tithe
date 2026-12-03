@@ -2,6 +2,9 @@ class_name World
 extends Node3D
 ## Test clearing built from the host's seed, plus all players in the session.
 
+## The local hero went through a portal or rose in the camp.
+signal local_teleported
+
 const HALF_SIZE := 30.0
 ## Enemies do not start fights this close to the campfire.
 const CAMP_RADIUS := 7.0
