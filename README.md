@@ -2,6 +2,22 @@
 
 Mroczny hack and slash 3D w Godot 4, do gry solo i w co-opie do 4 osób.
 
-**Status:** etap projektowania, gra nie jest jeszcze grywalna.
+**Status:** wczesna wersja 0.1 w budowie. Działa ruch, unik oraz tworzenie serwera i dołączanie po IP. Grafika jest zastępcza.
 
 Projekt gry: [docs/projekt-gry.md](docs/projekt-gry.md). **Uwaga: zdradza fabułę i oba finały.**
+
+## Uruchomienie
+
+Potrzebny jest Godot 4.7.2. Zaimportuj `project.godot` w Godocie i naciśnij F5.
+
+## Gra przez sieć
+
+Host wybiera „Utwórz serwer”, a reszta wpisuje jego adres IP. Domyślny port to UDP 24565. Przez internet host zwykle musi przekierować ten port albo użyć VPN.
+
+## Tłumaczenia
+
+Skopiuj `lang/en.txt`, zmień nazwę (np. `de.txt`) i przetłumacz prawą stronę. Język sam pojawi się w menu.
+
+## Testy
+
+    GODOT=/sciezka/do/godot_console.exe bash tests/run_net_test.sh

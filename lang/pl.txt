@@ -1,0 +1,34 @@
+# Plik językowy Tithe. Skopiuj en.txt, zmień nazwę (np. de.txt) i przetłumacz prawą stronę.
+# Słowa w {klamrach} zostaw bez zmian. Zapisz jako UTF-8.
+language = Polski
+author = Tithe
+
+menu.subtitle = Każdy płaci.
+menu.name = Imię
+menu.default_name = Wieśniak
+menu.solo = Graj solo
+menu.host = Utwórz serwer
+menu.join = Dołącz do gry
+menu.address = Adres IP hosta
+menu.port = Port (UDP)
+menu.language = Język
+menu.quit = Wyjdź
+menu.connecting = Łączenie z {address}...
+menu.cancel = Anuluj
+
+error.host = Nie udało się uruchomić serwera. Port {port} może być zajęty.
+error.address = Wpisz poprawny adres IP.
+error.connect = Nie udało się połączyć z hostem.
+error.disconnected = Utracono połączenie z hostem.
+error.version = Host używa innej wersji gry.
+error.full = Serwer jest pełny.
+
+hud.controls = WASD: ruch   Mysz: celowanie   Spacja: unik   Kółko: przybliżenie   Esc: menu
+hud.dodge = Unik
+hud.players = Gracze: {count}/{max}
+hud.hosting = Inni mogą dołączyć przez: {addresses}   Port: {port}
+hud.ping = Ping: {ms} ms
+
+pause.resume = Wróć do gry
+pause.leave = Wyjdź do menu
+pause.host_warning = Wyjście kończy grę wszystkim graczom.

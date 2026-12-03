@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: projektowanie, gra nie jest jeszcze tworzona.
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, krok 1 gotowy do sprawdzenia przez autora.
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -13,7 +13,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 | | |
 |---|---|
 | Tytuł | Tithe, nietłumaczony w żadnym języku |
-| Silnik | Godot 4 |
+| Silnik | Godot 4 (używana wersja: 4.7.2) |
 | Grafika | Mroczne low-poly: światło, gęsta mgła, cienie |
 | Kamera | Z góry, pod kątem (P) |
 | Platforma | Windows (P), mocniejszy PC, klawiatura i mysz |
@@ -202,8 +202,8 @@ Jeden język to jeden plik tekstowy w folderze `lang` obok gry. Gra sama wykrywa
 Format (P), zapis UTF-8:
 
 ```
-jezyk = Polski
-autor = ...
+language = Polski
+author = ...
 
 menu.graj = Graj
 npc.mnich.powitanie = Pokój z tobą, {gracz}.
@@ -248,7 +248,7 @@ npc.mnich.powitanie = Pokój z tobą, {gracz}.
 
 Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymczasowy boss. Łup, ekwipunek, wspólna skrzynka z prostym sortowaniem, zapis i co-op.
 
-1. Ruch, unik i dwóch graczy na jednej mapie
+1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, czeka na sprawdzenie w grze)
 2. Walka obu klas i pierwsi wrogowie
 3. Łup, ekwipunek, skrzynka i zapis
 4. Poziomy, statystyki i pierwsze umiejętności

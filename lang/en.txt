@@ -1,0 +1,34 @@
+# Tithe language file. Copy it, rename it (e.g. de.txt) and translate the right side.
+# Keep the words in {braces} unchanged. Save as UTF-8.
+language = English
+author = Tithe
+
+menu.subtitle = Everyone pays.
+menu.name = Name
+menu.default_name = Villager
+menu.solo = Play solo
+menu.host = Host a game
+menu.join = Join a game
+menu.address = Host IP address
+menu.port = Port (UDP)
+menu.language = Language
+menu.quit = Quit
+menu.connecting = Connecting to {address}...
+menu.cancel = Cancel
+
+error.host = Could not start the server. Port {port} may be in use.
+error.address = Enter a valid IP address.
+error.connect = Could not connect to the host.
+error.disconnected = Connection to the host was lost.
+error.version = The host is running a different version of the game.
+error.full = The server is full.
+
+hud.controls = WASD: move   Mouse: aim   Space: dodge   Wheel: zoom   Esc: menu
+hud.dodge = Dodge
+hud.players = Players: {count}/{max}
+hud.hosting = Others can join at: {addresses}   Port: {port}
+hud.ping = Ping: {ms} ms
+
+pause.resume = Resume
+pause.leave = Leave to menu
+pause.host_warning = Leaving ends the game for everyone.
