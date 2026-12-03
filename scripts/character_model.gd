@@ -28,7 +28,8 @@ const HAIR_STRETCH_FROM := 1.62
 const HAIR_STRETCH := 2.6
 const SHIELD_OFFSET := Vector3(0, 0.14, -0.09)
 const SHIELD_ROTATION := Vector3(0, PI, 0)
-const CAP_OFFSET := Vector3(0, 0.128, 0.012)
+## Helmet position on the head bone: male, female (whose eyes sit higher).
+const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
 const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
 
 ## Meshes cut out of larger ones, shared by all characters.
@@ -54,6 +55,8 @@ var _backwards := false
 ## Seconds during which the body must face the target exactly.
 var _facing_left := 0.0
 var _fallen := false
+var _wears_cap := false
+var _cap_offset := Vector3.ZERO
 
 
 func build(look: Dictionary) -> void:
@@ -62,6 +65,8 @@ func build(look: Dictionary) -> void:
 	_rig.rotation.y = PI
 	_rig.scale = Vector3.ONE * float(look.get("scale", 1.0))
 	add_child(_rig)
+	_wears_cap = look.get("cap", false)
+	_cap_offset = CAP_OFFSETS[1 if look.female else 0]
 	for entry: Variant in look.parts:
 		# Worn clothes come as [part, colour], everything else as a name.
 		var part: String = entry[0] if entry is Array else entry
@@ -87,7 +92,7 @@ func build(look: Dictionary) -> void:
 		attachment.bone_name = "Head"
 		_skeleton.add_child(attachment)
 		var cap := ItemModel.cap(look.cap_tint)
-		cap.position = CAP_OFFSET
+		cap.position = _cap_offset
 		attachment.add_child(cap)
 	_build_animation_tree(look.get("idle", "Idle_Loop"))
 
@@ -242,7 +247,8 @@ func _add_part(part: String, tint: Color, head_only: bool) -> void:
 				continue
 			instance.mesh = head
 		if part.begins_with("Hair"):
-			instance.mesh = _smooth_hair(instance.mesh, part == "Hair_Long")
+			instance.mesh = _smooth_hair(instance.mesh, part == "Hair_Long",
+					_skeleton.get_bone_global_rest(_skeleton.find_bone("Head")).origin + _cap_offset if _wears_cap else Vector3.INF)
 		_skeleton.add_child(instance)
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
@@ -270,13 +276,18 @@ static func _longer_hair(arrays: Array) -> Array:
 
 
 ## Hair mesh with rounder shapes: every triangle becomes four curved ones.
-static func _smooth_hair(original: Mesh, stretch: bool) -> Mesh:
-	if _cut_cache.has(original):
-		return _cut_cache[original]
+## With a helmet centre given, the hair is pressed flat so that it fits inside.
+static func _smooth_hair(original: Mesh, stretch: bool, cap_center := Vector3.INF) -> Mesh:
+	var cache_key := [original, cap_center]
+	if _cut_cache.has(cache_key):
+		return _cut_cache[cache_key]
 	var arrays := original.surface_get_arrays(0)
 	if stretch:
 		arrays = _longer_hair(arrays)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if cap_center.is_finite():
+		for i in points.size():
+			points[i] = _under_cap(points[i], cap_center)
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
@@ -322,8 +333,23 @@ static func _smooth_hair(original: Mesh, stretch: bool) -> Mesh:
 	tool.generate_tangents()
 	var result := tool.commit()
 	result.surface_set_material(0, original.surface_get_material(0))
-	_cut_cache[original] = result
+	_cut_cache[cache_key] = result
 	return result
+
+
+static func _under_cap(point: Vector3, center: Vector3) -> Vector3:
+	var offset := point - center
+	var inner := ItemModel.CAP_RADII * 0.9
+	if offset.y > 0.0:
+		var depth := (offset / inner).length()
+		return center + offset / depth if depth > 1.0 else point
+	# Below the rim the hair gradually returns to its own shape.
+	var distance := Vector2(offset.x / inner.x, offset.z / inner.z).length()
+	if distance <= 1.0:
+		return point
+	var loose := smoothstep(0.0, 0.09, -offset.y)
+	var factor := lerpf(1.0 / distance, 1.0, loose)
+	return center + Vector3(offset.x * factor, offset.y, offset.z * factor)
 
 
 ## Clothes and hair get their own shaders.

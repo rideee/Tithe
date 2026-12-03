@@ -2,6 +2,11 @@ class_name ItemModel
 ## 3D models of items, used on the ground and for the icons.
 
 
+const SUPPLY_LAYER := 2
+## Half sizes of the iron helmet; hair is fitted inside them.
+const CAP_RADII := Vector3(0.116, 0.132, 0.14)
+
+
 static func create(base_name: String) -> Node3D:
 	var base: Dictionary = Items.BASES[base_name]
 	if base.has("model"):
@@ -61,11 +66,16 @@ static func on_ground(item: Dictionary) -> Node3D:
 static func supply(kind: String) -> Node3D:
 	var root := Node3D.new()
 	var model := supply_model(kind)
-	model.scale = Vector3.ONE * 1.7
+	model.scale = Vector3.ONE * (1.7 if kind == "scrolls" else 1.5)
 	model.rotation.y = randf() * TAU
 	root.add_child(model)
 	var light := OmniLight3D.new()
 	light.position.y = 0.4
+	light.light_specular = 0.0
+	# The glow lies on the ground; so close it would bleach the model itself.
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = SUPPLY_LAYER
+	light.light_cull_mask &= ~SUPPLY_LAYER
 	light.light_color = supply_color(kind).lightened(0.2)
 	light.light_energy = 1.2
 	light.omni_range = 1.3
@@ -82,17 +92,52 @@ static func supply_color(kind: String) -> Color:
 
 
 static func supply_model(kind: String) -> Node3D:
-	var model: Node3D = (load(Scenery.PROPS + ("Scroll_1" if kind == "scrolls" else "Potion_1") + ".gltf") as PackedScene).instantiate()
-	if kind != "scrolls":
-		# The pack's bottle is white.
-		var glass := StandardMaterial3D.new()
-		glass.albedo_color = supply_color(kind).darkened(0.2)
-		glass.roughness = 0.2
-		glass.emission_enabled = true
-		glass.emission = supply_color(kind).darkened(0.6)
-		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			mesh.material_override = glass
-	return model
+	if kind == "scrolls":
+		return (load(Scenery.PROPS + "Scroll_1.gltf") as PackedScene).instantiate()
+	return _flask(supply_color(kind))
+
+
+## Round flask with a cork, matching the icon on the action bar.
+static func _flask(color: Color) -> Node3D:
+	var root := Node3D.new()
+	var liquid := StandardMaterial3D.new()
+	liquid.albedo_color = color.darkened(0.3)
+	liquid.roughness = 0.9
+	liquid.metallic_specular = 0.1
+	liquid.emission_enabled = true
+	liquid.emission = color
+	liquid.emission_energy_multiplier = 0.16
+	var glass := ShaderMaterial.new()
+	glass.shader = load("res://shaders/glass.gdshader")
+	var cork := StandardMaterial3D.new()
+	cork.albedo_color = Color("7a5232")
+	cork.roughness = 0.95
+	# Liquid: the lower part of the belly. Glass: belly, neck and lip.
+	_lathe(root, liquid, [[0.0, 0.006], [0.045, 0.012], [0.075, 0.035], [0.088, 0.07], [0.083, 0.1], [0.072, 0.12], [0.0, 0.12]])
+	_lathe(root, glass, [[0.0, 0.0], [0.05, 0.004], [0.083, 0.03], [0.097, 0.07], [0.09, 0.108], [0.066, 0.14],
+			[0.036, 0.162], [0.028, 0.18], [0.028, 0.225], [0.04, 0.23], [0.04, 0.242], [0.026, 0.246]])
+	_lathe(root, cork, [[0.0, 0.2], [0.023, 0.2], [0.027, 0.27], [0.022, 0.277], [0.0, 0.278]])
+	return root
+
+
+## Turns an outline of [radius, height] points around the vertical axis.
+static func _lathe(root: Node3D, material: Material, outline: Array) -> void:
+	const SIDES := 24
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(0)
+	for i in outline.size() - 1:
+		for side in SIDES:
+			var corners: Array[Vector3] = []
+			for step: Array in [[i, side], [i + 1, side], [i + 1, side + 1], [i, side + 1]]:
+				corners.append(Vector3(outline[step[0]][0], outline[step[0]][1], 0).rotated(Vector3.UP, (step[1] % SIDES) * TAU / SIDES))
+			for corner: int in [0, 1, 2, 0, 2, 3]:
+				tool.add_vertex(corners[corner])
+	tool.generate_normals()
+	var instance := MeshInstance3D.new()
+	instance.mesh = tool.commit()
+	instance.material_override = material
+	root.add_child(instance)
 
 
 ## A simple iron helmet with the centre of the head at the origin.
@@ -103,25 +148,25 @@ static func cap(tint: Color) -> Node3D:
 	metal.metallic = 0.4
 	metal.roughness = 0.5
 	var dome := SphereMesh.new()
-	dome.radius = 0.112
-	dome.height = 0.12
+	dome.radius = CAP_RADII.x
+	dome.height = CAP_RADII.y
 	dome.is_hemisphere = true
-	dome.radial_segments = 20
-	dome.rings = 8
+	dome.radial_segments = 32
+	dome.rings = 12
 	var shell := MeshInstance3D.new()
 	shell.mesh = dome
 	shell.material_override = metal
-	shell.scale = Vector3(0.95, 1.0, 1.14)
+	shell.scale.z = CAP_RADII.z / CAP_RADII.x
 	root.add_child(shell)
-	var band := _ring(root, metal, Vector3.ZERO, 0.112, 0.008)
-	band.scale = Vector3(0.95, 1.4, 1.14)
+	var band := _ring(root, metal, Vector3.ZERO, CAP_RADII.x, 0.008)
+	band.scale = Vector3(1.0, 1.4, CAP_RADII.z / CAP_RADII.x)
 	band.rotation = Vector3.ZERO
 	var nose := BoxMesh.new()
 	nose.size = Vector3(0.022, 0.085, 0.012)
 	var guard := MeshInstance3D.new()
 	guard.mesh = nose
 	guard.material_override = metal
-	guard.position = Vector3(0, -0.035, 0.132)
+	guard.position = Vector3(0, -0.035, CAP_RADII.z + 0.004)
 	root.add_child(guard)
 	return root
 

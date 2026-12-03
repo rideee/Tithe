@@ -270,7 +270,8 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 	if not head.is_empty():
 		result.cap = head.style == "cap"
 		result.cap_tint = head.tint
-	parts.append_array(result.covered_hair if not head.is_empty() else result.hair_parts)
+	# A hood hides most of the hair, under a helmet it is pressed flat.
+	parts.append_array(result.covered_hair if head.get("style", "") == "Ranger" else result.hair_parts)
 	result.parts = parts
 	for slot: String in ["weapon", "offhand"]:
 		if equipment.has(slot):

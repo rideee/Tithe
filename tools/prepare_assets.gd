@@ -28,7 +28,7 @@ const NATURE_PARTS: Array[String] = [
 	"Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Tall",
 ]
 const PROP_PARTS: Array[String] = [
-	"Sword_Bronze", "Axe_Bronze", "Shield_Wooden", "Potion_1", "Scroll_1", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
+	"Sword_Bronze", "Axe_Bronze", "Shield_Wooden", "Scroll_1", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
 	"Anvil_Log", "WeaponStand", "Stall_Cart_Empty", "Cauldron", "Torch_Metal", "Bag", "Workbench",
 ]
 ## Photographed materials from ambientCG.

@@ -50,6 +50,7 @@ func _ready() -> void:
 		"look": await _look(args[1])
 		"models": await _models(args[1])
 		"crowd": await _crowd(args[1])
+		"details": await _details(args[1])
 		"shimmer": await _shimmer(args[1])
 		"fireside": await _fireside(args[1])
 		"twist": await _twist(args[1])
@@ -341,6 +342,68 @@ func _look(folder: String) -> void:
 		enemy.play_attack(PI)
 	await _wait(0.3)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("windup.png"))
+
+
+## Heads with helmets and hoods from all sides, potions and blood on the ground.
+func _details(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 25, 0)
+	stage.add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("6a7078")
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color.WHITE
+	holder.environment.ambient_light_energy = 0.6
+	stage.add_child(holder)
+	var camera := Camera3D.new()
+	stage.add_child(camera)
+	camera.make_current()
+	for entry: Array in [["warrior", "iron_cap", 0], ["warrior", "hood", 1], ["rogue", "iron_cap", 2], ["rogue", "hood", 3]]:
+		for turn in 4:
+			var model := CharacterModel.new()
+			model.position = Vector3(turn * 0.62 + (entry[2] % 2) * 2.6, 0.0 if entry[2] >= 2 else 0.95, 0.0 if entry[2] >= 2 else -1.5)
+			model.rotation.y = turn * PI / 2.0 + PI
+			stage.add_child(model)
+			var equipment := Items.starting_equipment(entry[0])
+			equipment.erase("weapon")
+			equipment.erase("offhand")
+			equipment["head"] = Items.create(entry[1])
+			var look := Items.look(entry[0], equipment)
+			look.idle = "Idle_Loop"
+			model.build(look)
+	camera.fov = 26.0
+	camera.look_at_from_position(Vector3(2.2, 2.35, 6.2), Vector3(2.2, 1.95, 0))
+	await _wait(0.8)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("d_heads.png"))
+	stage.queue_free()
+	Net.start_solo()
+	await _wait(0.5)
+	hud.hide()
+	camera = Camera3D.new()
+	world.add_child(camera)
+	camera.make_current()
+	for i in 3:
+		var supply := ItemModel.supply(["potions", "tonics", "scrolls"][i])
+		supply.position = Vector3(1.8 + i * 0.6, 0, 1.9)
+		world.add_child(supply)
+	camera.fov = 30.0
+	camera.look_at_from_position(Vector3(2.4, 2.4, 5.4), Vector3(2.4, 0.1, 1.9))
+	await _wait(0.4)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("d_potions.png"))
+	for i in 3:
+		Fx.blood_pool(world, Vector3(-3 + i * 3, 0, 2.2))
+		Fx.blood(world, Vector3(-3 + i * 3, 1.2, 3.6), Vector3.RIGHT, 30)
+	camera.fov = 45.0
+	camera.look_at_from_position(Vector3(0, 9, 10), Vector3(0, 0, 2))
+	await _wait(0.18)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("d_blood_air.png"))
+	await _wait(2.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("d_blood.png"))
 
 
 ## Frame rate with a full screen of fighting enemies. Needs a real window.

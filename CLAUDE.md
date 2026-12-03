@@ -40,7 +40,7 @@ Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, 
 - Waves and the clearing are temporary; random module maps come in step 5. No merchant, so gold has no use.
 - Camp equipment is decoration except the stash. The monk has topics but no quests.
 - No deleting of characters, ground name filter or shared gold.
-- Long hair pokes through the back of the helmet and is rigid.
+- Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
 - Enemies avoid single obstacles with rays, no real pathfinding.
 - Leaves, grass and wood are still stylised. No sound, no EXE export.
@@ -98,6 +98,7 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `smooth`, `twist`, `feet` | Screen shake, body twist, boots on the ground |
 | `crowd` | Performance with 30 enemies |
 | `shimmer`, `fireside` | Flickering surfaces |
+| `details` | Helmets and hoods, potions, blood |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 
 Always look at screenshots after visual changes. Maps are random: repeat combat tests after AI changes.
