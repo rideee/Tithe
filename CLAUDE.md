@@ -24,7 +24,7 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
-| Fixes after the author's playtest (dev15–dev18) | Waiting for the author's opinion |
+| Fixes after the author's playtest (dev15–dev19) | Waiting for the author's opinion |
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
@@ -38,7 +38,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 
 ### Testing tools
 
-`dev_tools.gd`: typing `/` + `DevTools.CODE` in the chat unlocks them until the game is closed, Home opens them. World changes work only for the host. **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
+`dev_tools.gd`: typing `/` + `DevTools.CODE` in the chat unlocks them until the game is closed, Home opens them. World changes work only for the host. Sliders in `DevTools.tuning` multiply drop chances (`loot.gd`), enemy life (new spawns) and enemy damage (`combat.gd`) so the author can pick values; move the chosen ones into the constants. **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
 
 ### Known gaps
 
@@ -76,7 +76,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
 | `death_screen.gd`, `dev_tools.gd` | Death screen; testing tools |
 | `dialogs.gd` | Conversations; quests will go here |
-| `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections (cyclone arms, two-handed grip, blades carried while running) |
+| `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections (cyclone arms, two-handed grip by two-arm reach, blades carried while running follow the forearm; `_aimed_hand` keeps wrists straight) |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
 | `tools/prepare_assets.gd` | Prepares assets from unpacked packs |
 

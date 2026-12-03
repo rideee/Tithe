@@ -9,8 +9,22 @@ const ACTIONS := ["god", "resource", "cooldown", "level", "level10", "skill_poin
 		"spawn", "kill", "wave", "items", "legendary", "supplies", "gold", "restore"]
 const HOST_ONLY := ["god", "resource", "cooldown", "spawn", "kill", "wave", "items", "legendary"]
 
+## Multipliers tried out with sliders: [lowest, highest, step]. The host's values
+## count; they are forgotten when the game is closed.
+const TUNING := {
+	"drop_items": [0.0, 10.0, 0.1], "drop_gold": [0.0, 10.0, 0.1], "drop_potions": [0.0, 10.0, 0.1],
+	"drop_scrolls": [0.0, 10.0, 0.1], "enemy_life": [0.1, 10.0, 0.1], "enemy_damage": [0.0, 5.0, 0.1],
+}
+
 ## Until the game is closed.
 static var unlocked := false
+static var tuning := {"drop_items": 1.0, "drop_gold": 1.0, "drop_potions": 1.0, "drop_scrolls": 1.0,
+		"enemy_life": 1.0, "enemy_damage": 1.0}
+
+
+static func tune(key: String, value: float) -> void:
+	var limits: Array = TUNING[key]
+	tuning[key] = clampf(snappedf(value, limits[2]), limits[0], limits[1])
 
 
 static func run(action: String, world: World) -> void:

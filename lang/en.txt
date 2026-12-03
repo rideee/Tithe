@@ -349,6 +349,13 @@ dev.items = 10 random items
 dev.supplies = Full potions and scrolls
 dev.gold = +1000 gold
 dev.restore = Undo changes to the hero
+dev.drop_items = Items
+dev.drop_gold = Gold
+dev.drop_potions = Potions
+dev.drop_scrolls = Scrolls
+dev.enemy_life = Enemy life (new ones)
+dev.enemy_damage = Enemy damage
+dev.tuning_hint = Wheel: one step, right button: ×1. In brackets the chance per enemy.
 
 options.settings = General
 options.back = Back

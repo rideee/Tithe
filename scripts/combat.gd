@@ -204,7 +204,7 @@ func _update_waves(delta: float) -> void:
 func spawn_enemy(kind: String, pos: Vector3) -> int:
 	var id := _next_id
 	_next_id += 1
-	var life := Data.enemy_life(kind, Net.players.size(), ng_level, 1 + wave / 2)
+	var life: float = Data.enemy_life(kind, Net.players.size(), ng_level, 1 + wave / 2) * DevTools.tuning.enemy_life
 	Net.send_event("enemy_spawn", [id, kind, pos, life, life])
 	return id
 
@@ -340,7 +340,7 @@ func enemy_melee(enemy: Enemy, reach: float, arc: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	for id: int in world.players:
 		if _in_arc(enemy.global_position, forward, world.players[id].sim_position, reach + 0.3, arc):
-			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2), enemy.global_position)
+			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2) * DevTools.tuning.enemy_damage, enemy.global_position)
 
 
 func enemy_shoots(enemy: Enemy, speed: float) -> void:
@@ -400,7 +400,7 @@ func _projectile_hits(p: Dictionary, from: Vector3, to: Vector3) -> bool:
 		for id: int in world.players:
 			var player: Player = world.players[id]
 			if not player.downed and not player.sim_dodging and _touches(player.sim_position, from, to):
-				damage_player(id, p.damage, from)
+				damage_player(id, p.damage * DevTools.tuning.enemy_damage, from)
 				return true
 	else:
 		for enemy: Enemy in enemies.values():

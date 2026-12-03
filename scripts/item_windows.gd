@@ -45,6 +45,7 @@ const SLIDERS := {
 	"minimap_opacity": [0.1, 1.0, 0.05], "minimap_dim": [0.1, 1.0, 0.05], "map_opacity": [0.1, 1.0, 0.05],
 	"fps_limit": [30.0, 240.0, 10.0],
 }
+const DEV_SLIDER_ROW := 34
 const SLIDER_FIELDS := {"sensitivity": "mouse_sensitivity"}
 const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity"]
 ## Options chosen with buttons side by side, and the start of their texts.
@@ -87,6 +88,8 @@ var _resolutions: Array[Vector2i] = []
 var _fps_field: LineEdit
 ## Slider being dragged: [window, option], [] for none.
 var _sliding: Array = []
+## Testing tool slider being dragged.
+var _dev_sliding := ""
 var _sort: OptionButton
 ## Holds the controls of the stash window.
 var _stash_controls: Control
@@ -526,6 +529,11 @@ func _process(delta: float) -> void:
 			Settings.windows[_dragged] = _rect(_dragged).position
 		else:
 			_stop_drag()
+	if not _dev_sliding.is_empty():
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and dev_open:
+			_dev_slide_to(_dev_sliding, get_local_mouse_position().x)
+		else:
+			_dev_sliding = ""
 	if not _sliding.is_empty():
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and submenu == _sliding[0]:
 			_slide_to(_sliding[0], _sliding[1], get_local_mouse_position().x)
@@ -590,9 +598,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not option.is_empty() and _menu_row(window, option).has_point(mouse):
 				_click_option(window, option, mouse, button.button_index)
 				break
-	elif window == "dev" and button.button_index == MOUSE_BUTTON_LEFT:
+	elif window == "dev":
+		_click_dev_slider(mouse, button.button_index)
 		for i in DevTools.ACTIONS.size():
-			if _dev_rect(i).has_point(mouse):
+			if button.button_index == MOUSE_BUTTON_LEFT and _dev_rect(i).has_point(mouse):
 				if DevTools.ACTIONS[i] in DevTools.HOST_ONLY and not Net.is_host():
 					show_message(Lang.t("dev.host_only"))
 				else:
@@ -813,13 +822,58 @@ func _check_rect(window: String, option: String) -> Rect2:
 
 
 func _dev_area() -> Rect2:
-	var panel := Vector2(500, 76 + ceili(DevTools.ACTIONS.size() / 2.0) * 42)
+	var panel := Vector2(500, 80 + ceili(DevTools.ACTIONS.size() / 2.0) * 42 + DevTools.TUNING.size() * DEV_SLIDER_ROW + 24)
 	return _placed("dev", panel, Vector2(size.x - panel.x - 24, 60))
 
 
 func _dev_rect(index: int) -> Rect2:
 	var area := _dev_area()
 	return Rect2(area.position.x + PAD + (index % 2) * 234, area.position.y + 62 + (index / 2) * 42, 228, 35)
+
+
+## Row of a testing tool slider, below the buttons.
+func _dev_slider_row(index: int) -> Rect2:
+	var area := _dev_area()
+	var top := area.position.y + 62 + ceili(DevTools.ACTIONS.size() / 2.0) * 42 + 10
+	return Rect2(area.position.x + PAD, top + index * DEV_SLIDER_ROW, area.size.x - PAD * 2, DEV_SLIDER_ROW - 4)
+
+
+func _dev_track(index: int) -> Rect2:
+	var row := _dev_slider_row(index)
+	return Rect2(row.position.x + 210, row.position.y + 14, row.size.x - 340, 8)
+
+
+func _click_dev_slider(mouse: Vector2, button: MouseButton) -> void:
+	var keys := DevTools.TUNING.keys()
+	for i in keys.size():
+		if not _dev_slider_row(i).has_point(mouse):
+			continue
+		if not Net.is_host():
+			show_message(Lang.t("dev.host_only"))
+		elif button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			DevTools.tune(keys[i], DevTools.tuning[keys[i]] + DevTools.TUNING[keys[i]][2] * (1.0 if button == MOUSE_BUTTON_WHEEL_UP else -1.0))
+		elif button == MOUSE_BUTTON_RIGHT:
+			DevTools.tune(keys[i], 1.0)
+		elif button == MOUSE_BUTTON_LEFT and _dev_track(i).grow_individual(10, 14, 10, 14).has_point(mouse):
+			_dev_sliding = keys[i]
+			_dev_slide_to(keys[i], mouse.x)
+
+
+func _dev_slide_to(key: String, x: float) -> void:
+	var track := _dev_track(DevTools.TUNING.keys().find(key))
+	var limits: Array = DevTools.TUNING[key]
+	DevTools.tune(key, lerpf(limits[0], limits[1], clampf((x - track.position.x) / track.size.x, 0.0, 1.0)))
+
+
+## "×1.5", and for drops also the chance per enemy that it gives.
+func _dev_value_text(key: String) -> String:
+	var value: float = DevTools.tuning[key]
+	var base: float = {"drop_items": Loot.ITEM_CHANCE, "drop_gold": Loot.GOLD_CHANCE,
+			"drop_potions": Loot.POTION_CHANCE, "drop_scrolls": Loot.SCROLL_CHANCE}.get(key, 0.0)
+	var text := "×%.1f" % value
+	if base > 0.0:
+		text += "  (%s%%)" % String.num(minf(base * value, 1.0) * 100.0, 1)
+	return text
 
 
 func _skills_rect() -> Rect2:
@@ -1277,6 +1331,27 @@ func _draw_dev(mouse: Vector2) -> void:
 		if tool in DevTools.FLAGS:
 			text += ": " + Lang.t("options.on" if is_on else "options.off")
 		_text(Vector2(place.get_center().x, place.position.y + 23), text, TEXT, 17, HORIZONTAL_ALIGNMENT_CENTER)
+	var keys := DevTools.TUNING.keys()
+	for i in keys.size():
+		var key: String = keys[i]
+		var row := _dev_slider_row(i)
+		_text(row.position + Vector2(4, 22), Lang.t("dev." + key), TEXT, 16)
+		var value := _dev_value_text(key)
+		_text(Vector2(row.end.x - 4 - UiStyle.text_width(value, 16), row.position.y + 22), value, UiStyle.GOLD, 16)
+		var track := _dev_track(i)
+		var limits: Array = DevTools.TUNING[key]
+		var part := clampf((DevTools.tuning[key] - limits[0]) / (limits[1] - limits[0]), 0.0, 1.0)
+		draw_style_box(UiStyle.box(Color(0.03, 0.025, 0.02, 0.95), Color(UiStyle.GOLD_DIM, 0.8), 4, 1), track)
+		if part > 0.0:
+			draw_style_box(UiStyle.box(Color(UiStyle.GOLD, 0.55), Color(0, 0, 0, 0), 4, 0), Rect2(track.position, Vector2(track.size.x * part, track.size.y)))
+		# Mark where ×1 is.
+		var one: float = track.position.x + track.size.x * (1.0 - limits[0]) / (limits[1] - limits[0])
+		draw_line(Vector2(one, track.position.y - 4), Vector2(one, track.end.y + 4), Color(UiStyle.GOLD_DIM, 0.9), 1.0)
+		var knob := Vector2(track.position.x + track.size.x * part, track.get_center().y)
+		draw_circle(knob, 7.0, Color(0, 0, 0, 0.6), true, -1.0, true)
+		draw_circle(knob, 5.5, Color("f0dca8"), true, -1.0, true)
+	var hint_y := _dev_slider_row(keys.size() - 1).end.y + 18
+	_text(Vector2(_dev_area().get_center().x, hint_y), Lang.t("dev.tuning_hint"), HINT, 14, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_keys(mouse: Vector2) -> void:

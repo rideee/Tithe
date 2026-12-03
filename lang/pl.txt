@@ -349,6 +349,13 @@ dev.items = 10 losowych przedmiotów
 dev.supplies = Pełne mikstury i zwoje
 dev.gold = +1000 złota
 dev.restore = Cofnij zmiany postaci
+dev.drop_items = Przedmioty
+dev.drop_gold = Złoto
+dev.drop_potions = Mikstury
+dev.drop_scrolls = Zwoje
+dev.enemy_life = Życie wrogów (nowych)
+dev.enemy_damage = Obrażenia wrogów
+dev.tuning_hint = Kółko: krok, prawy przycisk: ×1. W nawiasie szansa na wroga.
 
 options.settings = Ogólne
 options.back = Wróć
