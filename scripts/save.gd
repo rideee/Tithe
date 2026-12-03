@@ -9,6 +9,9 @@ const SAVE_DELAY := 1.0
 const LOCK_REFRESH := 2.0
 const LOCK_EXPIRES := 7.0
 const DAILY_COPIES := 5
+## Items on one page of the stash. The number of pages is unlimited.
+const PAGE_SIZE := 72
+const PAGE_NAME_LENGTH := 24
 
 ## Tests use their own folder, never the player's saves.
 var folder := "user://save"
@@ -16,7 +19,15 @@ var folder := "user://save"
 ## { id, name, hero, gold, ... } of the character in use, {} for none.
 var character: Dictionary = {}
 var inventory: Inventory
-var stash: Array = []
+## Pages of the shared stash: [{ name, items }], always at least one.
+var pages: Array = [{"name": "", "items": []}]
+## All items of all pages, for reading only.
+var stash: Array:
+	get:
+		var all: Array = []
+		for page: Dictionary in pages:
+			all.append_array(page.items)
+		return all
 ## False when another running game uses the stash.
 var stash_open := false
 
@@ -95,13 +106,42 @@ func open(id: String) -> bool:
 		return false
 	_use({"id": id, "name": data.name, "hero": data.hero, "gold": maxi(int(data.get("gold", 0)), 0)}, data)
 	_persistent = true
-	stash = []
+	pages = _empty_pages()
 	if stash_open:
-		for raw: Variant in _read(_stash_path()).get("items", []):
-			var item := Items.sanitize(raw)
-			if not item.is_empty():
-				stash.append(item)
+		_load_stash()
 	return true
+
+
+func _load_stash() -> void:
+	var data := _read(_stash_path())
+	var stored: Variant = data.get("pages")
+	if not stored is Array:
+		# Before pages existed the stash was one long list. Keep a copy of it.
+		stored = [{"name": "", "items": data.get("items", [])}]
+		var old_copy := folder.path_join("stash_old_format.json")
+		if data.has("items") and not FileAccess.file_exists(old_copy):
+			DirAccess.copy_absolute(_stash_path(), old_copy)
+	var loaded: Array = []
+	for raw_page: Variant in stored:
+		if not raw_page is Dictionary or not raw_page.get("items") is Array:
+			continue
+		var page_name: String = raw_page.name if raw_page.get("name") is String else ""
+		var page := {"name": page_name.left(PAGE_NAME_LENGTH), "items": []}
+		loaded.append(page)
+		for raw: Variant in raw_page.items:
+			var item := Items.sanitize(raw)
+			if item.is_empty():
+				continue
+			if page.items.size() >= PAGE_SIZE:
+				page = {"name": "", "items": []}
+				loaded.append(page)
+			page.items.append(item)
+	if not loaded.is_empty():
+		pages = loaded
+
+
+static func _empty_pages() -> Array:
+	return [{"name": "", "items": []}]
 
 
 ## A character that is never written to disk, for tests.
@@ -109,7 +149,7 @@ func open_temporary(character_name: String, hero: String) -> void:
 	close()
 	_use({"id": "", "name": character_name, "hero": hero, "gold": 0},
 			{"equipment": Items.starting_equipment(hero)})
-	stash = []
+	pages = _empty_pages()
 	stash_open = true
 
 
@@ -117,7 +157,7 @@ func close() -> void:
 	flush()
 	character = {}
 	inventory = null
-	stash = []
+	pages = _empty_pages()
 	stash_open = false
 	_persistent = false
 	for lock in _locks:
@@ -164,38 +204,84 @@ func add_gold(amount: int) -> void:
 
 # --- Stash -------------------------------------------------------------------------
 
-func bag_to_stash(entry: Dictionary) -> bool:
+## These return the page that received the item, or -1 when the stash is closed.
+func bag_to_stash(entry: Dictionary, page := 0) -> int:
 	if not stash_open:
-		return false
-	stash.append(entry.item)
+		return -1
+	var target := _store(entry.item, page)
 	inventory.remove(entry)
 	_commit_transfer()
-	return true
+	return target
 
 
-func held_to_stash() -> bool:
+func held_to_stash(page := 0) -> int:
 	if not stash_open or inventory.held.is_empty():
-		return false
-	stash.append(inventory.held)
+		return -1
+	var target := _store(inventory.held, page)
 	inventory.held = {}
 	inventory.changed.emit()
 	_commit_transfer()
-	return true
+	return target
+
+
+## Puts the item on the wanted page, or on the next one with room. A new page is
+## added when all are full, so the stash never runs out of space.
+func _store(item: Dictionary, wanted: int) -> int:
+	for step in pages.size():
+		var index := (wanted + step) % pages.size()
+		if pages[index].items.size() < PAGE_SIZE:
+			pages[index].items.append(item)
+			return index
+	pages.append({"name": "", "items": [item]})
+	return pages.size() - 1
 
 
 func stash_to_bag(item: Dictionary) -> bool:
-	if not stash_open or not item in stash or not inventory.has_space(item):
+	if not stash_open or not inventory.has_space(item):
 		return false
-	stash.erase(item)
-	inventory.add(item)
-	_commit_transfer()
+	for page: Dictionary in pages:
+		if item in page.items:
+			page.items.erase(item)
+			inventory.add(item)
+			_commit_transfer()
+			return true
+	return false
+
+
+func add_page() -> int:
+	pages.append({"name": "", "items": []})
+	_write_stash()
+	return pages.size() - 1
+
+
+## Only empty pages can be removed, and one always stays.
+func remove_page(index: int) -> bool:
+	if pages.size() < 2 or not pages[index].items.is_empty():
+		return false
+	pages.remove_at(index)
+	_write_stash()
 	return true
+
+
+func rename_page(index: int, page_name: String) -> void:
+	pages[index].name = page_name.strip_edges().left(PAGE_NAME_LENGTH)
+	_write_stash()
+
+
+func sort_page(index: int, order: String) -> void:
+	Items.sort(pages[index].items, order)
+	_write_stash()
+
+
+func _write_stash() -> void:
+	if _persistent and stash_open:
+		_write(_stash_path(), {"pages": pages})
 
 
 func _commit_transfer() -> void:
 	if not _persistent:
 		return
-	var journal := {"id": character.id, "character": _character_data(), "stash": {"items": stash}}
+	var journal := {"id": character.id, "character": _character_data(), "stash": {"pages": pages}}
 	_write(_journal_path(), journal)
 	_write(_stash_path(), journal.stash)
 	_write(_character_path(character.id), journal.character)

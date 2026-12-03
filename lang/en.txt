@@ -135,9 +135,8 @@ loot.full = No room in the bag.
 loot.too_far = Too far away.
 
 stash.title = Shared stash ({count})
-stash.search = Search...
-stash.hint = Click: take   Wheel: scroll
-stash.sort_newest = Newest
+stash.search = Search all pages...
+stash.hint = Click: take
 stash.sort_rarity = Rarity
 stash.sort_kind = Kind
 stash.sort_level = Level
@@ -257,3 +256,10 @@ action.skill_4 = Skill 4
 action.skill_5 = Skill 5
 action.skill_6 = Skill 6
 options.show_fps = Show FPS counter
+
+stash.sort = Sort
+stash.page = Page {number}
+stash.page_name = Page name
+stash.rename = Rename
+stash.page_not_empty = Only an empty page can be removed.
+stash.next_page = This page is full. Stored on: {page}

@@ -135,9 +135,8 @@ loot.full = Brak miejsca w plecaku.
 loot.too_far = Za daleko.
 
 stash.title = Wspólna skrzynka ({count})
-stash.search = Szukaj...
-stash.hint = Kliknięcie: weź   Kółko: przewijanie
-stash.sort_newest = Najnowsze
+stash.search = Szukaj na wszystkich stronach...
+stash.hint = Kliknięcie: weź
 stash.sort_rarity = Rzadkość
 stash.sort_kind = Rodzaj
 stash.sort_level = Poziom
@@ -257,3 +256,10 @@ action.skill_4 = Umiejętność 4
 action.skill_5 = Umiejętność 5
 action.skill_6 = Umiejętność 6
 options.show_fps = Pokaż licznik FPS
+
+stash.sort = Sortuj
+stash.page = Strona {number}
+stash.page_name = Nazwa strony
+stash.rename = Nazwij
+stash.page_not_empty = Usunąć można tylko pustą stronę, a jedna musi zostać.
+stash.next_page = Ta strona jest pełna. Odłożono na: {page}

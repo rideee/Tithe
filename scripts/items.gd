@@ -146,6 +146,25 @@ static func roll(level: int, rng: RandomNumberGenerator) -> Dictionary:
 	return item
 
 
+## Orders a list of items by "kind", "rarity" or "level".
+static func sort(items: Array, order: String) -> void:
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var kind_a := "%02d%s" % [SLOTS.find(BASES[a.base].slot), a.base]
+		var kind_b := "%02d%s" % [SLOTS.find(BASES[b.base].slot), b.base]
+		var key_a: Array = [kind_a, -a.rarity, -a.level]
+		var key_b: Array = [kind_b, -b.rarity, -b.level]
+		if order == "rarity":
+			key_a = [-a.rarity, kind_a, -a.level]
+			key_b = [-b.rarity, kind_b, -b.level]
+		elif order == "level":
+			key_a = [-a.level, kind_a, -a.rarity]
+			key_b = [-b.level, kind_b, -b.rarity]
+		for i in 3:
+			if key_a[i] != key_b[i]:
+				return key_a[i] < key_b[i]
+		return a.uid < b.uid)
+
+
 static func growth(level: int) -> float:
 	return 1.0 + GROWTH * (level - 1)
 

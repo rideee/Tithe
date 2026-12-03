@@ -95,6 +95,31 @@ func add(item: Dictionary) -> bool:
 	return true
 
 
+## Packs the bag tightly: large things first, similar ones next to each other.
+func sort_bag() -> void:
+	var before := bag.duplicate()
+	var items: Array = bag.map(func(entry: Dictionary) -> Dictionary: return entry.item)
+	Items.sort(items, "kind")
+	var by_size := {}
+	for item: Dictionary in items:
+		var size := size_of(item)
+		# Tall pieces come first, because columns are filled from the top.
+		by_size.get_or_add(size.y * 100 + size.x, []).append(item)
+	var sizes := by_size.keys()
+	sizes.sort()
+	sizes.reverse()
+	bag.clear()
+	for key: int in sizes:
+		for item: Dictionary in by_size[key]:
+			var place := find_space(item)
+			if place.x < 0:
+				# Nothing may ever be lost: keep the old order instead.
+				bag.assign(before)
+				return
+			bag.append({"item": item, "x": place.x, "y": place.y})
+	changed.emit()
+
+
 func remove(entry: Dictionary) -> void:
 	bag.erase(entry)
 	changed.emit()

@@ -805,7 +805,7 @@ func _items() -> void:
 	var bow := Items.create("long_bow")
 	_check(Save.inventory.add(bow), "bow fits")
 	_check(not Save.inventory.quick_wear(Save.inventory.bag[0]), "warrior cannot wear a bow")
-	_check(Save.bag_to_stash(Save.inventory.bag[0]), "bow goes to the stash")
+	_check(Save.bag_to_stash(Save.inventory.bag[0]) == 0, "bow goes to the stash")
 	Save.add_gold(55)
 	for i in 30:
 		if not Save.inventory.add(Items.create("leather_jerkin")):
@@ -840,6 +840,40 @@ func _items() -> void:
 	Save.open(first)
 	_check(Save.inventory.bag.size() == before - 1 and Save.stash.size() == 1, "interrupted transfer is completed")
 	_check(not FileAccess.file_exists(Save._journal_path()), "journal is removed")
+	# Pages: overflow, names, sorting, removing, the old format.
+	for i in 150:
+		Save._store(Items.roll(5, rng), 0)
+	_check(Save.pages.size() == 3 and Save.pages[0].items.size() == Save.PAGE_SIZE, "full pages continue on new ones")
+	var total: int = Save.stash.size()
+	Save.rename_page(1, "  Łuki i sztylety  ")
+	Save.sort_page(1, "rarity")
+	var sorted: Array = Save.pages[1].items
+	_check(range(1, sorted.size()).all(func(i: int) -> bool: return sorted[i - 1].rarity >= sorted[i].rarity), "page is sorted by rarity")
+	_check(not Save.remove_page(1), "a page with items cannot be removed")
+	Save.add_page()
+	Save._write_stash()
+	Save.open(first)
+	_check(Save.pages.size() == 4 and Save.pages[1].name == "Łuki i sztylety" and Save.stash.size() == total, "pages survive a restart")
+	_check(Save.remove_page(3) and Save.pages.size() == 3, "an empty page can be removed")
+	_check(not Save.stash_to_bag(Items.create("hood")), "an item that is not stored cannot be taken")
+	var old_items: Array = Save.stash
+	Save.close()
+	Save._write(Save._stash_path(), {"items": old_items})
+	Save.open(first)
+	_check(Save.stash == old_items and Save.pages.size() == 3, "old stash is divided into pages without losses")
+	_check(FileAccess.file_exists(Save.folder.path_join("stash_old_format.json")), "old stash is kept as a copy")
+	Save.inventory.bag.clear()
+	for i in 14:
+		Save.inventory.add(Items.roll(5, rng))
+	var uids: Array = Save.inventory.bag.map(func(e: Dictionary) -> String: return e.item.uid)
+	Save.inventory.sort_bag()
+	var after: Array = Save.inventory.bag.map(func(e: Dictionary) -> String: return e.item.uid)
+	uids.sort()
+	after.sort()
+	_check(uids == after, "sorting the bag keeps every item")
+	for e: Dictionary in Save.inventory.bag:
+		_check(Save.inventory.is_inside(e.item, e.x, e.y) and Save.inventory.overlapping(e.item, e.x, e.y).size() == 1, "sorted items do not overlap")
+	Save.inventory.bag.clear()
 	# Another running game.
 	Save.close()
 	for lock: String in [first, "stash"]:
@@ -1076,7 +1110,7 @@ func _windows(folder: String) -> void:
 	for i in 60:
 		var item := Items.roll(6, rng)
 		item.known = i % 4 != 0
-		Save.stash.append(item)
+		Save._store(item, 0)
 	for i in 14:
 		var item := Items.roll(6, rng)
 		item.known = i % 3 != 0
@@ -1107,6 +1141,24 @@ func _windows(folder: String) -> void:
 	_check(Save.stash.size() == stored + 1, "right click stores an item while the stash is open")
 	await _click(hud.windows._stash_cell_rect(0).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Save.stash.size() == stored, "click takes it from the stash")
+	# Page controls with real clicks.
+	var corner_of := func(index: int) -> Vector2:
+		var control: Control = hud.windows._stash_controls.get_child(index)
+		return control.global_position + control.size / 2.0
+	await _click(corner_of.call(5), MOUSE_BUTTON_LEFT)
+	_check(Save.pages.size() == 2 and hud.windows._stash_page == 1, "plus adds a page and shows it")
+	await _click(corner_of.call(4), MOUSE_BUTTON_LEFT)
+	_check(hud.windows._page_name.has_focus() and not player.input_enabled, "name of the page can be typed")
+	hud.windows._page_name.text = "Skarby"
+	await _click(corner_of.call(0), MOUSE_BUTTON_LEFT)
+	_check(Save.pages[1].name == "Skarby" and hud.windows._stash_page == 0, "name is stored, arrow goes back")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_pages.png"))
+	await _click(corner_of.call(9), MOUSE_BUTTON_LEFT)
+	var page_items: Array = Save.pages[0].items
+	_check(range(1, page_items.size()).all(func(i: int) -> bool:
+		return Items.SLOTS.find(Items.BASES[page_items[i - 1].base].slot) <= Items.SLOTS.find(Items.BASES[page_items[i].base].slot)), "sort button sorts the page")
+	await _click(hud.windows._bag_sort_rect().get_center(), MOUSE_BUTTON_LEFT)
+	_check(player._attack_cooldown == 0.0, "sort buttons do not attack")
 	await _click(slot.get_center(), MOUSE_BUTTON_LEFT)
 	var lying := world.loot.visible_items.size()
 	await _click(Vector2(990, 700), MOUSE_BUTTON_LEFT)

@@ -18,6 +18,9 @@ const WORN_COLOR := Color("69b06a")
 const STASH_CELL := 62
 const STASH_COLUMNS := 8
 const STASH_ROWS := 9
+## Space for the two rows of controls above the stash items.
+const STASH_TOP := 138
+const SORT_ORDERS := ["kind", "rarity", "level"]
 const EDGE := Color("5a4a38")
 const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
@@ -43,6 +46,12 @@ var partner: Dictionary = {}
 
 var _search: LineEdit
 var _sort: OptionButton
+## Holds the controls of the stash window.
+var _stash_controls: Control
+var _page_list: OptionButton
+var _page_name: LineEdit
+## Page of the stash being shown.
+var _stash_page := 0
 var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
@@ -64,19 +73,110 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UiStyle.theme()
-	_search = LineEdit.new()
-	_search.placeholder_text = Lang.t("stash.search")
-	_search.text_changed.connect(func(_text: String) -> void: _refresh_stash())
-	add_child(_search)
-	_sort = OptionButton.new()
-	for key: String in ["newest", "rarity", "kind", "level"]:
-		_sort.add_item(Lang.t("stash.sort_" + key))
-	_sort.focus_mode = Control.FOCUS_NONE
-	_sort.item_selected.connect(func(_index: int) -> void: _refresh_stash())
-	add_child(_sort)
+	_build_stash_controls()
 	Save.inventory.changed.connect(_refresh_stash)
 	add_child(ItemIcons.new())
 	_update_visibility()
+
+
+func _build_stash_controls() -> void:
+	_stash_controls = Control.new()
+	_stash_controls.size = Vector2(STASH_COLUMNS * STASH_CELL, STASH_TOP - 54)
+	_stash_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_stash_controls)
+	var width := _stash_controls.size.x
+	# First row: pages.
+	_stash_button("<", Rect2(0, 0, 34, 34), func() -> void: _show_page(_stash_page - 1))
+	_page_list = OptionButton.new()
+	_page_list.clip_text = true
+	_page_list.item_selected.connect(_show_page)
+	_place_stash_control(_page_list, Rect2(40, 0, width - 40 - 40 - 106 - 80, 34))
+	_page_name = LineEdit.new()
+	_page_name.max_length = Save.PAGE_NAME_LENGTH
+	_page_name.placeholder_text = Lang.t("stash.page_name")
+	_page_name.hide()
+	_page_name.text_submitted.connect(func(_text: String) -> void: _finish_rename())
+	_page_name.focus_exited.connect(_finish_rename)
+	_place_stash_control(_page_name, Rect2(_page_list.position, _page_list.size))
+	_page_name.focus_mode = Control.FOCUS_ALL
+	_stash_button(">", Rect2(width - 220, 0, 34, 34), func() -> void: _show_page(_stash_page + 1))
+	_stash_button(Lang.t("stash.rename"), Rect2(width - 180, 0, 100, 34), _start_rename)
+	_stash_button("+", Rect2(width - 74, 0, 34, 34), func() -> void: _show_page(Save.add_page()))
+	_stash_button("-", Rect2(width - 34, 0, 34, 34), func() -> void:
+		if not Save.remove_page(_stash_page):
+			show_message(Lang.t("stash.page_not_empty"))
+		_show_page(_stash_page))
+	# Second row: search through all pages, sorting of this page.
+	_search = LineEdit.new()
+	_search.placeholder_text = Lang.t("stash.search")
+	_search.text_changed.connect(func(_text: String) -> void:
+		_scroll = 0
+		_refresh_stash())
+	_place_stash_control(_search, Rect2(0, 42, width - 270, 34))
+	_search.focus_mode = Control.FOCUS_ALL
+	_sort = OptionButton.new()
+	for key: String in SORT_ORDERS:
+		_sort.add_item(Lang.t("stash.sort_" + key))
+	_place_stash_control(_sort, Rect2(width - 262, 42, 156, 34))
+	_stash_button(Lang.t("stash.sort"), Rect2(width - 100, 42, 100, 34), func() -> void:
+		Save.sort_page(_stash_page, SORT_ORDERS[_sort.selected])
+		_refresh_stash())
+
+
+func _stash_button(text: String, place: Rect2, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.clip_text = true
+	button.pressed.connect(action)
+	_place_stash_control(button, place)
+
+
+func _place_stash_control(control: Control, place: Rect2) -> void:
+	control.focus_mode = Control.FOCUS_NONE
+	control.add_theme_font_size_override("font_size", 16)
+	_stash_controls.add_child(control)
+	control.position = place.position
+	control.size = place.size
+
+
+func _page_title(index: int) -> String:
+	var given: String = Save.pages[index].name
+	return given if not given.is_empty() else Lang.t("stash.page", {"number": index + 1})
+
+
+func _show_page(index: int) -> void:
+	_finish_rename()
+	_stash_page = posmod(index, Save.pages.size())
+	_scroll = 0
+	_search.text = ""
+	_search.release_focus()
+	_refresh_stash()
+
+
+func _start_rename() -> void:
+	_page_name.text = Save.pages[_stash_page].name
+	_page_name.show()
+	_page_list.hide()
+	_page_name.grab_focus()
+	_page_name.select_all()
+
+
+func _finish_rename() -> void:
+	if not _page_name.visible:
+		return
+	_page_name.hide()
+	_page_list.show()
+	if Save.inventory:
+		Save.rename_page(_stash_page, _page_name.text)
+		_refresh_stash()
+
+
+## Follows an item that was put on another page because this one is full.
+func _stored_on(page: int) -> void:
+	if page >= 0 and page != _stash_page:
+		_show_page(page)
+		show_message(Lang.t("stash.next_page", {"page": _page_title(page)}))
+	_refresh_stash()
 
 
 func is_open() -> bool:
@@ -84,7 +184,7 @@ func is_open() -> bool:
 
 
 func is_typing() -> bool:
-	return _search.has_focus() or not _capturing.is_empty() or _capture_pause > 0.0
+	return _search.has_focus() or _page_name.has_focus() or not _capturing.is_empty() or _capture_pause > 0.0
 
 
 ## True when a click belongs to the windows and not to the game world.
@@ -253,17 +353,13 @@ func _process(delta: float) -> void:
 			_stop_drag()
 	if stash_open:
 		var area := _stash_rect()
-		_search.position = area.position + Vector2(PAD, 54)
-		_search.size = Vector2(area.size.x * 0.55, 32)
-		_sort.position = _search.position + Vector2(_search.size.x + 10, 0)
-		_sort.size = Vector2(area.size.x - _search.size.x - PAD * 2 - 10, 32)
+		_stash_controls.position = area.position + Vector2(PAD, 54)
 		# These controls are drawn above everything, so hide them under other windows.
-		var bar := Rect2(_search.position, Vector2(area.size.x - PAD * 2, 32))
+		var bar := Rect2(_stash_controls.position, _stash_controls.size)
 		var covered := false
 		for window in _order.slice(_order.find("stash") + 1):
 			covered = covered or (_is_window_open(window) and _rect(window).intersects(bar))
-		_search.visible = not covered
-		_sort.visible = not covered
+		_stash_controls.visible = not covered
 	queue_redraw()
 
 
@@ -274,8 +370,9 @@ func _stop_drag() -> void:
 
 
 func _update_visibility() -> void:
-	_search.visible = stash_open
-	_sort.visible = stash_open
+	if not stash_open:
+		_finish_rename()
+	_stash_controls.visible = stash_open
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -286,6 +383,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	_search.release_focus()
+	_page_name.release_focus()
 	var mouse := button.position
 	var window := _window_at(mouse)
 	if not window.is_empty():
@@ -358,6 +456,9 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 				elif not inventory.wear_held(slot):
 					show_message(Lang.t("item.identify_first" if not inventory.held.known else "item.cannot_wear"))
 			return
+	if button == MOUSE_BUTTON_LEFT and inventory.held.is_empty() and _bag_sort_rect().has_point(mouse):
+		inventory.sort_bag()
+		return
 	var grid := _grid_rect()
 	if not grid.has_point(mouse):
 		return
@@ -373,8 +474,7 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 			inventory.take(entry)
 	elif button == MOUSE_BUTTON_RIGHT and not entry.is_empty() and inventory.held.is_empty():
 		if stash_open:
-			Save.bag_to_stash(entry)
-			_refresh_stash()
+			_stored_on(Save.bag_to_stash(entry, _stash_page))
 		elif not entry.item.known:
 			if Save.use_supply("scrolls"):
 				entry.item.known = true
@@ -393,7 +493,7 @@ func _click_stash(mouse: Vector2, button: MouseButton) -> void:
 	if button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
 	if not Save.inventory.held.is_empty():
-		Save.held_to_stash()
+		_stored_on(Save.held_to_stash(_stash_page))
 	else:
 		var item := _stash_item_at(mouse)
 		if not item.is_empty() and not Save.stash_to_bag(item):
@@ -404,17 +504,18 @@ func _click_stash(mouse: Vector2, button: MouseButton) -> void:
 func _refresh_stash() -> void:
 	if not stash_open:
 		return
+	_stash_page = clampi(_stash_page, 0, Save.pages.size() - 1)
+	_page_list.clear()
+	for i in Save.pages.size():
+		_page_list.add_item("%s (%d/%d)" % [_page_title(i), Save.pages[i].items.size(), Save.PAGE_SIZE])
+	_page_list.select(_stash_page)
 	var wanted := _search.text.strip_edges().to_lower()
-	_shown = Save.stash.filter(func(item: Dictionary) -> bool:
-		return wanted.is_empty() or wanted in Items.display_name(item).to_lower() \
-				or wanted in Lang.t("item." + item.base).to_lower() \
-				or wanted in Lang.t("slot." + Items.BASES[item.base].slot).to_lower())
-	_shown.reverse()
-	match _sort.selected:
-		1: _shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rarity > b.rarity)
-		2: _shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return Items.BASES[a.base].slot + a.base < Items.BASES[b.base].slot + b.base)
-		3: _shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level > b.level)
+	if wanted.is_empty():
+		_shown = Save.pages[_stash_page].items.duplicate()
+	else:
+		_shown = Save.stash.filter(func(item: Dictionary) -> bool:
+			return wanted in Items.display_name(item).to_lower() or wanted in Lang.t("item." + item.base).to_lower() \
+					or wanted in Lang.t("slot." + Items.BASES[item.base].slot).to_lower())
 	var rows := ceili(_shown.size() / float(STASH_COLUMNS))
 	_scroll = clampi(_scroll, 0, maxi(rows - STASH_ROWS, 0))
 
@@ -427,7 +528,7 @@ func _inventory_rect() -> Rect2:
 
 
 func _stash_rect() -> Rect2:
-	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + 132)
+	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + STASH_TOP + 34)
 	return _placed("stash", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
@@ -474,6 +575,11 @@ func _key_rect(row: int, index: int) -> Rect2:
 func _reset_rect() -> Rect2:
 	var area := _keys_rect()
 	return Rect2(area.get_center().x - 130, area.end.y - 50, 260, 32)
+
+
+func _bag_sort_rect() -> Rect2:
+	var grid := _grid_rect()
+	return Rect2(grid.get_center().x - 45, grid.end.y + 9, 90, 25)
 
 
 func _close_rect(area: Rect2) -> Rect2:
@@ -537,7 +643,7 @@ func _held_cell(mouse: Vector2) -> Vector2i:
 
 func _stash_cell_rect(index: int) -> Rect2:
 	var cell := Vector2(index % STASH_COLUMNS, index / STASH_COLUMNS - _scroll)
-	return Rect2(_stash_rect().position + Vector2(PAD, 98) + cell * STASH_CELL, Vector2.ONE * (STASH_CELL - 3))
+	return Rect2(_stash_rect().position + Vector2(PAD, STASH_TOP) + cell * STASH_CELL, Vector2.ONE * (STASH_CELL - 3))
 
 
 func _stash_item_at(mouse: Vector2) -> Dictionary:
@@ -635,8 +741,11 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 		[Lang.t("stats.gold", {"value": Save.character.gold}), Color("e3c04f")],
 		[Lang.t("stats.scrolls", {"count": Save.character.scrolls, "max": Data.SCROLL_LIMIT}), Color("d8cfa8")],
 	]
+	var sort_place := _bag_sort_rect()
+	UiStyle.draw_slot(self, sort_place, UiStyle.GOLD if sort_place.has_point(mouse) else UiStyle.GOLD_DIM, Color(0.1, 0.085, 0.075, 0.92))
+	_text(Vector2(sort_place.get_center().x, sort_place.end.y - 7), Lang.t("stash.sort"), TEXT, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in supplies.size():
-		_text(Vector2(grid.position.x + grid.size.x * (i + 0.5) / supplies.size(), grid.end.y + 26), supplies[i][0], supplies[i][1], 18, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(grid.position.x + grid.size.x * (0.17 + i * 0.66), grid.end.y + 26), supplies[i][0], supplies[i][1], 18, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(Vector2(grid.get_center().x, grid.end.y + 52), Lang.t("inventory.hint"), HINT, 15, HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
 
