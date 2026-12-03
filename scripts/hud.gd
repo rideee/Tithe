@@ -115,7 +115,8 @@ func _process(_delta: float) -> void:
 	_info.text = "\n".join(lines)
 	get_tree().paused = not Net.online and windows.menu_open()
 	var player := world.local_player()
-	_capture_mouse(Settings.third_person and player != null and not player.downed and not windows.is_open() \
+	# The chat frees the mouse so its messages can be moved.
+	_capture_mouse(Settings.third_person and player != null and not player.downed and not windows.is_open() and not chat.is_typing() \
 			and not bar.is_picking() and Save.inventory != null and Save.inventory.held.is_empty())
 	if player:
 		_death.visible = player.downed
@@ -126,7 +127,7 @@ func _process(_delta: float) -> void:
 		if Settings.mouse_captured:
 			player.mouse_blocked = false
 		elif not pressed:
-			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse()
+			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse()
 		player.input_enabled = not windows.is_typing()
 
 

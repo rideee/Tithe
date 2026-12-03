@@ -316,7 +316,7 @@ func _handle_actions() -> void:
 		if bar[action] not in Save.ATTACKS and Input.is_action_just_pressed(action):
 			_wanted = action
 			_wanted_left = 0.3
-	var guard: bool = Items.attack(hero, "secondary", totals).type == "block" \
+	var guard: bool = Items.attack(hero, "secondary", totals).type == "block" and Items.has_shield(equipment) \
 			and held.any(func(action: String) -> bool: return bar[action] == "secondary")
 	_set_blocking(guard and not dodging and _dash_left <= 0.0)
 	if dodging or _dash_left > 0.0 or blocking:

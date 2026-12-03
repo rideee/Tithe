@@ -27,13 +27,13 @@ const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
 ## Rows of the menu under Esc and of the options; an empty text is a gap.
 const MENUS := {
-	"options": ["resume", "", "settings", "", "leave", "quit"],
-	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "labels_hold", "", "camera_menu", "display_menu", "map_menu", "keys", "", "defaults", "back"],
+	"options": ["resume", "", "settings", "camera_menu", "display_menu", "map_menu", "keys", "", "leave", "quit"],
+	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "labels_hold", "", "defaults", "back"],
 	"camera": ["view", "sensitivity", "", "shoulder_aim", "shoulder_tilt", "", "center_aim", "center_tilt", "", "camera", "back"],
 	"display": ["window_mode", "resolution", "", "fps_limit", "vsync", "", "quality", "render_scale", "", "back"],
 	"map": ["minimap", "minimap_opacity", "minimap_dim", "", "map_overlay", "map_opacity", "", "back"],
 }
-## Sub-windows of the settings and the option that opens each.
+## Sub-windows opened from the Esc menu and the option that opens each.
 const SUBMENUS := {"camera_menu": "camera", "display_menu": "display", "map_menu": "map"}
 const MENU_TITLES := {"options": "options.title", "settings": "options.settings", "camera": "options.camera_menu",
 		"display": "options.display_menu", "map": "options.map_menu"}
@@ -402,8 +402,8 @@ func go_back() -> bool:
 		return true
 	if not submenu.is_empty():
 		submenu = ""
-		settings_open = true
-		_raise("settings")
+		options_open = true
+		_raise("options")
 		return true
 	if settings_open:
 		settings_open = false
@@ -908,7 +908,7 @@ func _change_option(option: String) -> void:
 			go_back()
 			return
 		"camera_menu", "display_menu", "map_menu":
-			settings_open = false
+			options_open = false
 			submenu = SUBMENUS[option]
 			_raise(submenu)
 		"vsync":
@@ -1205,9 +1205,13 @@ func _draw_menu(window: String, mouse: Vector2) -> void:
 		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered and plain else Color(0.1, 0.085, 0.075, 0.9),
 				UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, 7, 1), place)
 		var text := Lang.t("options." + option)
-		if plain:
-			if option in SWITCHES:
-				text += ": " + Lang.t("options.on" if Settings.get(option) else "options.off")
+		if plain and option in SWITCHES:
+			var box := Rect2(place.position + Vector2(14, place.size.y / 2.0 - 9), Vector2(18, 18))
+			draw_style_box(UiStyle.box(Color(0.05, 0.045, 0.04, 0.95), UiStyle.GOLD, 4, 1), box)
+			if Settings.get(option):
+				draw_style_box(UiStyle.box(UiStyle.GOLD, Color(0, 0, 0, 0), 2, 0), box.grow(-4))
+			_text(place.position + Vector2(42, 25), text, Color("f3e2b5") if hovered else TEXT, 17)
+		elif plain:
 			_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
 		elif option in SLIDERS:
 			_draw_slider(window, option, place)
@@ -1370,14 +1374,13 @@ func _draw_sheet(mouse: Vector2) -> void:
 	var primary := Items.attack_damage(player.stats.primary, sum)
 	var secondary := Items.attack_damage(player.stats.secondary, sum)
 	var blocks: bool = player.stats.secondary.type == "block"
-	var shield: bool = player.equipment.has("offhand") and Items.BASES[player.equipment.offhand.base].slot == "offhand"
 	var rows: Array[Array] = [
 		["life", "%d / %d" % [ceili(player.life), roundi(sum.max_life)]],
 		[player.stats.resource, "%d / %d" % [player.resource, roundi(sum.max_resource)]],
 		["armor", "%d" % roundi(sum.armor)],
 		["reduction", "%d%%" % roundi((1.0 - Items.damage_taken(sum.armor, world.combat.area_level())) * 100.0)],
 		["primary", "%d-%d" % [primary[0], primary[1]]],
-		["block", "%d%%" % roundi((Data.BLOCK_SHIELD if shield else Data.BLOCK_BARE) * 100.0)] if blocks else
+		["block", "%d%%" % roundi(Data.BLOCK_SHIELD * 100.0) if Items.has_shield(player.equipment) else "-"] if blocks else
 				["secondary", "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"],
 		["crit", "%d%%" % roundi(Data.BASE_CRIT + sum.crit)],
 		["attack_speed", "+%d%%" % roundi(sum.attack_speed)],

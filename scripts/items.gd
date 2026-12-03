@@ -225,6 +225,14 @@ static func slots_for(item: Dictionary) -> Array[String]:
 	return result
 
 
+## The warrior's block needs a shield in the second hand.
+static func has_shield(equipment: Dictionary) -> bool:
+	if not equipment.has("offhand"):
+		return false
+	var base: Dictionary = BASES.get(equipment.offhand.get("base", ""), {})
+	return base.get("slot", "") == "offhand" and not base.has("damage")
+
+
 static func two_handed(item: Dictionary) -> bool:
 	return BASES[item.base].get("two_handed", false)
 

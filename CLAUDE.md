@@ -24,11 +24,11 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
-| Fixes after the author's playtest (dev15–dev17) | Waiting for the author's opinion |
+| Fixes after the author's playtest (dev15–dev18) | Waiting for the author's opinion |
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior (heavy blow, shield block, second weapon, two-handed weapons held in both hands) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter), settings windows for camera, screen/graphics and map with sliders and side-by-side buttons, window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
@@ -76,7 +76,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
 | `death_screen.gd`, `dev_tools.gd` | Death screen; testing tools |
 | `dialogs.gd` | Conversations; quests will go here |
-| `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections |
+| `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections (cyclone arms, two-handed grip, blades carried while running) |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
 | `tools/prepare_assets.gd` | Prepares assets from unpacked packs |
 

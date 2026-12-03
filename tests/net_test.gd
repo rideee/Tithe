@@ -1195,7 +1195,11 @@ func _skills() -> void:
 			# The cyclone has no cooldown, it only keeps the hero busy for one spin.
 			var waits: bool = Progress.SKILLS[id].cooldown > 0.0
 			_check(player.skill_cooldowns.get(id, 0.0) > 0.0 if waits else player._skill_lock > 0.2, "%s starts" % id)
-			_check(player.resource < 99.0, "%s costs" % id)
+			if id == "war_cry":
+				var cry: Dictionary = Progress.SKILLS.war_cry
+				_check(cry.cost == 0.0 and cry.gain > 0.0 and cry.cooldown == cry.time - 2.0, "war cry gives fury, cooldown 2 s shorter than the buff")
+			else:
+				_check(player.resource < 99.0, "%s costs" % id)
 			_check(not player.use_skill(id) if waits else player.can_use(id), "%s has a cooldown, or none" % id)
 			await _wait(1.2)
 			if id == "war_cry":
@@ -1232,6 +1236,7 @@ func _skills() -> void:
 			await _wait(0.3)
 			_check(not player.blocking and not v.blocking, "block ends")
 			var gear := Items.starting_equipment("warrior")
+			_check(Items.has_shield(gear) and not Items.has_shield({"offhand": Items.create("hatchet")}) and not Items.has_shield({}), "block needs a shield")
 			var single: Array = Items.totals("warrior", gear).weapon_damage
 			gear.offhand = Items.create("hatchet")
 			_check(Items.totals("warrior", gear).weapon_damage[0] > single[0] + 5.0, "a second weapon adds damage")
@@ -1519,6 +1524,10 @@ func _windows(folder: String) -> void:
 	_check(not hud.chat.is_typing(), "Enter sends and closes the chat")
 	var said: Dictionary = hud.chat._messages.back() if not hud.chat._messages.is_empty() else {}
 	_check(said.get("name", "") == Net.players[1].name and said.get("text", "") == "hello there", "message shown with the author")
+	var spot := hud.chat._area.get_center()
+	_check(hud.chat._area.size.y > 10.0, "messages can be grabbed")
+	await _drag(spot, spot + Vector2(300, -100))
+	_check(Settings.windows.has("chat") and hud.chat._anchor().x > 250.0, "chat messages can be moved")
 	await _key_press(KEY_ENTER, false)
 	hud.chat._line.text = "/ignored"
 	await _key_press(KEY_ESCAPE, false)
@@ -1629,7 +1638,7 @@ func _windows(folder: String) -> void:
 	var corner: Rect2 = hud.windows._rect("sheet")
 	_check(corner.position.x >= 0 and corner.end.y <= hud.windows.size.y, "window stays on the screen")
 	var written := ConfigFile.new()
-	_check(written.load(Settings.path) == OK and written.get_value("ui", "windows").size() == 3, "positions are saved")
+	_check(written.load(Settings.path) == OK and ["sheet", "inventory", "stash"].all(func(w: String) -> bool: return written.get_value("ui", "windows").has(w)), "positions are saved")
 	_check(written.get_value("ui", "windows").sheet == corner.position, "saved position is the visible one")
 	_check(player._attack_cooldown == 0.0, "dragging does not attack")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_moved.png"))
@@ -1664,10 +1673,8 @@ func _windows(folder: String) -> void:
 	for i in 4:
 		await _click(hud.bar._button_rect(i).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.inventory_open and hud.windows.sheet_open and hud.windows.options_open, "bar buttons open windows")
-	await _click(hud.windows._menu_row("options", "settings").get_center(), MOUSE_BUTTON_LEFT)
-	_check(hud.windows.settings_open and not hud.windows.options_open and get_tree().paused, "options have their own window")
-	await _click(hud.windows._menu_row("settings", "display_menu").get_center(), MOUSE_BUTTON_LEFT)
-	_check(hud.windows.submenu == "display" and not hud.windows.settings_open and get_tree().paused, "screen settings have their own window")
+	await _click(hud.windows._menu_row("options", "display_menu").get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.submenu == "display" and not hud.windows.options_open and get_tree().paused, "screen settings open from the Esc menu")
 	var windows := hud.windows
 	await _click(windows._check_rect("display", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
 	_check(Engine.max_fps == 60, "frame limit is switched on")
@@ -1700,7 +1707,8 @@ func _windows(folder: String) -> void:
 	_check(Settings.window_mode == 1 and not windows._resolution_pick.visible, "full screen uses the screen resolution")
 	await _click(windows._choice_rect("display", "window_mode", 0).get_center(), MOUSE_BUTTON_LEFT)
 	await _click(hud.windows._menu_row("display", "back").get_center(), MOUSE_BUTTON_LEFT)
-	await _click(hud.windows._menu_row("settings", "camera_menu").get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.options_open and hud.windows.submenu.is_empty(), "back returns to the Esc menu")
+	await _click(hud.windows._menu_row("options", "camera_menu").get_center(), MOUSE_BUTTON_LEFT)
 	await _click(hud.windows._choice_rect("camera", "view", 1).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.third_person and not Settings.behind_centered, "camera window turns on the shoulder view")
 	await _click(hud.windows._choice_rect("camera", "view", 2).get_center(), MOUSE_BUTTON_LEFT)
@@ -1723,7 +1731,8 @@ func _windows(folder: String) -> void:
 	await _click(hud.windows._choice_rect("camera", "view", 0).get_center(), MOUSE_BUTTON_LEFT)
 	_check(not Settings.third_person, "and back to the view from above")
 	await _click(hud.windows._menu_row("camera", "back").get_center(), MOUSE_BUTTON_LEFT)
-	_check(hud.windows.settings_open and hud.windows.submenu.is_empty(), "back returns to the settings")
+	await _click(hud.windows._menu_row("options", "settings").get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.settings_open and not hud.windows.options_open and get_tree().paused, "general options have their own window")
 	_check(player._attack_cooldown == 0.0, "bar buttons do not attack")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_options.png"))
 	await _click(hud.windows._menu_row("settings", "hide_helmet").get_center(), MOUSE_BUTTON_LEFT)
@@ -1734,7 +1743,8 @@ func _windows(folder: String) -> void:
 	await _wait(0.1)
 	_check(Settings.show_fps and hud._fps.visible, "FPS counter is shown")
 	# Key bindings by real key presses, conflicts are resolved.
-	await _click(hud.windows._menu_row("settings", "keys").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "back").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("options", "keys").get_center(), MOUSE_BUTTON_LEFT)
 	var actions := Settings.DEFAULT_KEYS.keys()
 	await _click(hud.windows._key_rect(actions.find("dodge"), 1).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows._capturing == ["dodge", 1] and not player.input_enabled, "waiting for a key")
@@ -1747,14 +1757,13 @@ func _windows(folder: String) -> void:
 	await _click(hud.windows._reset_rect().get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.keys == Settings.DEFAULT_KEYS, "defaults are restored")
 	await _click(hud.windows._close_rect(hud.windows._keys_rect()).get_center(), MOUSE_BUTTON_LEFT)
-	_check(not hud.windows.keys_open and hud.windows.settings_open, "cross closes one window")
+	_check(not hud.windows.keys_open and hud.windows.options_open, "cross closes one window")
 	await _wait(0.3)
 	var sheet_was: bool = hud.windows.sheet_open
 	await _key_press(KEY_C, true)
 	_check(hud.windows.sheet_open != sheet_was, "Shift+C toggles the character sheet")
 	await _key_press(KEY_C, false)
 	_check(hud.windows.sheet_open != sheet_was, "C alone does not")
-	await _click(hud.windows._menu_row("settings", "back").get_center(), MOUSE_BUTTON_LEFT)
 	await _click(hud.windows._menu_row("options", "resume").get_center(), MOUSE_BUTTON_LEFT)
 	_check(not hud.windows.options_open, "return to game closes options")
 	await _key_press(KEY_TAB, false)

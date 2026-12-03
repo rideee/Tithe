@@ -30,7 +30,7 @@ const BRANCHES := {
 }
 const SKILLS := {
 	"whirlwind": {"hero": "warrior", "kind": "spin", "weapon": "weapon", "power": 0.75, "hits": 3, "radius": 2.9, "cost": 18.0, "cooldown": 0.0},
-	"war_cry": {"hero": "warrior", "kind": "buff", "power": 15.0, "radius": 14.0, "time": 10.0, "cost": 15.0, "cooldown": 8.0},
+	"war_cry": {"hero": "warrior", "kind": "buff", "power": 15.0, "radius": 14.0, "time": 10.0, "cost": 0.0, "gain": 10.0, "cooldown": 8.0},
 	"leap": {"hero": "warrior", "kind": "leap", "weapon": "weapon", "power": 1.4, "radius": 2.8, "range": 8.0, "range_per_rank": 0.4, "max_range": 16.0, "time": 0.45, "cost": 22.0, "cooldown": 1.2},
 	"multishot": {"hero": "rogue", "kind": "arrows", "weapon": "offhand", "power": 0.7, "rank_power": 0.05, "arrows": 3, "max_arrows": 12, "angle": 11.0, "cost": 26.0, "cooldown": 0.4},
 	"lunge": {"hero": "rogue", "kind": "lunge", "weapon": "weapon", "power": 2.4, "width": 0.45, "range": 5.5, "time": 0.2, "cost": 24.0, "cooldown": 0.8},
@@ -188,7 +188,10 @@ static func describe(id: String, build: Dictionary, totals: Dictionary) -> Array
 		lines.append([Lang.t("skill.rank", {"rank": shown}), UiStyle.GOLD if shown == rank else UiStyle.TEXT_DIM])
 		lines.append([_numbers(id, shown, totals), Color("8fb0f0") if shown == rank else UiStyle.TEXT_DIM])
 	var resource_name := Lang.t("hud." + str(Data.HEROES[skill.hero].resource))
-	if skill.cooldown > 0.0:
+	if skill.get("gain", 0.0) > 0.0:
+		lines.append([Lang.t("skill.gain", {"gain": roundi(skill.gain), "resource": resource_name,
+				"cooldown": "%.1f" % skill.cooldown}), UiStyle.TEXT_DIM])
+	elif skill.cooldown > 0.0:
 		lines.append([Lang.t("skill.cost", {"cost": roundi(skill.cost), "resource": resource_name,
 				"cooldown": "%.1f" % skill.cooldown}), UiStyle.TEXT_DIM])
 	else:

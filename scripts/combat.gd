@@ -319,8 +319,7 @@ func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
 	v.hit_at = _now()
 	amount *= Items.damage_taken(v.totals.armor, area_level())
 	if v.blocking and (not from.is_finite() or _in_arc(player.sim_position, player.facing(), from, 999.0, Data.BLOCK_ARC)):
-		var shield: bool = player.equipment.has("offhand") and Items.BASES[player.equipment.offhand.base].slot == "offhand"
-		amount *= 1.0 - (Data.BLOCK_SHIELD if shield else Data.BLOCK_BARE)
+		amount *= 1.0 - Data.BLOCK_SHIELD
 		v.resource = minf(v.resource + Data.BLOCK_FURY, v.totals.max_resource)
 		v.fury_hold = Data.FURY_HOLD
 		Net.send_event("blocked", [id])
@@ -457,7 +456,8 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				_start_player_attack(id, v, args[0], args[1])
 		"block":
 			if args.size() == 1 and args[0] is bool and v.blocking != args[0]:
-				v.blocking = args[0] and not v.downed and Items.attack(Net.players[id].hero, "secondary", v.totals).type == "block"
+				v.blocking = args[0] and not v.downed and Items.attack(Net.players[id].hero, "secondary", v.totals).type == "block" \
+						and Items.has_shield(world.players[id].equipment)
 				Net.send_event("block", [id, v.blocking])
 		"potion":
 			if not v.downed and v.potion <= 0.0:
@@ -552,6 +552,9 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 		return
 	v.skill_ready[skill_id] = _now() + skill.cooldown
 	v.resource = maxf(v.resource - skill.cost, 0.0)
+	if skill.get("gain", 0.0) > 0.0:
+		v.resource = minf(v.resource + skill.gain, v.totals.max_resource)
+		v.fury_hold = Data.FURY_HOLD
 	var from := world.players[id].sim_position as Vector3
 	var offset := Vector3(target.x - from.x, 0, target.z - from.z).limit_length(Progress.reach(skill_id, rank))
 	target = Vector3(from.x, 0, from.z) + offset

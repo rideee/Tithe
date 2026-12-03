@@ -294,6 +294,7 @@ branch.poisons = Poisons
 skill.rank = Rank {rank}
 skill.cost = {cost} {resource}, cooldown {cooldown} s
 skill.cost_only = {cost} {resource}, no cooldown
+skill.gain = Gives {gain} {resource}, cooldown {cooldown} s
 skill.leap = Damage: {damage}, leap up to {range} m
 skill.assign = Press a slot key or click a slot to assign
 skill.no_weapon = Needs a weapon
@@ -349,7 +350,7 @@ dev.supplies = Full potions and scrolls
 dev.gold = +1000 gold
 dev.restore = Undo changes to the hero
 
-options.settings = Options
+options.settings = General
 options.back = Back
 options.fps_limit = Frame limit
 options.no_limit = none

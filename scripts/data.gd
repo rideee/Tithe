@@ -62,7 +62,6 @@ const ENEMY_DAMAGE_GROWTH := 0.09
 ## Shield block: part of the damage stopped with and without a shield, fury per
 ## blocked blow, speed while blocking and the protected angle in front.
 const BLOCK_SHIELD := 0.7
-const BLOCK_BARE := 0.35
 const BLOCK_FURY := 6.0
 const BLOCK_SLOWDOWN := 0.45
 const BLOCK_ARC := 150.0

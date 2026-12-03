@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15–dev17) czekają na ocenę, następne są podstawowe dźwięki i krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15–dev18) czekają na ocenę, następne są podstawowe dźwięki i krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -74,7 +74,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 | Cyklon | Osłabienie wrogów | Szarża |
 | Potężny cios | Ogłuszenie | Szybkość (pasywna) |
 
-- Lewy przycisk to ciężki cios, który buduje furię. Prawy to blok tarczą: trzymany zatrzymuje większość ciosów z przodu (70% z tarczą, 35% bez) i daje furię za każdy zablokowany cios (decyzja autora).
+- Lewy przycisk to ciężki cios, który buduje furię. Prawy to blok tarczą: trzymany zatrzymuje 70% ciosów z przodu i daje furię za każdy zablokowany cios. Bez tarczy bloku nie ma (decyzja autora).
+- Okrzyk bojowy daje trochę furii zamiast ją zużywać, a odnawia się 2 s krócej, niż działa (decyzja autora).
 - Cyklon nie ma czasu odnowienia, zużywa tylko furię. Trzymany klawisz kręci dalej, dopóki starcza furii (decyzja autora).
 - Wojownik może nosić broń jednoręczną w drugiej ręce. Druga broń daje 50% swoich obrażeń, pozostałe cechy działają w pełni (decyzja autora).
 - Wielki miecz i topór bojowy są dwuręczne i zajmują obie ręce (decyzja autora).
@@ -296,7 +297,7 @@ Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymcza
 
 Narzędzia testowe (poziomy, punkty, nieśmiertelność i inne) odblokowuje wpisanie /marvin na czacie, potem otwiera je klawisz Home. W gotowej grze ich nie będzie.
 
-Interfejs (decyzje autora): czat dla wszystkich pod Enterem, wiadomości z imieniem autora. Minimapa w rogu, którą można przesuwać, a przy otwartym ekwipunku staje przy nim i bledsza. Pod Tab duża mapa nałożona na grę albo w oknie, z wrogami i sojusznikami. Alt przełącza napisy przedmiotów albo (w ustawieniach) pokazuje je tylko trzymany. Osobne okna ustawień: kamera, ekran i grafika, mapa; liczby ustawia się suwakami, tryby przyciskami obok siebie. Tryby ekranu: w oknie, pełny ekran bez ramek i obraz na środku (pełny ekran, obraz 3D w wybranej rozdzielczości, czarne pasy po bokach, dla słabszej grafiki). Limit klatek: włącznik, suwak 30–240 co 10 albo wpisana wartość. Domyślny widok: postać na środku. Widoki: z góry, przez ramię (F9), postać na środku z celownikiem nad głową (F10), reset kamery (F11); każdy widok zza pleców ma własną wysokość celownika i kąt.
+Interfejs (decyzje autora): czat dla wszystkich pod Enterem, wiadomości z imieniem autora, można je przesunąć myszą. Minimapa w rogu, którą można przesuwać, a przy otwartym ekwipunku staje przy nim i bledsza. Pod Tab duża mapa nałożona na grę albo w oknie, z wrogami i sojusznikami. Alt przełącza napisy przedmiotów albo (w ustawieniach) pokazuje je tylko trzymany. Menu pod Esc otwiera okna: ogólne (pola wyboru), kamera, ekran i grafika, mapa i klawisze; liczby ustawia się suwakami, tryby przyciskami obok siebie. Tryby ekranu: w oknie, pełny ekran bez ramek i obraz na środku (pełny ekran, obraz 3D w wybranej rozdzielczości, czarne pasy po bokach, dla słabszej grafiki). Limit klatek: włącznik, suwak 30–240 co 10 albo wpisana wartość. Domyślny widok: postać na środku. Widoki: z góry, przez ramię (F9), postać na środku z celownikiem nad głową (F10), reset kamery (F11); każdy widok zza pleców ma własną wysokość celownika i kąt.
 
 Tłumaczenia z plików działają od pierwszego ekranu z tekstem.
 

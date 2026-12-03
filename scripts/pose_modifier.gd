@@ -27,8 +27,15 @@ const SPIN_TWO := {
 ## Where the blades point in the cyclone: outwards, a little ahead.
 const SPIN_BLADES_ONE := {"hand_r": Vector3(-0.9, 0.1, 0.45)}
 const SPIN_BLADES_TWO := {"hand_r": Vector3(-1.0, 0.1, 0.35), "hand_l": Vector3(1.0, 0.1, 0.35)}
-## Two-handed grip: the left wrist sits this far below the right one along the weapon.
-const LEFT_HAND_BELOW := 0.15
+## While running, one-handed blades point ahead and down, away from the body.
+const RUN_BLADES := {"hand_r": Vector3(-0.45, -0.3, 0.84), "hand_l": Vector3(0.45, -0.3, 0.84)}
+## Two-handed weapon held ready in front of the body with both hands.
+const TWO_HAND_POSE := {"upperarm_r": Vector3(-0.2, -0.8, 0.55), "lowerarm_r": Vector3(0.35, 0.1, 0.93)}
+const TWO_HAND_BLADE := {"hand_r": Vector3(0.3, 0.8, 0.5)}
+## Fingers of the left hand copy the right hand's grip.
+const FINGERS := ["index_01", "index_02", "index_03", "middle_01", "middle_02", "middle_03", "pinky_01", "pinky_02", "pinky_03", "ring_01", "ring_02", "ring_03", "thumb_01", "thumb_02", "thumb_03"]
+## Two-handed grip: distance of the left wrist from the right one along the weapon.
+const LEFT_HAND_GAP := 0.15
 
 ## Chest rotation around the vertical axis, relative to the hips.
 var twist := 0.0
@@ -44,6 +51,12 @@ var spin_arms := 0.0
 var dual := false
 ## Two-handed weapon: the left hand holds the grip below the right one.
 var two_hands := false
+## 1 while not attacking, spinning or rolling: the weapons are carried, not swung.
+var carry := 0.0
+## 0 standing .. 1 running.
+var run := 0.0
+## Hands holding a one-handed sword or axe.
+var blade_hands: Array[String] = []
 ## Turn of the weapon in the right hand around the hand's X axis.
 var weapon_turn := PI / 2
 ## Hand that keeps the aimed weapon level.
@@ -87,7 +100,15 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_bend(skeleton, SPIN_TWO if dual else SPIN_ONE, spin_arms)
 		_point_blades(skeleton, SPIN_BLADES_TWO if dual else SPIN_BLADES_ONE, spin_arms)
 	elif two_hands and aim < 0.5 and guard < 0.01:
+		if carry > 0.01:
+			_bend(skeleton, TWO_HAND_POSE, carry)
+			_point_blades(skeleton, TWO_HAND_BLADE, carry)
 		_hold_with_both(skeleton)
+	elif carry * run > 0.01 and not blade_hands.is_empty():
+		var blades := {}
+		for hand in blade_hands:
+			blades[hand] = RUN_BLADES[hand]
+		_point_blades(skeleton, blades, carry * run)
 	if guard > 0.01:
 		for bone_name: String in BLOCK_POSE:
 			var bone := skeleton.find_bone(bone_name)
@@ -132,7 +153,8 @@ func _hold_with_both(skeleton: Skeleton3D) -> void:
 	var right := skeleton.get_bone_global_pose(skeleton.find_bone("hand_r"))
 	var along := (right.basis * Vector3(0, cos(weapon_turn), sin(weapon_turn))).normalized()
 	# The wrist sits below the right one, so the left palm closes on the grip.
-	var target := right.origin - along * LEFT_HAND_BELOW
+	# The left hand holds the haft above the right one, nearer the head.
+	var target := right.origin + along * LEFT_HAND_GAP
 	var upper := skeleton.find_bone("upperarm_l")
 	var lower := skeleton.find_bone("lowerarm_l")
 	var hand := skeleton.find_bone("hand_l")
@@ -159,3 +181,7 @@ func _hold_with_both(skeleton: Skeleton3D) -> void:
 	var palm := skeleton.get_bone_global_pose(hand)
 	palm.basis = right.basis
 	skeleton.set_bone_global_pose(hand, palm)
+	# Mirrored copy of the closed right fingers.
+	for finger in FINGERS:
+		var q := skeleton.get_bone_pose_rotation(skeleton.find_bone(finger + "_r"))
+		skeleton.set_bone_pose_rotation(skeleton.find_bone(finger + "_l"), Quaternion(q.x, -q.y, -q.z, q.w))

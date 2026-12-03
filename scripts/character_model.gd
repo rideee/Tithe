@@ -137,6 +137,9 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
 	_spin_left = maxf(_spin_left - delta, 0.0)
 	_pose.spin_arms = move_toward(_pose.spin_arms, 1.0 if _spin_left > 0.0 else 0.0, delta * 8.0)
+	var swinging := _facing_left > 0.0 or _spin_left > 0.0 or _rolling > 0.0
+	_pose.carry = move_toward(_pose.carry, 0.0 if swinging else 1.0, delta * (12.0 if swinging else 5.0))
+	_pose.run = _run
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
 	_pose.grounded = _rolling <= 0.0
@@ -449,6 +452,8 @@ func _add_weapons(weapon: String) -> void:
 
 
 func _add_worn_weapons(look: Dictionary) -> void:
+	_pose.blade_hands = []
+	_pose.dual = false
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
 		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
@@ -456,6 +461,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			# Leaning forward the blade stays clear of the head while running.
 			_melee_weapons[0].rotation.x = PI / 2 + BLADE_LEAN
 			_pose.weapon_turn = PI / 2 + BLADE_LEAN
+			_pose.blade_hands.append("hand_r")
 		_pose.two_hands = look.get("two_handed", false)
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3))
@@ -468,6 +474,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			offhand.rotation.x = PI / 2 + BLADE_LEAN
 			_melee_weapons.append(offhand)
 			_pose.dual = true
+			_pose.blade_hands.append("hand_l")
 		elif model[0] == "bow":
 			_ranged_weapon = offhand
 			_ranged_weapon.visible = _melee_weapons.is_empty()

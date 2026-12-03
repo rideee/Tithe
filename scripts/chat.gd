@@ -11,12 +11,18 @@ const SHOWN := 12.0
 const FADE := 2.0
 const FONT_SIZE := 16
 const WIDTH := 460.0
-## Distance of the newest line from the bottom of the screen, above the left globe.
+## Default distance of the newest line from the bottom of the screen, above the left globe.
 const BOTTOM := 250.0
+## The messages can be dragged (no frame); the place is kept in Settings.windows.chat.
+const PLACE_KEY := "chat"
 
 var windows: ItemWindows
 
 var _line: LineEdit
+## Area of the shown messages, where the chat can be grabbed.
+var _area := Rect2()
+var _dragging := false
+var _grab := Vector2.ZERO
 ## { "name": String, "text": String, "age": float, "own": bool }
 var _messages: Array[Dictionary] = []
 
@@ -36,6 +42,17 @@ func _ready() -> void:
 
 func is_typing() -> bool:
 	return _line.has_focus()
+
+
+func owns_mouse() -> bool:
+	return not Settings.mouse_captured and (_dragging or _area.has_point(get_local_mouse_position()))
+
+
+## Left end of the newest line.
+func _anchor() -> Vector2:
+	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(20, size.y - BOTTOM))
+	var top := UiStyle.TEXT_FONT.get_height(FONT_SIZE) * 3.0
+	return spot.clamp(Vector2(0, top), (size - Vector2(WIDTH + 10, 50)).max(Vector2(0, top)))
 
 
 func open() -> void:
@@ -59,6 +76,21 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button and button.button_index == MOUSE_BUTTON_LEFT:
+		if button.pressed and not Settings.mouse_captured and _area.has_point(button.position):
+			_dragging = true
+			_grab = button.position - _anchor()
+			get_viewport().set_input_as_handled()
+		elif not button.pressed and _dragging:
+			_dragging = false
+			Settings.save()
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion and _dragging:
+		Settings.windows[PLACE_KEY] = event.position - _grab
+		get_viewport().set_input_as_handled()
+		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or key.physical_keycode not in [KEY_ENTER, KEY_KP_ENTER]:
 		return
@@ -103,17 +135,19 @@ func add_message(author: String, text: String) -> void:
 func _process(delta: float) -> void:
 	for message in _messages:
 		message.age += delta
-	var bottom := size.y - BOTTOM
-	_line.position = Vector2(20, bottom + 6)
+	_line.position = _anchor() + Vector2(-2, 6)
 	_line.size = Vector2(WIDTH, 34)
 	queue_redraw()
 
 
 func _draw() -> void:
 	var typing := _line.has_focus()
-	var y := size.y - BOTTOM
+	var anchor := _anchor()
+	var y := anchor.y
 	var font := UiStyle.TEXT_FONT
 	var spacing := font.get_height(FONT_SIZE)
+	# While typing, the empty room above the line can be grabbed too.
+	var highest := anchor.y - KEPT * spacing if typing else INF
 	for i in range(_messages.size() - 1, -1, -1):
 		var message: Dictionary = _messages[i]
 		var alpha := 1.0 if typing else clampf((SHOWN + FADE - message.age) / FADE, 0.0, 1.0)
@@ -123,7 +157,8 @@ func _draw() -> void:
 		var line: String = (name + ": " if not name.is_empty() else "") + message.text
 		var height := font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, WIDTH, FONT_SIZE).y
 		var lines := maxi(roundi(height / spacing), 1)
-		var top := Vector2(22, y - (lines - 1) * spacing)
+		var top := Vector2(anchor.x + 2, y - (lines - 1) * spacing)
+		highest = minf(highest, top.y - spacing)
 		var color := UiStyle.TEXT if not name.is_empty() else Color("9fd0ff")
 		draw_multiline_string_outline(font, top, line, HORIZONTAL_ALIGNMENT_LEFT, WIDTH, FONT_SIZE, -1, 4, Color(0, 0, 0, 0.8 * alpha))
 		draw_multiline_string(font, top, line, HORIZONTAL_ALIGNMENT_LEFT, WIDTH, FONT_SIZE, -1, Color(color, alpha))
@@ -131,3 +166,4 @@ func _draw() -> void:
 			# The author in gold over the start of the first line.
 			draw_string(font, top, name + ":", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(UiStyle.GOLD, alpha))
 		y -= lines * spacing + 3.0
+	_area = Rect2(anchor.x - 4, highest, WIDTH + 8, anchor.y + 6 - highest) if is_finite(highest) else Rect2()

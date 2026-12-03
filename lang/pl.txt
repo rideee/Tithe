@@ -294,6 +294,7 @@ branch.poisons = Trucizny
 skill.rank = Stopień {rank}
 skill.cost = Koszt: {cost} ({resource}), odnowienie {cooldown} s
 skill.cost_only = Koszt: {cost} ({resource}), bez odnowienia
+skill.gain = Daje {gain} ({resource}), odnowienie {cooldown} s
 skill.leap = Obrażenia: {damage}, skok do {range} m
 skill.assign = Przypisanie: klawisz slotu albo kliknięcie slotu
 skill.no_weapon = Wymaga broni
@@ -349,7 +350,7 @@ dev.supplies = Pełne mikstury i zwoje
 dev.gold = +1000 złota
 dev.restore = Cofnij zmiany postaci
 
-options.settings = Opcje
+options.settings = Ogólne
 options.back = Wróć
 options.fps_limit = Limit klatek
 options.no_limit = brak
