@@ -12,6 +12,9 @@ var _reason := "none"
 
 func _ready() -> void:
 	# Window positions of the player must not change the layout, nor be saved over.
+	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
+	Settings.reset_options()
+	Settings.map_shown = false
 	Settings.windows = {}
 	Settings.show_numbers = false
 	Settings.show_fps = false
@@ -25,7 +28,6 @@ func _ready() -> void:
 	Settings.hide_helmet = false
 	Settings.keys = Settings.DEFAULT_KEYS.duplicate(true)
 	Settings.apply_keys()
-	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
 	# Never touch the real saves of the person running the tests.
 	Save.folder = "user://test_save_%d" % OS.get_process_id()
 	super()
@@ -1346,7 +1348,13 @@ func _legend(folder: String) -> void:
 	player.use_skill("multishot")
 	await _wait(0.15)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("l_volley.png"))
-	world.camera.toggle_view()
+	# F10: the hero in the middle, seen a little from above, crosshair over the head.
+	world.camera.toggle_view(true)
+	world.camera.behind_pitch = 0.0
+	await _wait(0.5)
+	_check(Settings.third_person and Settings.behind_centered, "second view from behind")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_center_view.png"))
+	world.camera.toggle_view(true)
 	await _wait(0.6)
 	_check(not Settings.mouse_captured, "top view gives the mouse back")
 	Net.leave()
@@ -1627,10 +1635,28 @@ func _windows(folder: String) -> void:
 	_check(hud.windows.inventory_open and hud.windows.sheet_open and hud.windows.options_open, "bar buttons open windows")
 	await _click(hud.windows._menu_row("options", "settings").get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.settings_open and not hud.windows.options_open and get_tree().paused, "options have their own window")
-	await _click(hud.windows._menu_row("settings", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "display_menu").get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.submenu == "display" and not hud.windows.settings_open and get_tree().paused, "screen settings have their own window")
+	await _click(hud.windows._menu_row("display", "fps_limit").get_center(), MOUSE_BUTTON_LEFT)
 	_check(Engine.max_fps == 30, "frame limit is set")
-	await _click(hud.windows._menu_row("settings", "fps_limit").get_center(), MOUSE_BUTTON_RIGHT)
+	await _click(hud.windows._menu_row("display", "fps_limit").get_center(), MOUSE_BUTTON_RIGHT)
 	_check(Engine.max_fps == 0, "frame limit is removed")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_display.png"))
+	await _click(hud.windows._menu_row("display", "back").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("settings", "camera_menu").get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._menu_row("camera", "view").get_center(), MOUSE_BUTTON_LEFT)
+	_check(Settings.third_person and not Settings.behind_centered, "camera window turns on the shoulder view")
+	await _click(hud.windows._menu_row("camera", "view").get_center(), MOUSE_BUTTON_LEFT)
+	_check(Settings.third_person and Settings.behind_centered, "then the view with the hero in the middle")
+	await _click(hud.windows._menu_row("camera", "sensitivity").get_center(), MOUSE_BUTTON_RIGHT)
+	_check(absf(Settings.mouse_sensitivity - 0.9) < 0.01, "mouse sensitivity goes down")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_camera.png"))
+	await _click(hud.windows._menu_row("camera", "camera").get_center(), MOUSE_BUTTON_LEFT)
+	_check(absf(Settings.mouse_sensitivity - 1.0) < 0.01, "camera reset restores sensitivity")
+	await _click(hud.windows._menu_row("camera", "view").get_center(), MOUSE_BUTTON_LEFT)
+	_check(not Settings.third_person, "and back to the view from above")
+	await _click(hud.windows._menu_row("camera", "back").get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.settings_open and hud.windows.submenu.is_empty(), "back returns to the settings")
 	_check(player._attack_cooldown == 0.0, "bar buttons do not attack")
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_options.png"))
 	await _click(hud.windows._menu_row("settings", "hide_helmet").get_center(), MOUSE_BUTTON_LEFT)
@@ -1664,6 +1690,17 @@ func _windows(folder: String) -> void:
 	await _click(hud.windows._menu_row("settings", "back").get_center(), MOUSE_BUTTON_LEFT)
 	await _click(hud.windows._menu_row("options", "resume").get_center(), MOUSE_BUTTON_LEFT)
 	_check(not hud.windows.options_open, "return to game closes options")
+	await _key_press(KEY_TAB, false)
+	await _wait(0.1)
+	_check(Settings.map_shown and hud.big_map.visible and not hud.minimap.visible, "Tab shows the large map")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_map.png"))
+	await _key_press(KEY_TAB, false)
+	await _wait(0.1)
+	_check(not Settings.map_shown and hud.minimap.visible, "and hides it again")
+	await _key_press(KEY_ALT, false)
+	_check(not Settings.labels_shown, "Alt hides item names")
+	await _key_press(KEY_ALT, false)
+	_check(Settings.labels_shown, "and shows them again")
 	inventory.bag.clear()
 	var unknown := Items.roll(6, rng)
 	while unknown.known:

@@ -10,9 +10,9 @@ const TITLE_HEIGHT := 44.0
 const SHEET_SIZE := Vector2(340, 700)
 const SKILLS_SIZE := Vector2(470, 470)
 const DIALOG_WIDTH := 400.0
-const OPTIONS_WIDTH := 400.0
-const KEYS_SIZE := Vector2(600, 703)
-const KEY_ROW := 27
+const OPTIONS_WIDTH := 440.0
+const KEYS_SIZE := Vector2(600, 136 + 27 * 24)
+const KEY_ROW := 24
 const DOLL_ROWS := 7.1
 const DIALOG_REACH := 5.5
 const WORN_COLOR := Color("69b06a")
@@ -28,11 +28,21 @@ const HINT := UiStyle.TEXT_DIM
 ## Rows of the menu under Esc and of the options; an empty text is a gap.
 const MENUS := {
 	"options": ["resume", "", "settings", "code", "", "leave", "quit"],
-	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "", "fps_limit", "vsync", "", "third_person", "camera", "keys", "", "defaults", "back"],
+	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "labels_hold", "", "camera_menu", "display_menu", "map_menu", "keys", "", "defaults", "back"],
+	"camera": ["view", "sensitivity", "", "shoulder_aim", "shoulder_tilt", "", "center_aim", "center_tilt", "", "camera", "back"],
+	"display": ["window_mode", "resolution", "", "fps_limit", "vsync", "", "quality", "render_scale", "", "back"],
+	"map": ["minimap", "minimap_opacity", "minimap_dim", "", "map_overlay", "map_opacity", "", "back"],
 }
+## Sub-windows of the settings and the option that opens each.
+const SUBMENUS := {"camera_menu": "camera", "display_menu": "display", "map_menu": "map"}
+const MENU_TITLES := {"options": "options.title", "settings": "options.settings", "camera": "options.camera_menu",
+		"display": "options.display_menu", "map": "options.map_menu"}
+## Options with a value: left click raises it, right click lowers it.
+const STEPPED := ["view", "sensitivity", "shoulder_aim", "shoulder_tilt", "center_aim", "center_tilt", "window_mode",
+		"resolution", "fps_limit", "quality", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity"]
 const MENU_ROW := 42
 const MENU_GAP := 20
-const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps", "vsync", "third_person"]
+const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps", "vsync", "labels_hold", "minimap", "map_overlay"]
 ## Slot -> position and size in cells within the equipment area.
 const DOLL := {
 	"weapon": Rect2(1.8, 0.8, 2, 3.8), "offhand": Rect2(6.2, 0.8, 2, 3.8),
@@ -48,6 +58,8 @@ var stash_open := false
 var sheet_open := false
 var options_open := false
 var settings_open := false
+## Open sub-window of the settings: "camera", "display", "map" or "".
+var submenu := ""
 var keys_open := false
 var skills_open := false
 var dev_open := false
@@ -67,7 +79,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "settings", "keys", "skills", "dev"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "settings", "camera", "display", "map", "keys", "skills", "dev"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -198,7 +210,12 @@ func _stored_on(page: int) -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or options_open or settings_open or keys_open or skills_open or dev_open or not partner.is_empty()
+	return inventory_open or stash_open or sheet_open or menu_open() or skills_open or dev_open or not partner.is_empty()
+
+
+## The Esc menu or any of the settings windows; solo is paused while one is open.
+func menu_open() -> bool:
+	return options_open or settings_open or keys_open or not submenu.is_empty()
 
 
 func is_typing() -> bool:
@@ -225,7 +242,8 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open,
+			"camera": submenu == "camera", "display": submenu == "display", "map": submenu == "map"}[window]
 
 
 func _raise(window: String) -> void:
@@ -295,6 +313,11 @@ func go_back() -> bool:
 	if keys_open:
 		_close_window("keys")
 		return true
+	if not submenu.is_empty():
+		submenu = ""
+		settings_open = true
+		_raise("settings")
+		return true
 	if settings_open:
 		settings_open = false
 		options_open = true
@@ -307,6 +330,7 @@ func close_all() -> void:
 	sheet_open = false
 	options_open = false
 	settings_open = false
+	submenu = ""
 	keys_open = false
 	skills_open = false
 	dev_open = false
@@ -350,6 +374,7 @@ func _close_window(window: String) -> void:
 		"sheet": sheet_open = false
 		"options": options_open = false
 		"settings": settings_open = false
+		"camera", "display", "map": submenu = ""
 		"skills": skills_open = false
 		"dev": dev_open = false
 		"keys":
@@ -493,8 +518,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not option.is_empty() and _menu_row(window, option).has_point(mouse):
 				if button.button_index == MOUSE_BUTTON_LEFT:
 					_change_option(option)
-				elif option == "fps_limit":
-					_change_fps_limit(-1)
+				elif option in STEPPED:
+					_step_option(option, -1)
 				break
 	elif window == "dev" and button.button_index == MOUSE_BUTTON_LEFT:
 		for i in DevTools.ACTIONS.size():
@@ -634,6 +659,11 @@ func _refresh_stash() -> void:
 
 
 # --- Layout ------------------------------------------------------------------------
+
+## Where the inventory window is, for the small map that moves below it.
+func inventory_area() -> Rect2:
+	return _inventory_rect()
+
 
 func _inventory_rect() -> Rect2:
 	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, (DOLL_ROWS + Inventory.ROWS) * CELL + 132)
@@ -776,16 +806,19 @@ func _change_option(option: String) -> void:
 		"back":
 			go_back()
 			return
-		"fps_limit": _change_fps_limit(1)
+		"camera_menu", "display_menu", "map_menu":
+			settings_open = false
+			submenu = SUBMENUS[option]
+			_raise(submenu)
 		"vsync":
 			Settings.vsync = not Settings.vsync
 			Settings.apply_display()
-		"third_person": world.camera.toggle_view()
-		"camera":
-			Settings.reset_camera()
-			world.camera.distance = GameCamera.DEFAULT_DISTANCE
-			world.camera.behind_distance = 4.2
-			world.camera.behind_pitch = GameCamera.BEHIND_PITCH
+		"labels_hold":
+			Settings.labels_hold = not Settings.labels_hold
+			Settings.labels_shown = true
+		"minimap": Settings.minimap = not Settings.minimap
+		"map_overlay": Settings.map_overlay = not Settings.map_overlay
+		"camera": world.camera.reset()
 		"defaults":
 			Settings.reset_options()
 			world.camera.distance = GameCamera.DEFAULT_DISTANCE
@@ -807,14 +840,62 @@ func _change_option(option: String) -> void:
 			Net.leave()
 			get_tree().quit()
 			return
+		_:
+			if option in STEPPED:
+				_step_option(option, 1)
+				return
 	Settings.save()
 
 
-func _change_fps_limit(step: int) -> void:
-	var index := Settings.FPS_LIMITS.find(Settings.fps_limit) + step
-	Settings.fps_limit = Settings.FPS_LIMITS[posmod(index, Settings.FPS_LIMITS.size())]
-	Settings.apply_display()
+func _step_option(option: String, step: int) -> void:
+	match option:
+		"view":
+			var mode := (2 if Settings.behind_centered else 1) if Settings.third_person else 0
+			var wanted := posmod(mode + step, 3)
+			if wanted == 0:
+				world.camera.toggle_view(Settings.behind_centered)
+			else:
+				world.camera.toggle_view(wanted == 2)
+		"sensitivity": Settings.mouse_sensitivity = clampf(snappedf(Settings.mouse_sensitivity + step * 0.1, 0.1), 0.2, 3.0)
+		"shoulder_aim": Settings.shoulder_aim = clampf(snappedf(Settings.shoulder_aim + step * 0.02, 0.01), 0.0, 0.4)
+		"center_aim": Settings.center_aim = clampf(snappedf(Settings.center_aim + step * 0.02, 0.01), 0.0, 0.4)
+		"shoulder_tilt": Settings.shoulder_tilt = clampf(Settings.shoulder_tilt + step * 2.0, 0.0, 40.0)
+		"center_tilt": Settings.center_tilt = clampf(Settings.center_tilt + step * 2.0, 0.0, 40.0)
+		"fps_limit":
+			var index := Settings.FPS_LIMITS.find(Settings.fps_limit) + step
+			Settings.fps_limit = Settings.FPS_LIMITS[posmod(index, Settings.FPS_LIMITS.size())]
+		"window_mode": Settings.window_mode = posmod(Settings.window_mode + step, Settings.WINDOW_MODES.size())
+		"resolution":
+			var index := Settings.RESOLUTIONS.find(Settings.resolution) + step
+			Settings.resolution = Settings.RESOLUTIONS[posmod(index, Settings.RESOLUTIONS.size())]
+		"quality": Settings.quality = posmod(Settings.quality + step, Settings.QUALITIES.size())
+		"render_scale": Settings.render_scale = clampf(snappedf(Settings.render_scale + step * 0.05, 0.05), 0.5, 1.0)
+		"minimap_opacity": Settings.minimap_opacity = clampf(snappedf(Settings.minimap_opacity + step * 0.05, 0.05), 0.1, 1.0)
+		"minimap_dim": Settings.minimap_dim = clampf(snappedf(Settings.minimap_dim + step * 0.05, 0.05), 0.1, 1.0)
+		"map_opacity": Settings.map_opacity = clampf(snappedf(Settings.map_opacity + step * 0.05, 0.05), 0.1, 1.0)
+	if option in ["fps_limit", "window_mode", "resolution", "quality", "render_scale"]:
+		Settings.apply_display()
 	Settings.save()
+
+
+## Value shown after the name of an option with steps.
+func _option_value(option: String) -> String:
+	match option:
+		"view": return Lang.t("options.view_" + (("center" if Settings.behind_centered else "shoulder") if Settings.third_person else "normal"))
+		"sensitivity": return "%.1f" % Settings.mouse_sensitivity
+		"shoulder_aim": return "%d%%" % roundi(Settings.shoulder_aim * 100.0)
+		"center_aim": return "%d%%" % roundi(Settings.center_aim * 100.0)
+		"shoulder_tilt": return "%d°" % roundi(Settings.shoulder_tilt)
+		"center_tilt": return "%d°" % roundi(Settings.center_tilt)
+		"fps_limit": return str(Settings.fps_limit) if Settings.fps_limit > 0 else Lang.t("options.no_limit")
+		"window_mode": return Lang.t("options.mode_" + str(Settings.WINDOW_MODES[Settings.window_mode]))
+		"resolution": return "%d × %d" % [Settings.resolution.x, Settings.resolution.y]
+		"quality": return Lang.t("options.quality_" + str(Settings.QUALITIES[Settings.quality]))
+		"render_scale": return "%d%%" % roundi(Settings.render_scale * 100.0)
+		"minimap_opacity": return "%d%%" % roundi(Settings.minimap_opacity * 100.0)
+		"minimap_dim": return "%d%%" % roundi(Settings.minimap_dim * 100.0)
+		"map_opacity": return "%d%%" % roundi(Settings.map_opacity * 100.0)
+	return ""
 
 
 func _rect(window: String) -> Rect2:
@@ -822,7 +903,7 @@ func _rect(window: String) -> Rect2:
 		"inventory": return _inventory_rect()
 		"stash": return _stash_rect()
 		"dialog": return _dialog_rect()
-		"options", "settings": return _menu_rect(window)
+		"options", "settings", "camera", "display", "map": return _menu_rect(window)
 		"keys": return _keys_rect()
 		"skills": return _skills_rect()
 		"dev": return _dev_area()
@@ -882,7 +963,7 @@ func _draw() -> void:
 			"stash": found = _draw_stash(pointer)
 			"sheet": _draw_sheet(pointer)
 			"dialog": _draw_dialog(pointer)
-			"options", "settings": _draw_menu(window, pointer)
+			"options", "settings", "camera", "display", "map": _draw_menu(window, pointer)
 			"keys": _draw_keys(pointer)
 			"skills": _draw_skills(pointer)
 			"dev": _draw_dev(pointer)
@@ -987,7 +1068,7 @@ func _draw_dialog(mouse: Vector2) -> void:
 
 func _draw_menu(window: String, mouse: Vector2) -> void:
 	var area := _menu_rect(window)
-	_panel(area, Lang.t("options.title" if window == "options" else "options.settings"))
+	_panel(area, Lang.t(MENU_TITLES[window]))
 	for option: String in MENUS[window]:
 		if option.is_empty():
 			continue
@@ -1000,8 +1081,8 @@ func _draw_menu(window: String, mouse: Vector2) -> void:
 			text = Lang.t("dev.title")
 		if option in SWITCHES:
 			text += ": " + Lang.t("options.on" if Settings.get(option) else "options.off")
-		elif option == "fps_limit":
-			text += ": " + (str(Settings.fps_limit) if Settings.fps_limit > 0 else Lang.t("options.no_limit"))
+		elif option in STEPPED:
+			text += ": " + _option_value(option)
 		_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
 	if window != "options":
 		return

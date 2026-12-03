@@ -24,15 +24,16 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
+| Fixes after the author's playtest (dev15, dev16) | Waiting for the author's opinion |
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, view from behind (F9), target frame, options window with frame limit, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior (heavy blow, shield block, second weapon, two-handed weapons) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), aim help near the crosshair, target frame, small map and Tab map, Alt for item names, settings windows for camera, screen/graphics and map, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
 - Forest, small monastery from modules, layout from the host's seed. The camp stays fixed.
-- Merchant and blacksmith use the dialog window; gold needs a use. `M` main map, `Tab` map overlay.
+- Merchant and blacksmith use the dialog window; gold needs a use. `Minimap` draws the clearing edge and `scenery.obstacles`: module maps must give it their walls and paths.
 - Enemies placed on maps replace the waves; `Combat.area_level()` must then come from the place.
 
 ### Testing tools
@@ -64,6 +65,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `ui_style.gd` | Fonts, colours, panels and theme of the whole interface |
 | `action_bar.gd`, `item_windows.gd`, `loot_overlay.gd`, `health_overlay.gd` | Bottom bar; all windows; ground names; health bars |
 | `world.gd`, `scenery.gd`, `fire_light.gd` | World and players; look of the map; campfire |
+| `minimap.gd` | Small map in the corner and the large Tab map (same class) |
 | `player.gd`, `enemy.gd`, `combat.gd` | Hero, enemy AI, host combat |
 | `data.gd` | Balance and enemy looks |
 | `items.gd`, `inventory.gd`, `loot.gd` | Item data and maths; bag and worn gear; ground items and supplies |
@@ -88,8 +90,10 @@ Rules of the code:
 - **Legendary powers:** key of `Items.UNIQUES`, text `power_text.*`, effect in `Items.attack` (basic attacks), `Progress.shape` (skills) or `Combat`. Use these two functions instead of the raw tables.
 - **Requirements:** `Items.requirement`; worn items that are not met stay on and are skipped in `Items.totals`.
 - **Slots:** `Save.character.skill_bar` maps an action to `primary`, `secondary`, a skill id or an empty text.
-- **Camera direction** comes from `Settings.view_yaw()`, never from the constant. With `Settings.mouse_captured` (view from behind) nothing on the screen may react to the mouse. While solo is paused only the interface runs.
+- **Camera direction** comes from `Settings.view_yaw()`, never from the constant. The crosshair of the views from behind stands at `GameCamera.aim_point()`, not in the middle. With `Settings.mouse_captured` (view from behind) nothing on the screen may react to the mouse. While solo is paused only the interface runs.
 - **New action:** entry in `Settings.DEFAULT_KEYS` plus an `action.*` text; it appears in the key window by itself.
+- **New option:** a row in `ItemWindows.MENUS` (sub-windows in `SUBMENUS`), values with steps in `STEPPED`, `_step_option` and `_option_value`; field saved in `Settings`. `Settings.apply_display` changes the real window only for the real settings file, so tests set `Settings.path` first.
+- **Severed limbs** are boxes that freeze after 1.6 s; otherwise they roll away.
 - **Protocol change:** raise `config/version` in `project.godot`.
 - **3D textures need mipmaps** (default in `project.godot`), the campfire has no specular and hair is matt on purpose: otherwise surfaces glitter.
 - The visible model moves independently of the physics body, otherwise the picture shakes.
@@ -108,13 +112,13 @@ The first runs all headless tests including a 4-player session. Roles that need 
 
 | Role | Checks |
 |---|---|
-| `windows` | Interface with real clicks, outfits |
+| `windows` | Interface with real clicks, outfits, settings sub-windows, Tab map, Alt |
 | `smooth`, `twist`, `feet` | Screen shake, body twist, boots on the ground |
 | `crowd` | Performance with 30 enemies |
 | `shimmer`, `fireside` | Flickering surfaces |
 | `skill_look` | Skill window, sheet, every skill |
 | `thrust` | Dagger stabs up close, turned camera, level banner |
-| `legend` | Legendary items, requirements, view from behind, target, trails |
+| `legend` | Legendary items, requirements, both views from behind, target, trails |
 | `details` | Helmets and hoods, potions, blood |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 

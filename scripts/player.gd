@@ -480,17 +480,41 @@ func _aim() -> void:
 func _aim_ahead(camera: Camera3D) -> void:
 	if not Settings.mouse_captured:
 		return
-	var ahead := -camera.global_basis.z
+	var screen := get_viewport().get_visible_rect().size
+	var cross := GameCamera.aim_point(screen)
+	var ahead := camera.project_ray_normal(cross)
 	# Things between the camera and the hero do not count.
 	var from := camera.global_position + ahead * maxf((_visual.global_position + Vector3.UP - camera.global_position).dot(ahead), 0.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(
 			PhysicsRayQueryParameters3D.create(from, from + ahead * 25.0, 1 | 4))
 	_aim_point = from + ahead * 25.0 if hit.is_empty() else hit.position
+	if hit.is_empty() or not hit.collider is Enemy:
+		var helped := _enemy_near(camera, cross)
+		if helped:
+			_aim_point = helped.global_position + Vector3.UP
 	var offset := _aim_point - _visual.global_position
 	if Vector2(offset.x, offset.z).length() > 1.5:
 		_model.rotation.y = atan2(-offset.x, -offset.z)
 	else:
 		_model.rotation.y = Settings.behind_yaw
+
+
+## Gentle help for the view from behind: an enemy close to the crosshair on the
+## screen is aimed at, so blows do not go into the ground just above or below it.
+func _enemy_near(camera: Camera3D, cross: Vector2) -> Enemy:
+	var best: Enemy = null
+	var best_gap := INF
+	for enemy: Enemy in (get_parent() as World).combat.enemies.values():
+		var feet := enemy.visual_position()
+		if camera.is_position_behind(feet) or feet.distance_to(global_position) > 22.0 or enemy.life <= 0.0:
+			continue
+		var low := camera.unproject_position(feet + Vector3.UP * 0.2)
+		var high := camera.unproject_position(feet + Vector3.UP * 1.75)
+		var gap := Geometry2D.get_closest_point_to_segment(cross, low, high).distance_to(cross)
+		if gap < low.distance_to(high) * 0.6 + 18.0 and gap < best_gap:
+			best = enemy
+			best_gap = gap
+	return best
 
 
 ## Up close the face needs light from the front.

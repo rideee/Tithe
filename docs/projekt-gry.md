@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1–4 działają, następne są podstawowe dźwięki i krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15, dev16) czekają na ocenę, następne są podstawowe dźwięki i krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -71,8 +71,15 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 | Broń | Okrzyki | Ruch |
 |---|---|---|
 | Rozpłatanie | Wzmocnienie drużyny | Skok |
-| Wir | Osłabienie wrogów | Szarża |
+| Cyklon | Osłabienie wrogów | Szarża |
 | Potężny cios | Ogłuszenie | Szybkość (pasywna) |
+
+- Lewy przycisk to ciężki cios, który buduje furię. Prawy to blok tarczą: trzymany zatrzymuje większość ciosów z przodu (70% z tarczą, 35% bez) i daje furię za każdy zablokowany cios (decyzja autora).
+- Cyklon nie ma czasu odnowienia, zużywa tylko furię. Trzymany klawisz kręci dalej, dopóki starcza furii (decyzja autora).
+- Wojownik może nosić broń jednoręczną w drugiej ręce. Druga broń daje 50% swoich obrażeń, pozostałe cechy działają w pełni (decyzja autora).
+- Wielki miecz i topór bojowy są dwuręczne i zajmują obie ręce (decyzja autora).
+- Skok wydłuża się z każdym punktem, do 16 m (P co do liczb).
+- Umiejętności kosztują dużo zasobu, a czasy odnowienia są krótkie. Wojownik ma je najkrótsze, bo jego furia sama opada (decyzja autora).
 
 ### Łotrzyca (kobieta)
 
@@ -287,7 +294,9 @@ Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymcza
 5. Losowe mapy, obóz i handlarz
 6. Poborca, dźwięk i testy w 4 osoby
 
-Narzędzia testowe (poziomy, punkty, nieśmiertelność i inne) odblokowuje kod w ustawieniach. W gotowej grze ich nie będzie.
+Narzędzia testowe (poziomy, punkty, nieśmiertelność i inne) odblokowuje kod w ustawieniach, potem otwiera je klawisz Home. W gotowej grze ich nie będzie.
+
+Interfejs (decyzje autora): mała mapa w rogu, którą można przesuwać, a przy otwartym ekwipunku staje przy nim i bledsza. Pod Tab duża mapa nałożona na grę albo w oknie, z wrogami i sojusznikami. Alt przełącza napisy przedmiotów albo (w ustawieniach) pokazuje je tylko trzymany. Osobne okna ustawień: kamera, ekran i grafika, mapa. Widoki: z góry, przez ramię (F9), postać na środku z celownikiem nad głową (F10), reset kamery (F11); każdy widok zza pleców ma własną wysokość celownika i kąt.
 
 Tłumaczenia z plików działają od pierwszego ekranu z tekstem.
 

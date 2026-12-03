@@ -23,6 +23,7 @@ var portals: Portals
 var interactables: Array[Dictionary] = []
 
 var _tree_timer := 0.0
+var _environment: Environment
 
 
 func _ready() -> void:
@@ -189,6 +190,9 @@ func _build_environment() -> void:
 	var holder := WorldEnvironment.new()
 	holder.environment = env
 	add_child(holder)
+	_environment = env
+	_apply_quality()
+	Settings.quality_changed.connect(_apply_quality)
 
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-50, -20, 0)
@@ -197,6 +201,12 @@ func _build_environment() -> void:
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 60.0
 	add_child(moon)
+
+
+## Lower quality drops the shading of corners and then the fog.
+func _apply_quality() -> void:
+	_environment.ssao_enabled = Settings.quality >= 2
+	_environment.volumetric_fog_enabled = Settings.quality >= 1
 
 
 func _build_map() -> void:

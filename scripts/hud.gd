@@ -6,6 +6,8 @@ var world: World
 var windows: ItemWindows
 var loot_labels: LootOverlay
 var bar: ActionBar
+var minimap: Minimap
+var big_map: Minimap
 
 var _info: Label
 var _fps: Label
@@ -37,6 +39,10 @@ func _ready() -> void:
 	loot_labels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	loot_labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(loot_labels)
+	minimap = _map(false)
+	root.add_child(minimap)
+	big_map = _map(true)
+	root.add_child(big_map)
 	_info = _label(17)
 	_info.position = Vector2(20, 14)
 	root.add_child(_info)
@@ -79,6 +85,8 @@ func _ready() -> void:
 	windows.bar = bar
 	loot_labels.windows = windows
 	overlay.windows = windows
+	minimap.windows = windows
+	big_map.windows = windows
 
 
 func _process(_delta: float) -> void:
@@ -97,7 +105,7 @@ func _process(_delta: float) -> void:
 			lines.append(Lang.t("hud.ping", {"ms": Net.ping()}))
 	lines.append(Lang.t("hud.enemies", {"count": world.combat.enemies.size()}))
 	_info.text = "\n".join(lines)
-	get_tree().paused = not Net.online and (windows.options_open or windows.settings_open or windows.keys_open)
+	get_tree().paused = not Net.online and windows.menu_open()
 	var player := world.local_player()
 	_capture_mouse(Settings.third_person and player != null and not player.downed and not windows.is_open() \
 			and not bar.is_picking() and Save.inventory != null and Save.inventory.held.is_empty())
@@ -110,7 +118,7 @@ func _process(_delta: float) -> void:
 		if Settings.mouse_captured:
 			player.mouse_blocked = false
 		elif not pressed:
-			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse()
+			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse()
 		player.input_enabled = not windows.is_typing()
 
 
@@ -128,7 +136,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_HOME 			and DevTools.unlocked and not windows.is_typing():
 		windows.toggle_dev()
 	elif event.is_action_pressed("view", false, true):
-		world.camera.toggle_view()
+		world.camera.toggle_view(false)
+	elif event.is_action_pressed("view_center", false, true):
+		world.camera.toggle_view(true)
+	elif event.is_action_pressed("reset_camera", false, true):
+		world.camera.reset()
+	elif event.is_action_pressed("map", false, true):
+		Settings.map_shown = not Settings.map_shown
+	elif event.is_action_pressed("labels") and not Settings.labels_hold:
+		Settings.labels_shown = not Settings.labels_shown
 	elif event.is_action_pressed("inventory", false, true):
 		windows.toggle_inventory()
 	elif event.is_action_pressed("character", false, true):
@@ -149,6 +165,7 @@ func _capture_mouse(capture: bool) -> void:
 
 func _exit_tree() -> void:
 	_capture_mouse(false)
+	Settings.map_shown = false
 
 
 func _through_portal() -> void:
@@ -173,6 +190,15 @@ func _show_level(level: int) -> void:
 	_banner_tween.tween_interval(3.0)
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.8)
 	_banner_tween.tween_callback(_banner.hide)
+
+
+func _map(large: bool) -> Minimap:
+	var map := Minimap.new()
+	map.world = world
+	map.large = large
+	map.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return map
 
 
 func _lan_addresses() -> String:

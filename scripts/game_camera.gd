@@ -3,7 +3,8 @@ extends Camera3D
 ## Camera that follows the local player. Dragging with the middle mouse button
 ## turns it; the angle is kept in Settings. Zooming in all the way
 ## lowers it to eye level, to admire the hero and the worn equipment.
-## The other view (Settings.third_person) looks over the shoulder and is turned by the mouse.
+## The views from behind (Settings.third_person) are turned by the mouse: over the
+## shoulder, or with the hero in the middle and the crosshair above the head.
 
 const YAW := PI / 4.0
 const PITCH := deg_to_rad(48.8)
@@ -66,10 +67,13 @@ func _process(delta: float) -> void:
 
 
 func _follow_behind(delta: float) -> void:
-	rotation = Vector3(-behind_pitch, Settings.behind_yaw, 0)
+	# The tilt looks down at the hero; the raised crosshair makes up for it when aiming.
+	var tilt := deg_to_rad(Settings.center_tilt if Settings.behind_centered else Settings.shoulder_tilt)
+	rotation = Vector3(-clampf(behind_pitch + tilt, BEHIND_MIN_PITCH, deg_to_rad(80.0)), Settings.behind_yaw, 0)
 	var pivot := target.visual_position() + Vector3.UP * BEHIND_HEIGHT
-	var shoulder := _free_way(pivot, global_basis.x, SHOULDER)
-	pivot += global_basis.x * shoulder
+	if not Settings.behind_centered:
+		var shoulder := _free_way(pivot, global_basis.x, SHOULDER)
+		pivot += global_basis.x * shoulder
 	# Trees and rocks push the camera in at once, then it returns slowly.
 	_behind = minf(lerpf(_behind, behind_distance, 1.0 - exp(-6.0 * delta)), _free_way(pivot, global_basis.z, behind_distance))
 	global_position = pivot + global_basis.z * _behind
@@ -81,13 +85,31 @@ func _free_way(from: Vector3, direction: Vector3, wanted: float) -> float:
 	return wanted if hit.is_empty() else maxf(from.distance_to(hit.position) - 0.25, 0.05)
 
 
-func toggle_view() -> void:
-	Settings.third_person = not Settings.third_person
-	if Settings.third_person and is_instance_valid(target):
+## Point on the screen the crosshair stands on.
+static func aim_point(screen: Vector2) -> Vector2:
+	var raised := Settings.center_aim if Settings.behind_centered else Settings.shoulder_aim
+	return Vector2(screen.x / 2.0, screen.y * (0.5 - raised))
+
+
+## Switches between the normal view and one of the views from behind; asking for
+## the view already on returns to the normal one.
+func toggle_view(centered := false) -> void:
+	var was_on := Settings.third_person and Settings.behind_centered == centered
+	Settings.behind_centered = centered
+	Settings.third_person = not was_on
+	if Settings.third_person and not was_on and is_instance_valid(target):
 		var ahead := target.facing()
 		Settings.behind_yaw = atan2(-ahead.x, -ahead.z)
 		behind_pitch = BEHIND_PITCH
 	Settings.save()
+
+
+## F11 and the button in the camera window.
+func reset() -> void:
+	Settings.reset_camera()
+	distance = DEFAULT_DISTANCE
+	behind_distance = 4.2
+	behind_pitch = BEHIND_PITCH
 
 
 func _exit_tree() -> void:
@@ -109,8 +131,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if Settings.third_person:
 		if motion and Settings.mouse_captured:
-			Settings.behind_yaw = wrapf(Settings.behind_yaw - motion.screen_relative.x * MOUSE_SPEED, -PI, PI)
-			behind_pitch = clampf(behind_pitch + motion.screen_relative.y * MOUSE_SPEED, BEHIND_MIN_PITCH, BEHIND_MAX_PITCH)
+			var speed := MOUSE_SPEED * Settings.mouse_sensitivity
+			Settings.behind_yaw = wrapf(Settings.behind_yaw - motion.screen_relative.x * speed, -PI, PI)
+			behind_pitch = clampf(behind_pitch + motion.screen_relative.y * speed, BEHIND_MIN_PITCH, BEHIND_MAX_PITCH)
 		elif event is InputEventMouseButton and event.pressed:
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				behind_distance = maxf(behind_distance - 0.5, 2.2)

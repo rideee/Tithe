@@ -96,6 +96,8 @@ func _label_at(pos: Vector2) -> int:
 ## Places labels above the items and moves them apart.
 func _arrange() -> void:
 	_labels.clear()
+	if not (Input.is_action_pressed("labels") if Settings.labels_hold else Settings.labels_shown):
+		return
 	var font := get_theme_default_font()
 	var ids := world.loot.visible_items.keys()
 	for id: int in ids:

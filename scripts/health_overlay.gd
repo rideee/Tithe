@@ -34,7 +34,7 @@ func _find_target() -> Enemy:
 	var player := world.local_player()
 	if player == null or player.downed or (windows and windows.owns_mouse()):
 		return null
-	var point := size / 2.0 if Settings.third_person else get_local_mouse_position()
+	var point := GameCamera.aim_point(size) if Settings.third_person else get_local_mouse_position()
 	var best: Enemy = null
 	var best_distance := INF
 	for enemy: Enemy in world.combat.enemies.values():
@@ -73,9 +73,10 @@ func _draw() -> void:
 	_draw_target()
 	var me := world.local_player()
 	if Settings.third_person and Settings.mouse_captured and me and not me.downed:
-		draw_arc(size / 2.0, 9.0, 0.0, TAU, 32, Color(1, 1, 1, 0.22), 1.2, true)
-		draw_circle(size / 2.0, 3.4, Color(0, 0, 0, 0.45), true, -1.0, true)
-		draw_circle(size / 2.0, 2.1, Color("ff8a6a") if _target else Color(0.95, 0.92, 0.85, 0.85), true, -1.0, true)
+		var cross := GameCamera.aim_point(size)
+		draw_arc(cross, 9.0, 0.0, TAU, 32, Color(1, 1, 1, 0.22), 1.2, true)
+		draw_circle(cross, 3.4, Color(0, 0, 0, 0.45), true, -1.0, true)
+		draw_circle(cross, 2.1, Color("ff8a6a") if _target else Color(0.95, 0.92, 0.85, 0.85), true, -1.0, true)
 	for enemy: Enemy in world.combat.enemies.values():
 		if enemy.life < enemy.max_life:
 			_bar(enemy.visual_position() + Vector3.UP * 2.1, enemy.life / enemy.max_life, Color(0.66, 0.16, 0.12, 0.85))

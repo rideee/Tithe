@@ -9,11 +9,19 @@ const DEFAULT_KEYS := {
 	"skill_1": ["Q", ""], "skill_2": ["E", ""], "skill_3": ["R", ""],
 	"skill_4": ["Z", ""], "skill_5": ["X", ""], "skill_6": ["C", ""],
 	"potion": ["1", ""], "tonic": ["2", ""], "interact": ["F", ""],
-	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["T", ""], "view": ["F9", ""],
+	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["T", ""],
+	"map": ["Tab", ""], "labels": ["Alt", ""], "view": ["F9", ""], "view_center": ["F10", ""], "reset_camera": ["F11", ""],
 }
+## Window modes: window, full screen without borders, exclusive full screen.
+const WINDOW_MODES := ["window", "borderless", "fullscreen"]
+const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+const QUALITIES := ["low", "medium", "high"]
 ## 0 = no limit.
 const FPS_LIMITS: Array[int] = [0, 30, 60, 75, 90, 120, 144, 165, 240]
 const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
+
+## Lets the world switch fog and shading for the chosen quality.
+signal quality_changed
 
 ## Changed only by tests.
 var path := "user://settings.cfg"
@@ -34,8 +42,34 @@ var show_fps := false
 var camera_yaw := GameCamera.YAW
 var camera_pitch := GameCamera.PITCH
 var camera_distance := GameCamera.DEFAULT_DISTANCE
-## View from behind the hero, aimed with the mouse.
+## View from behind the hero, aimed with the mouse: over the shoulder, or with the
+## hero in the middle and the crosshair above the head.
 var third_person := false
+var behind_centered := false
+var mouse_sensitivity := 1.0
+## Each view from behind: crosshair raised by this part of the screen height, and
+## the camera tilted down by this many degrees.
+var shoulder_aim := 0.0
+var shoulder_tilt := 0.0
+var center_aim := 0.2
+var center_tilt := 14.0
+## Names of items on the ground: Alt switches them, or (hold) they show only while Alt is held.
+var labels_hold := false
+var labels_shown := true
+## Not saved: the large map is open (Tab).
+var map_shown := false
+var minimap := true
+var minimap_opacity := 0.85
+## Opacity of the small map while the inventory pushes it down.
+var minimap_dim := 0.45
+## Tab: map drawn over the game (true) or in a window.
+var map_overlay := true
+var map_opacity := 0.75
+var window_mode := 0
+var resolution := Vector2i(1600, 900)
+var quality := 2
+## Part of the screen resolution used for the 3D picture.
+var render_scale := 1.0
 ## Not saved: direction of the view from behind, and whether the mouse turns it now.
 var behind_yaw := GameCamera.YAW
 var mouse_captured := false
@@ -75,6 +109,23 @@ func _load() -> void:
 	camera_pitch = clampf(_finite(cfg.get_value("ui", "camera_pitch", camera_pitch), GameCamera.PITCH), GameCamera.MIN_PITCH, GameCamera.MAX_PITCH)
 	camera_distance = clampf(_finite(cfg.get_value("ui", "camera_distance", camera_distance), GameCamera.DEFAULT_DISTANCE), GameCamera.MIN_DISTANCE, GameCamera.MAX_DISTANCE)
 	third_person = bool(cfg.get_value("ui", "third_person", third_person))
+	behind_centered = bool(cfg.get_value("ui", "behind_centered", behind_centered))
+	mouse_sensitivity = clampf(_finite(cfg.get_value("ui", "mouse_sensitivity", mouse_sensitivity), 1.0), 0.2, 3.0)
+	shoulder_aim = clampf(_finite(cfg.get_value("ui", "shoulder_aim", shoulder_aim), 0.0), 0.0, 0.4)
+	shoulder_tilt = clampf(_finite(cfg.get_value("ui", "shoulder_tilt", shoulder_tilt), 0.0), 0.0, 40.0)
+	center_aim = clampf(_finite(cfg.get_value("ui", "center_aim", center_aim), 0.2), 0.0, 0.4)
+	center_tilt = clampf(_finite(cfg.get_value("ui", "center_tilt", center_tilt), 14.0), 0.0, 40.0)
+	labels_hold = bool(cfg.get_value("ui", "labels_hold", labels_hold))
+	minimap = bool(cfg.get_value("ui", "minimap", minimap))
+	minimap_opacity = clampf(_finite(cfg.get_value("ui", "minimap_opacity", minimap_opacity), 0.85), 0.1, 1.0)
+	minimap_dim = clampf(_finite(cfg.get_value("ui", "minimap_dim", minimap_dim), 0.45), 0.1, 1.0)
+	map_overlay = bool(cfg.get_value("ui", "map_overlay", map_overlay))
+	map_opacity = clampf(_finite(cfg.get_value("ui", "map_opacity", map_opacity), 0.75), 0.1, 1.0)
+	window_mode = clampi(int(_finite(cfg.get_value("display", "window_mode", window_mode), 0)), 0, WINDOW_MODES.size() - 1)
+	var size: Variant = cfg.get_value("display", "resolution", resolution)
+	resolution = size if size is Vector2i and size in RESOLUTIONS else Vector2i(1600, 900)
+	quality = clampi(int(_finite(cfg.get_value("display", "quality", quality), 2)), 0, QUALITIES.size() - 1)
+	render_scale = clampf(_finite(cfg.get_value("display", "render_scale", render_scale), 1.0), 0.5, 1.0)
 	vsync = bool(cfg.get_value("ui", "vsync", vsync))
 	var limit: Variant = cfg.get_value("ui", "fps_limit", fps_limit)
 	fps_limit = limit if limit is int and limit in FPS_LIMITS else 0
@@ -108,6 +159,22 @@ func save() -> void:
 	cfg.set_value("ui", "camera_pitch", camera_pitch)
 	cfg.set_value("ui", "camera_distance", camera_distance)
 	cfg.set_value("ui", "third_person", third_person)
+	cfg.set_value("ui", "behind_centered", behind_centered)
+	cfg.set_value("ui", "mouse_sensitivity", mouse_sensitivity)
+	cfg.set_value("ui", "shoulder_aim", shoulder_aim)
+	cfg.set_value("ui", "shoulder_tilt", shoulder_tilt)
+	cfg.set_value("ui", "center_aim", center_aim)
+	cfg.set_value("ui", "center_tilt", center_tilt)
+	cfg.set_value("ui", "labels_hold", labels_hold)
+	cfg.set_value("ui", "minimap", minimap)
+	cfg.set_value("ui", "minimap_opacity", minimap_opacity)
+	cfg.set_value("ui", "minimap_dim", minimap_dim)
+	cfg.set_value("ui", "map_overlay", map_overlay)
+	cfg.set_value("ui", "map_opacity", map_opacity)
+	cfg.set_value("display", "window_mode", window_mode)
+	cfg.set_value("display", "resolution", resolution)
+	cfg.set_value("display", "quality", quality)
+	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("ui", "vsync", vsync)
 	cfg.set_value("ui", "fps_limit", fps_limit)
 	cfg.set_value("ui", "windows", windows)
@@ -127,6 +194,11 @@ func reset_camera() -> void:
 	camera_yaw = GameCamera.YAW
 	camera_pitch = GameCamera.PITCH
 	camera_distance = GameCamera.DEFAULT_DISTANCE
+	mouse_sensitivity = 1.0
+	shoulder_aim = 0.0
+	shoulder_tilt = 0.0
+	center_aim = 0.2
+	center_tilt = 14.0
 	save()
 
 
@@ -137,8 +209,20 @@ func reset_options() -> void:
 	show_numbers = false
 	show_fps = false
 	third_person = false
+	behind_centered = false
+	labels_hold = false
+	labels_shown = true
+	minimap = true
+	minimap_opacity = 0.85
+	minimap_dim = 0.45
+	map_overlay = true
+	map_opacity = 0.75
 	fps_limit = 0
 	vsync = true
+	window_mode = 0
+	resolution = Vector2i(1600, 900)
+	quality = 2
+	render_scale = 1.0
 	apply_display()
 	windows = {}
 	reset_camera()
@@ -146,7 +230,29 @@ func reset_options() -> void:
 
 func apply_display() -> void:
 	Engine.max_fps = fps_limit
+	if DisplayServer.get_name() == "headless":
+		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	var window := get_window()
+	# Tests run in their own window and keep it.
+	if path == "user://settings.cfg":
+		match WINDOW_MODES[window_mode]:
+			"window":
+				if window.mode != Window.MODE_WINDOWED:
+					window.mode = Window.MODE_WINDOWED
+				var screen := DisplayServer.screen_get_usable_rect(window.current_screen)
+				var wanted := Vector2i(mini(resolution.x, screen.size.x), mini(resolution.y, screen.size.y))
+				if window.size != wanted:
+					window.size = wanted
+					window.position = screen.position + (screen.size - wanted) / 2
+			"borderless": window.mode = Window.MODE_FULLSCREEN
+			"fullscreen": window.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if render_scale < 0.99 and quality == 2 else Viewport.SCALING_3D_MODE_BILINEAR
+	window.scaling_3d_scale = render_scale
+	window.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][quality], quality > 0)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
+	quality_changed.emit()
 
 
 ## Direction of the current view, for movement and everything that faces the camera.
