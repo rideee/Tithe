@@ -1,0 +1,306 @@
+extends Node
+## Characters and the shared stash, stored on the player's own computer.
+## - Every file has a checksum and the previous version as a .bak copy.
+## - Moving items between bag and stash writes a journal first, so a crash can
+##   neither lose nor duplicate them.
+## - Lock files keep two running games away from the same character or stash.
+
+const SAVE_DELAY := 1.0
+const LOCK_REFRESH := 2.0
+const LOCK_EXPIRES := 7.0
+const DAILY_COPIES := 5
+
+## Tests use their own folder, never the player's saves.
+var folder := "user://save"
+
+## { id, name, hero, gold, ... } of the character in use, {} for none.
+var character: Dictionary = {}
+var inventory: Inventory
+var stash: Array = []
+## False when another running game uses the stash.
+var stash_open := false
+
+var _persistent := false
+var _dirty_in := 0.0
+var _locks: Array[String] = []
+var _lock_timer := 0.0
+var _token := ""
+
+
+func _ready() -> void:
+	_token = "%08x%08x" % [randi(), randi()]
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Net.session_ended.connect(func(_reason: String) -> void: close())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		if not character.is_empty():
+			close()
+
+
+func _process(delta: float) -> void:
+	if _dirty_in > 0.0:
+		_dirty_in -= delta
+		if _dirty_in <= 0.0:
+			flush()
+	_lock_timer -= delta
+	if _lock_timer <= 0.0:
+		_lock_timer = LOCK_REFRESH
+		for lock in _locks:
+			_write_lock(lock)
+
+
+# --- Characters ------------------------------------------------------------------
+
+## Saved characters: [{ id, name, hero, in_use }]
+func list_characters() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	_make_folders()
+	for file in DirAccess.get_files_at(folder.path_join("characters")):
+		if file.get_extension() != "json":
+			continue
+		var id := file.get_basename()
+		var data := _read(_character_path(id))
+		if data.get("name") is String and Data.HEROES.has(data.get("hero", "")):
+			result.append({"id": id, "name": data.name, "hero": data.hero, "in_use": _is_locked(id)})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
+	return result
+
+
+func create_character(character_name: String, hero: String) -> String:
+	_make_folders()
+	var id := "%08x%08x" % [randi(), randi()]
+	_write(_character_path(id), {
+		"name": character_name, "hero": hero, "gold": 0, "equipment": Items.starting_equipment(hero), "bag": [],
+	})
+	return id
+
+
+## Loads a character and the stash. Returns false when another game uses it.
+func open(id: String) -> bool:
+	close()
+	_make_folders()
+	if _is_locked(id):
+		return false
+	_lock(id)
+	stash_open = not _is_locked("stash")
+	if stash_open:
+		_lock("stash")
+		_replay_journal()
+		_daily_copy()
+	var data := _read(_character_path(id))
+	if not data.get("name") is String or not Data.HEROES.has(data.get("hero", "")):
+		close()
+		return false
+	_use({"id": id, "name": data.name, "hero": data.hero, "gold": maxi(int(data.get("gold", 0)), 0)}, data)
+	_persistent = true
+	stash = []
+	if stash_open:
+		for raw: Variant in _read(_stash_path()).get("items", []):
+			var item := Items.sanitize(raw)
+			if not item.is_empty():
+				stash.append(item)
+	return true
+
+
+## A character that is never written to disk, for tests.
+func open_temporary(character_name: String, hero: String) -> void:
+	close()
+	_use({"id": "", "name": character_name, "hero": hero, "gold": 0},
+			{"equipment": Items.starting_equipment(hero)})
+	stash = []
+	stash_open = true
+
+
+func close() -> void:
+	flush()
+	character = {}
+	inventory = null
+	stash = []
+	stash_open = false
+	_persistent = false
+	for lock in _locks:
+		DirAccess.remove_absolute(_lock_path(lock))
+	_locks.clear()
+
+
+func mark_dirty() -> void:
+	if _dirty_in <= 0.0:
+		_dirty_in = SAVE_DELAY
+
+
+## Writes the character now if anything changed.
+func flush() -> void:
+	if _dirty_in == 0.0 and not _persistent:
+		return
+	_dirty_in = 0.0
+	if _persistent and inventory:
+		_write(_character_path(character.id), _character_data())
+
+
+func add_gold(amount: int) -> void:
+	character.gold = maxi(character.gold + amount, 0)
+	mark_dirty()
+
+
+# --- Stash -------------------------------------------------------------------------
+
+func bag_to_stash(entry: Dictionary) -> bool:
+	if not stash_open:
+		return false
+	stash.append(entry.item)
+	inventory.remove(entry)
+	_commit_transfer()
+	return true
+
+
+func held_to_stash() -> bool:
+	if not stash_open or inventory.held.is_empty():
+		return false
+	stash.append(inventory.held)
+	inventory.held = {}
+	inventory.changed.emit()
+	_commit_transfer()
+	return true
+
+
+func stash_to_bag(item: Dictionary) -> bool:
+	if not stash_open or not item in stash or not inventory.has_space(item):
+		return false
+	stash.erase(item)
+	inventory.add(item)
+	_commit_transfer()
+	return true
+
+
+func _commit_transfer() -> void:
+	if not _persistent:
+		return
+	var journal := {"id": character.id, "character": _character_data(), "stash": {"items": stash}}
+	_write(_journal_path(), journal)
+	_write(_stash_path(), journal.stash)
+	_write(_character_path(character.id), journal.character)
+	_remove(_journal_path())
+	_dirty_in = 0.0
+
+
+## Finishes a transfer that was interrupted by a crash.
+func _replay_journal() -> void:
+	var journal := _read(_journal_path())
+	if journal.get("id") is String and journal.get("character") is Dictionary and journal.get("stash") is Dictionary:
+		if not _is_locked(journal.id):
+			_write(_stash_path(), journal.stash)
+			_write(_character_path(journal.id), journal.character)
+	_remove(_journal_path())
+
+
+# --- Files -------------------------------------------------------------------------
+
+func _use(new_character: Dictionary, data: Dictionary) -> void:
+	character = new_character
+	var source := data.duplicate()
+	source.hero = character.hero
+	inventory = Inventory.new(source)
+	inventory.changed.connect(mark_dirty)
+
+
+func _character_data() -> Dictionary:
+	var data := inventory.to_data()
+	data.name = character.name
+	data.hero = character.hero
+	data.gold = character.gold
+	return data
+
+
+func _write(path: String, data: Dictionary) -> void:
+	var text := JSON.stringify(data)
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		push_error("Cannot write %s" % path)
+		return
+	file.store_string(text.sha256_text() + "\n" + text)
+	file.close()
+	if FileAccess.file_exists(path) and not _parse(path).is_empty():
+		DirAccess.copy_absolute(path, path + ".bak")
+	DirAccess.rename_absolute(path + ".tmp", path)
+
+
+## Newest undamaged version of a file, or {}.
+func _read(path: String) -> Dictionary:
+	for candidate: String in [path, path + ".bak"]:
+		var data := _parse(candidate)
+		if not data.is_empty():
+			return data
+	return {}
+
+
+func _parse(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var content := FileAccess.get_file_as_string(path)
+	var split := content.find("\n")
+	if split < 0 or content.substr(split + 1).sha256_text() != content.substr(0, split):
+		return {}
+	var data: Variant = JSON.parse_string(content.substr(split + 1))
+	return data if data is Dictionary else {}
+
+
+func _remove(path: String) -> void:
+	for candidate: String in [path, path + ".bak"]:
+		if FileAccess.file_exists(candidate):
+			DirAccess.remove_absolute(candidate)
+
+
+## Keeps the stash of the last few days on which the game was played.
+func _daily_copy() -> void:
+	var copies := folder.path_join("copies")
+	var target := copies.path_join("stash_%s.json" % Time.get_date_string_from_system())
+	if FileAccess.file_exists(_stash_path()) and not FileAccess.file_exists(target):
+		DirAccess.copy_absolute(_stash_path(), target)
+	var files := Array(DirAccess.get_files_at(copies))
+	files.sort()
+	while files.size() > DAILY_COPIES:
+		DirAccess.remove_absolute(copies.path_join(files.pop_front()))
+
+
+func _make_folders() -> void:
+	for sub: String in ["characters", "locks", "copies"]:
+		DirAccess.make_dir_recursive_absolute(folder.path_join(sub))
+
+
+func _character_path(id: String) -> String:
+	return folder.path_join("characters").path_join(id + ".json")
+
+
+func _stash_path() -> String:
+	return folder.path_join("stash.json")
+
+
+func _journal_path() -> String:
+	return folder.path_join("journal.json")
+
+
+# --- Locks: refreshed while in use, expire by themselves after a crash ----------------
+
+func _lock_path(lock: String) -> String:
+	return folder.path_join("locks").path_join(lock)
+
+
+func _lock(lock: String) -> void:
+	_locks.append(lock)
+	_write_lock(lock)
+
+
+func _write_lock(lock: String) -> void:
+	var file := FileAccess.open(_lock_path(lock), FileAccess.WRITE)
+	if file:
+		file.store_string("%s %f" % [_token, Time.get_unix_time_from_system()])
+
+
+func _is_locked(lock: String) -> bool:
+	if not FileAccess.file_exists(_lock_path(lock)):
+		return false
+	var parts := FileAccess.get_file_as_string(_lock_path(lock)).split(" ")
+	return parts.size() == 2 and parts[0] != _token \
+			and absf(Time.get_unix_time_from_system() - parts[1].to_float()) < LOCK_EXPIRES

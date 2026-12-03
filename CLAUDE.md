@@ -21,24 +21,28 @@ Wersja 0.1 w budowie. Pełna lista etapów: rozdział 15 projektu gry.
 |---|---|
 | 1. Ruch, unik, sieć | Gotowe, autor sprawdził lokalnie w 4 osoby |
 | 2. Walka i pierwsi wrogowie | Działa, poprawione po uwagach autora. Balans nieoceniony |
-| Modele, las, obóz, tekstury | Działa. Ostatnia zmiana (tekstury ze zdjęć, długie włosy, stopy) czeka na ocenę autora |
-| **3. Łup, ekwipunek, skrzynka, zapis** | **Następny krok** |
+| Modele, las, obóz, tekstury | Działa. Jasność w lesie zaakceptowana. Mocniejszy ogień czeka na ocenę |
+| 3. Łup, ekwipunek, skrzynka, zapis | Działa, czeka na ocenę autora |
+| **4. Poziomy, statystyki, pierwsze umiejętności** | **Następny krok** |
 
-Działa: menu, solo, host i dołączanie po IP, wojownik i łotrzyca (po 2 ataki), zbój, nożownik, kusznik, fale wrogów, mikstura, powrót do obozu po śmierci, rozczłonkowanie z wyłącznikiem, tłumaczenia z plików.
+Działa: menu, solo, host i dołączanie po IP, wojownik i łotrzyca (po 2 ataki), zbój, nożownik, kusznik, fale wrogów, mikstura, powrót do obozu po śmierci, rozczłonkowanie z wyłącznikiem, tłumaczenia z plików, postacie zapisywane u gracza, losowy łup, ekwipunek widoczny na postaci, wspólna skrzynka, złoto, darmowa identyfikacja u mnicha.
 
-### Przy kroku 3 pamiętaj
+### Przy kroku 4 pamiętaj
 
-- Łup całkowicie losowy, niezależny od klasy, osobny dla każdego gracza.
-- Plecak to siatka jak w D2. Skrzynka bez limitu, wspólna dla wszystkich postaci gracza.
-- `I` oraz `V` otwierają ekwipunek. Później `M` mapa, `Tab` nakładka mapy.
-- Założona broń i zbroja widoczne na postaci: części modelu są wymienne.
-- Skrzynka w osobnym pliku z kopiami zapasowymi. Przeniesienie przedmiotu zapisuje skrzynkę i postać razem.
-- Wzory przedmiotów od razu ze skalowaniem NG+.
+- Punkty statystyk: siła, zręczność, żywotność, energia. Drzewko 3 x 3 na klasę, w wersji 0.1 po 3 umiejętności.
+- Umiejętności na `LPM PPM Q E R Z X C`, te klawisze są wolne.
+- Zręczność daje krytyk i szybkość ataku, bo nie ma celności. Poziom bez limitu.
+- Wymagany poziom postaci dla przedmiotów (na razie go nie ma).
+- Doświadczenie i punkty dopisz do zapisu postaci w `save.gd`.
 
 ### Znane niedoróbki
 
 - Fale wrogów i polana są testowe, docelowo losowe mapy z modułów (krok 5).
-- Wyposażenie obozu to dekoracje.
+- Wyposażenie obozu to dekoracje, poza skrzynką. Mnich tylko identyfikuje, nie ma jeszcze dialogów.
+- Złoto zbiera się i traci po śmierci (10%), ale nie ma go na co wydać. Wspólnego depozytu złota nie ma.
+- Nie ma usuwania postaci, filtra nazw na ziemi ani handlarza.
+- Długie włosy wystają przez tył hełmu.
+- Ekwipunek gracza nie jest zabezpieczony przed oszukiwaniem, host tylko obcina absurdalne wartości.
 - Umiejętności na `Q E R Z X C` jeszcze nie istnieją, klawisze są tylko zarezerwowane.
 - Włosy łotrzycy są sztywne i mogą przenikać przez plecy.
 - Brak animacji biegu bokiem i tyłem: nogi się obracają, a bieg do tyłu jest odtwarzany wstecz.
@@ -57,7 +61,12 @@ Sceny powstają głównie w kodzie, `scenes/main.tscn` tylko uruchamia `main.gd`
 | `scripts/main.gd`, `main_menu.gd`, `hud.gd`, `health_overlay.gd` | Przełączanie ekranów i interfejs |
 | `scripts/world.gd`, `scenery.gd` | Świat i gracze; wygląd mapy z ziarna hosta |
 | `scripts/player.gd`, `enemy.gd`, `combat.gd` | Bohater, AI wroga, walka |
-| `scripts/data.gd` | Cały balans, wygląd postaci i wzory skalowania |
+| `scripts/data.gd` | Balans postaci i wrogów, wygląd wrogów |
+| `scripts/items.gd` | Przedmioty: bazy, cechy, unikaty, losowanie, sumowanie statystyk, wygląd z ekwipunku |
+| `scripts/inventory.gd`, `save.gd` (autoload) | Plecak i założone rzeczy; zapis postaci i skrzynki, kopie, blokady |
+| `scripts/loot.gd` | Przedmioty na ziemi: host losuje i przydziela, każdy gracz ma swoje |
+| `scripts/item_windows.gd`, `loot_overlay.gd`, `item_icons.gd`, `item_model.gd` | Okna, nazwy na ziemi, ikony z modeli 3D |
+| `scripts/fire_light.gd` | Światło ogniska |
 | `scripts/character_model.gd`, `pose_modifier.gd`, `weapon_mesh.gd` | Postać z części, korekty pozy, bronie |
 | `scripts/interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Płynny ruch i kamera |
 | `scripts/fx.gd`, `shaders/` | Efekty, podłoże i ubrania |
@@ -68,6 +77,8 @@ Ważne założenia:
 - **Solo to lokalny host**, więc jest jedna ścieżka kodu.
 - **Host decyduje** o trafieniach, wrogach i życiu. Gracz wysyła prośbę (`Net.send_request`), host ogłasza wynik (`Net.send_event`). Prośby graczy zawsze sprawdzaj.
 - **Ruch i unik** liczy właściciel postaci, reszta widzi go wygładzonego.
+- **Zapis:** pliki w `user://save` mają sumę kontrolną i kopię `.bak`. Przenoszenie ze skrzynki idzie przez dziennik. Testy używają własnego folderu i nie mogą dotykać zapisów gracza.
+- **Nowy przedmiot lub cecha** to wpis w `items.gd` i teksty w obu plikach językowych. Testy sprawdzają, czy teksty istnieją.
 - **Zmiana protokołu** wymaga podniesienia `config/version` w `project.godot`.
 - **Każdy tekst** idzie do `lang/en.txt` i `lang/pl.txt`, nigdy do kodu.
 - Widoczny model porusza się niezależnie od ciała fizycznego. Bez tego obraz drga.
@@ -92,6 +103,7 @@ godot_console --path . res://tests/net_test.tscn -- <rola> <folder na zrzuty>
 | `smooth` | Drganie obrazu podczas biegu |
 | `crowd` | Wydajność przy 30 wrogach |
 | `feet` | Czy stopy dotykają ziemi |
+| `windows` | Okna ekwipunku i skrzynki, prawdziwe kliknięcia, wygląd strojów |
 | `look`, `shot`, `zoom` | Zrzuty z gry |
 | `models`, `neck`, `trees` | Zbliżenia postaci i drzew |
 

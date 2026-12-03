@@ -50,9 +50,9 @@ func _ready() -> void:
 func add_player(id: int) -> void:
 	if not Net.is_host():
 		return
-	var life: float = Data.HEROES[Net.players[id].hero].life
+	var totals: Dictionary = world.players[id].totals
 	_vitals[id] = {
-		"life": life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
+		"totals": totals, "dressed": false, "life": totals.max_life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
 		"downed": false, "ready_at": 0.0, "fury_hold": 0.0, "potion": 0.0,
 		"healing": 0.0,
 	}
@@ -60,6 +60,18 @@ func add_player(id: int) -> void:
 		for enemy: Enemy in enemies.values():
 			Net.send_event_to(id, "enemy_spawn",
 					[enemy.id, enemy.kind, enemy.global_position, enemy.life, enemy.max_life])
+		for other: int in world.players:
+			if other != id:
+				Net.send_event_to(id, "gear", [other, world.players[other].equipment])
+
+
+## Enemies and loot get stronger with every wave and NG+ level.
+func area_level() -> int:
+	return 1 + wave / 2 + ng_level * 15
+
+
+func totals_of(id: int) -> Dictionary:
+	return _vitals[id].totals
 
 
 func remove_player(id: int) -> void:
@@ -94,9 +106,10 @@ func _update_vitals(delta: float) -> void:
 			continue
 		if v.healing > 0.0:
 			v.healing -= delta
-			v.life = minf(v.life + hero.life * Data.POTION_HEAL / Data.POTION_TIME * delta, hero.life)
+			v.life += v.totals.max_life * Data.POTION_HEAL * (1.0 + v.totals.potion / 100.0) / Data.POTION_TIME * delta
+		v.life = minf(v.life + v.totals.life_regen * delta, v.totals.max_life)
 		if hero.resource == "focus":
-			v.resource = minf(v.resource + Data.FOCUS_REGEN * delta, hero.max_resource)
+			v.resource = minf(v.resource + Data.FOCUS_REGEN * delta, v.totals.max_resource)
 		else:
 			v.fury_hold -= delta
 			if v.fury_hold <= 0.0:
@@ -112,7 +125,7 @@ func _stand_up(id: int, life_part: float) -> void:
 	var v: Dictionary = _vitals[id]
 	v.downed = false
 	v.healing = 0.0
-	v.life = Data.HEROES[Net.players[id].hero].life * life_part
+	v.life = v.totals.max_life * life_part
 	_send_vitals(id)
 
 
@@ -168,24 +181,43 @@ func _resolve_player_attack(blow: Dictionary) -> void:
 	if player == null or player.downed:
 		return
 	var attack: Dictionary = blow.attack
+	var v: Dictionary = _vitals[player.id]
+	var damage := Items.attack_damage(attack, v.totals)
+	if damage.is_empty():
+		return
 	var origin := player.sim_position
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, blow.yaw)
 	if attack.type != "melee":
 		_launch(origin + Vector3.UP * 1.1 + forward * 0.5, forward, attack.speed, attack.range,
-				randf_range(attack.damage[0], attack.damage[1]), attack.knockback, player.id)
+				randf_range(damage[0], damage[1]), attack.knockback, player.id)
 		return
 	for enemy: Enemy in enemies.values():
 		if _in_arc(origin, forward, enemy.global_position, float(attack.range) + 0.35, attack.arc):
 			var direction := (enemy.global_position - origin).normalized()
-			_damage_enemy(enemy, randf_range(attack.damage[0], attack.damage[1]),
-					direction, attack.knockback, player.id)
-			var v: Dictionary = _vitals[player.id]
-			v.resource = minf(v.resource + attack.gain, 100.0)
+			_player_hits(enemy, randf_range(damage[0], damage[1]), direction, attack.knockback, player.id)
+			v.resource = minf(v.resource + attack.gain, v.totals.max_resource)
 			v.fury_hold = Data.FURY_HOLD
 
 
-func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: float, attacker: int) -> void:
-	Net.send_event("enemy_hit", [enemy.id, maxf(enemy.life - amount, 0.0), amount, direction, knockback, attacker])
+## A hero's blow or arrow: may be critical and may heal.
+func _player_hits(enemy: Enemy, amount: float, direction: Vector3, knockback: float, attacker: int) -> void:
+	var critical := false
+	if _vitals.has(attacker):
+		var v: Dictionary = _vitals[attacker]
+		critical = randf() * 100.0 < Data.BASE_CRIT + v.totals.crit
+		if critical:
+			amount *= 1.0 + (Data.BASE_CRIT_DAMAGE + v.totals.crit_damage) / 100.0
+		if not v.downed:
+			v.life = minf(v.life + v.totals.life_on_hit, v.totals.max_life)
+	_damage_enemy(enemy, amount, direction, knockback, attacker, critical)
+
+
+func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: float, attacker: int, critical := false) -> void:
+	var pos := enemy.global_position
+	var left := maxf(enemy.life - amount, 0.0)
+	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
+	if left <= 0.0:
+		world.loot.drop_from_enemy(pos, area_level())
 
 
 ## Damages a player unless they are dodging or already down.
@@ -194,10 +226,12 @@ func damage_player(id: int, amount: float) -> void:
 	var v: Dictionary = _vitals[id]
 	if v.downed or player.sim_dodging:
 		return
+	amount *= Items.damage_taken(v.totals.armor, area_level())
 	v.life = maxf(v.life - amount, 0.0)
 	if v.life <= 0.0:
 		v.downed = true
 		v.resource = 0.0
+		Net.send_event_private(id, "lose_gold", [])
 	Net.send_event("player_hit", [id, amount])
 	_send_vitals(id)
 
@@ -274,7 +308,7 @@ func _projectile_hits(p: Dictionary, from: Vector3, to: Vector3) -> bool:
 	else:
 		for enemy: Enemy in enemies.values():
 			if _touches(enemy.global_position, from, to):
-				_damage_enemy(enemy, p.damage, p.velocity.normalized(), p.knockback, p.owner)
+				_player_hits(enemy, p.damage, p.velocity.normalized(), p.knockback, p.owner)
 				return true
 	return not _ray(from, to).is_empty()
 
@@ -325,16 +359,30 @@ func _on_request(id: int, request: String, args: Array) -> void:
 			if not v.downed and v.potion <= 0.0:
 				v.potion = Data.POTION_COOLDOWN
 				v.healing = Data.POTION_TIME
+		"gear":
+			if args.size() == 1:
+				_change_gear(id, v, Items.sanitize_equipment(args[0], Net.players[id].hero))
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
 				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
 
 
+func _change_gear(id: int, v: Dictionary, equipment: Dictionary) -> void:
+	v.totals = Items.totals(Net.players[id].hero, equipment)
+	# The first outfit comes right after joining, so the hero starts healthy.
+	v.life = minf(v.life, v.totals.max_life) if v.dressed else v.totals.max_life
+	v.resource = minf(v.resource, v.totals.max_resource)
+	v.dressed = true
+	Net.send_event("gear", [id, equipment])
+
+
 func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> void:
 	if v.downed or slot not in ["primary", "secondary"]:
 		return
 	var attack: Dictionary = Data.HEROES[Net.players[id].hero][slot]
+	if Items.attack_damage(attack, v.totals).is_empty():
+		return
 	# Small tolerance, because network jitter can bunch two valid requests.
 	if _now() < v.ready_at - 0.08 or v.resource < attack.cost - 2.0:
 		return
@@ -353,7 +401,7 @@ func _on_event(event: String, args: Array) -> void:
 		"enemy_attack":
 			if enemies.has(args[0]):
 				enemies[args[0]].play_attack(args[1])
-		"enemy_hit": _show_enemy_hit(args[0], args[1], args[2], args[3], args[4], args[5])
+		"enemy_hit": _show_enemy_hit(args[0], args[1], args[2], args[3], args[4], args[5], args[6])
 		"missile": _show_missile(args[0], args[1], args[2], args[3], args[4])
 		"missile_end": _remove_missile(args[0])
 		"player_attack":
@@ -363,6 +411,14 @@ func _on_event(event: String, args: Array) -> void:
 		"vitals":
 			if world.players.has(args[0]):
 				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4])
+		"gear":
+			if world.players.has(args[0]):
+				world.players[args[0]].wear(args[1])
+		"lose_gold":
+			var lost := ceili(Save.character.gold * Loot.GOLD_LOST_ON_DEATH)
+			if lost > 0:
+				Save.add_gold(-lost)
+				Fx.text(self, world.local_player().global_position + Vector3.UP * 2.6, Lang.t("loot.gold_lost", {"value": lost}), Color("e3c04f"))
 		"teleport":
 			if world.players.has(args[0]):
 				world.players[args[0]].teleport(args[1])
@@ -387,13 +443,13 @@ func _show_states(values: PackedFloat32Array) -> void:
 			enemy.receive_state(Vector3(values[i + 1], values[i + 2], values[i + 3]), values[i + 4])
 
 
-func _show_enemy_hit(id: int, life: float, amount: float, direction: Vector3, knockback: float, attacker: int) -> void:
+func _show_enemy_hit(id: int, life: float, amount: float, direction: Vector3, knockback: float, attacker: int, critical: bool) -> void:
 	var enemy: Enemy = enemies.get(id)
 	if enemy == null:
 		return
 	var chest := enemy.global_position + Vector3.UP * 1.2
 	enemy.take_hit(life, direction, knockback, attacker)
-	Fx.number(self, chest + Vector3.UP, amount, Color("ffe9b0"))
+	Fx.number(self, chest + Vector3.UP, amount, Color("ff9a3c") if critical else Color("ffe9b0"))
 	Fx.blood(self, chest, direction, 14 if life > 0.0 else 40)
 	if life <= 0.0:
 		enemies.erase(id)

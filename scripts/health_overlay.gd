@@ -17,7 +17,7 @@ func _draw() -> void:
 			_bar(enemy.visual_position() + Vector3.UP * 2.1, enemy.life / enemy.max_life, Color("b3261e"))
 	for player: Player in world.players.values():
 		if not player.is_local:
-			_bar(player.visual_position() + Vector3.UP * 1.95, player.life / float(player.stats.life), Color("3f9a4a"))
+			_bar(player.visual_position() + Vector3.UP * 1.95, player.life / float(player.totals.max_life), Color("3f9a4a"))
 
 
 func _bar(pos: Vector3, part: float, color: Color) -> void:

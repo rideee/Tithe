@@ -1,0 +1,111 @@
+class_name LootOverlay
+extends Control
+## Clickable names of items on the ground, and the hint for the F key.
+
+const FONT_SIZE := 15
+
+var world: World
+var windows: ItemWindows
+
+## id -> screen rectangle of its label
+var _labels: Dictionary = {}
+
+
+func _process(_delta: float) -> void:
+	if not Net.active:
+		return
+	_arrange()
+	queue_redraw()
+
+
+func owns_mouse() -> bool:
+	return _label_at(get_global_mouse_position()) != 0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT and not windows.owns_mouse():
+		var id := _label_at(button.position)
+		if id != 0:
+			get_viewport().set_input_as_handled()
+			_take(id)
+
+
+## F: pick up the nearest item, or use the nearest person or object.
+func interact() -> void:
+	var player := world.local_player()
+	var id := world.loot.nearest(player.global_position, 2.2)
+	if id != 0:
+		_take(id)
+		return
+	var target := world.nearest_interactable(player.global_position)
+	if target.is_empty():
+		return
+	match target.kind:
+		"stash": windows.open_stash()
+		"monk":
+			var count := Save.inventory.identify_all()
+			windows.show_message(Lang.t("monk.identified", {"count": count}) if count > 0 else Lang.t("monk.nothing"))
+
+
+func _take(id: int) -> void:
+	var player := world.local_player()
+	if world.loot.visible_items[id].node.global_position.distance_to(player.global_position) > Loot.TAKE_RANGE:
+		windows.show_message(Lang.t("loot.too_far"))
+	elif not world.loot.take(id):
+		windows.show_message(Lang.t("loot.full"))
+
+
+func _label_at(pos: Vector2) -> int:
+	for id: int in _labels:
+		if _labels[id].has_point(pos):
+			return id
+	return 0
+
+
+## Places labels above the items and moves them apart.
+func _arrange() -> void:
+	_labels.clear()
+	var font := get_theme_default_font()
+	var ids := world.loot.visible_items.keys()
+	for id: int in ids:
+		var entry: Dictionary = world.loot.visible_items[id]
+		var pos: Vector3 = entry.node.global_position + Vector3.UP * 0.5
+		if world.camera.is_position_behind(pos) or pos.distance_to(world.camera.target.global_position) > 22.0:
+			continue
+		var text_size := font.get_string_size(Items.display_name(entry.item), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
+		var area := Rect2(world.camera.unproject_position(pos) - Vector2(text_size.x / 2.0 + 6, 11), Vector2(text_size.x + 12, 22))
+		for attempt in 12:
+			var blocked := false
+			for other: Rect2 in _labels.values():
+				if area.intersects(other):
+					area.position.y = other.position.y - 24
+					blocked = true
+			if not blocked:
+				break
+		_labels[id] = area
+
+
+func _draw() -> void:
+	if not Net.active:
+		return
+	var font := get_theme_default_font()
+	var mouse := get_local_mouse_position()
+	for id: int in _labels:
+		if not world.loot.visible_items.has(id):
+			continue
+		var item: Dictionary = world.loot.visible_items[id].item
+		var area: Rect2 = _labels[id]
+		draw_rect(area, Color(0.25, 0.2, 0.15, 0.95) if area.has_point(mouse) else Color(0, 0, 0, 0.72))
+		draw_string(font, area.position + Vector2(6, 16), Items.display_name(item), HORIZONTAL_ALIGNMENT_LEFT, -1,
+				FONT_SIZE, Items.color(item))
+	var player := world.local_player()
+	if player == null or player.downed or windows.is_open():
+		return
+	var target := world.nearest_interactable(player.global_position)
+	if not target.is_empty() and not world.camera.is_position_behind(target.pos):
+		var text := Lang.t("interact." + target.kind)
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var pos := world.camera.unproject_position(target.pos + Vector3.UP * target.height) - Vector2(width / 2.0, 0)
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color.BLACK)
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("e8d9b0"))

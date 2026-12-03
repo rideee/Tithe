@@ -14,7 +14,8 @@ const PARTS: Array[String] = [
 	"Male_Peasant_Arms", "Male_Peasant_Body", "Male_Peasant_Feet", "Male_Peasant_Legs",
 	"Male_Ranger_Acc_Pauldron", "Male_Ranger_Arms", "Male_Ranger_Body",
 	"Male_Ranger_Feet_Boots", "Male_Ranger_Head_Hood", "Male_Ranger_Legs",
-	"Female_Ranger_Arms", "Female_Ranger_Body",
+	"Female_Ranger_Acc_Pauldrons", "Female_Ranger_Arms", "Female_Ranger_Body",
+	"Female_Peasant_Arms", "Female_Peasant_Body", "Female_Peasant_Feet", "Female_Peasant_Legs",
 	"Female_Ranger_Feet", "Female_Ranger_Head_Hood", "Female_Ranger_Legs",
 ]
 const NATURE_PARTS: Array[String] = [
@@ -27,7 +28,7 @@ const NATURE_PARTS: Array[String] = [
 	"Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Tall",
 ]
 const PROP_PARTS: Array[String] = [
-	"Sword_Bronze", "Axe_Bronze", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
+	"Sword_Bronze", "Axe_Bronze", "Shield_Wooden", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
 	"Anvil_Log", "WeaponStand", "Stall_Cart_Empty", "Cauldron", "Torch_Metal", "Bag", "Workbench",
 ]
 ## Photographed materials from ambientCG.

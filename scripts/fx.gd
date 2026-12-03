@@ -3,8 +3,12 @@ class_name Fx
 
 
 static func number(parent: Node3D, pos: Vector3, amount: float, color: Color) -> void:
+	text(parent, pos, str(maxi(roundi(amount), 1)), color)
+
+
+static func text(parent: Node3D, pos: Vector3, content: String, color: Color) -> void:
 	var label := Label3D.new()
-	label.text = str(maxi(roundi(amount), 1))
+	label.text = content
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 56

@@ -10,23 +10,26 @@ const MODELS := {
 	"sword": ["Sword_Bronze", 1.0, Vector3.ZERO],
 	"dagger": ["Sword_Bronze", 0.48, Vector3.ZERO],
 	"axe": ["Axe_Bronze", 1.05, Vector3(0, 0.22, 0)],
+	"shield": ["Shield_Wooden", 1.0, Vector3.ZERO],
 }
 
-static var _blade: BaseMaterial3D
+## [original material, tint] -> material
+static var _tinted: Dictionary = {}
 
 
-static func create(kind: String) -> Node3D:
+static func create(kind: String, size := 1.0, tint := Color.WHITE) -> Node3D:
 	var root := Node3D.new()
 	if MODELS.has(kind):
 		var entry: Array = MODELS[kind]
 		var model: Node3D = (load("res://assets/props/%s.gltf" % entry[0]) as PackedScene).instantiate()
-		model.scale = Vector3.ONE * float(entry[1])
+		model.scale = Vector3.ONE * float(entry[1]) * size
 		model.position = entry[2]
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			mesh.material_override = _blade_material(mesh.mesh.surface_get_material(0))
+			for surface in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(surface, _material(mesh.mesh.surface_get_material(surface), tint))
 		root.add_child(model)
 	elif kind == "bow":
-		_bow(root, 0.62, 0.16)
+		_bow(root, 0.62 * size, 0.16 * size)
 		_rod(root, Vector3(0, -0.08, 0), Vector3(0, 0.08, 0), 0.024, Color("2a1c12"))
 	elif kind == "crossbow":
 		_rod(root, Vector3(0, -0.2, 0), Vector3(0, 0.42, 0), 0.028, WOOD)
@@ -43,11 +46,14 @@ static func create(kind: String) -> Node3D:
 
 
 ## Fully metallic surfaces turn black, because the night sky has nothing to reflect.
-static func _blade_material(original: BaseMaterial3D) -> BaseMaterial3D:
-	if _blade == null:
-		_blade = original.duplicate()
-		_blade.metallic = 0.35
-	return _blade
+static func _material(original: BaseMaterial3D, tint: Color) -> BaseMaterial3D:
+	var key := [original, tint]
+	if not _tinted.has(key):
+		var copy: BaseMaterial3D = original.duplicate()
+		copy.metallic = minf(copy.metallic, 0.35)
+		copy.albedo_color = tint
+		_tinted[key] = copy
+	return _tinted[key]
 
 
 ## A curved bow along Y, bending towards the archer.

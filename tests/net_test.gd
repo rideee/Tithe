@@ -9,6 +9,8 @@ var _reason := "none"
 
 
 func _ready() -> void:
+	# Never touch the real saves of the person running the tests.
+	Save.folder = "user://test_save_%d" % OS.get_process_id()
 	super()
 	Combat.waves_enabled = false
 	Net.session_ended.connect(func(reason: String) -> void: _reason = reason)
@@ -26,6 +28,8 @@ func _ready() -> void:
 			await _expect_rejection("error.version")
 		"solo": await _solo()
 		"combat": await _combat()
+		"items": await _items()
+		"windows": await _windows(args[1])
 		"waves": await _waves()
 		"smooth": await _smooth()
 		"look": await _look(args[1])
@@ -38,7 +42,23 @@ func _ready() -> void:
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
+	Save.close()
+	_delete_folder(Save.folder)
 	get_tree().quit(1 if _failed else 0)
+
+
+func _delete_folder(path: String) -> void:
+	if not path.begins_with("user://test_save_") or not DirAccess.dir_exists_absolute(path):
+		return
+	for sub in DirAccess.get_directories_at(path):
+		_delete_folder_content(path.path_join(sub))
+	_delete_folder_content(path)
+
+
+func _delete_folder_content(path: String) -> void:
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)
 
 
 func _host() -> void:
@@ -50,6 +70,9 @@ func _host() -> void:
 	if mover == null:
 		return
 	var start := mover.global_position
+	world.loot.place(Items.create("war_axe"), Vector3(0, 0, 3), 0)
+	world.loot.place(Items.create("silver_ring"), Vector3(0, 0, 3.5), mover.id)
+	_check(world.loot.visible_items.size() == 1, "host does not see another player's loot")
 	await _until(func() -> bool: return mover.global_position.distance_to(start) > 3.0, 15.0, "host sees movement")
 	await _until(func() -> bool: return mover.dodging, 10.0, "host sees dodge")
 	await _until(func() -> bool: return world.combat.enemies[enemy_id].life < 45.0, 10.0, "host accepts a client's arrow")
@@ -66,6 +89,8 @@ func _host() -> void:
 	await _wait(3.0)
 	Input.action_release("interact")
 	_check(fallen.downed, "ordinary allies cannot revive")
+	await _until(func() -> bool: return world.loot.visible_items.is_empty(), 20.0, "shared item disappears when taken")
+	await _until(func() -> bool: return mover.equipment.has("ring"), 5.0, "host sees the ring put on by the mover")
 	await _until(func() -> bool: return Net.players.size() == 3, 15.0, "host notices a player leaving")
 	_check(world.players.size() == 3, "left player is removed")
 	await _wait(2.0)
@@ -106,6 +131,15 @@ func _mover() -> void:
 	Input.action_release("attack_secondary")
 	_check(enemy.life < before, "client's arrow wounds the enemy")
 	player.global_position = Vector3(0, 0.1, 4)
+	await _wait(0.6)
+	_check(world.loot.visible_items.size() == 2, "mover sees shared and private loot")
+	for id: int in world.loot.visible_items.keys():
+		world.loot.take(id)
+	await _until(func() -> bool: return Save.inventory.bag.size() == 2, 3.0, "both items reach the bag")
+	for entry: Dictionary in Save.inventory.bag.duplicate():
+		Save.inventory.quick_wear(entry)
+	_check(Save.inventory.equipment.has("ring"), "ring is worn")
+	_check(Save.inventory.equipment.weapon.base != "war_axe", "rogue cannot wear an axe")
 	await _wait(8.0)
 	Net.leave()
 	await _wait(0.5)
@@ -119,6 +153,7 @@ func _watcher() -> void:
 		return
 	var start := mover.global_position
 	await _until(func() -> bool: return mover.global_position.distance_to(start) > 3.0, 15.0, "client sees another client move")
+	_check(world.loot.visible_items.size() == 1, "watcher sees only the shared item")
 	if world.local_player() and Settings.player_name == "watcher":
 		await _until(func() -> bool: return world.local_player().downed, 15.0, "client sees its own fall")
 		Input.action_press("interact")
@@ -315,7 +350,7 @@ func _feet() -> void:
 		for kind: String in entry:
 			var model := CharacterModel.new()
 			add_child(model)
-			model.build(entry[kind].look)
+			model.build(Items.look(kind, Items.starting_equipment(kind)) if entry == Data.HEROES else entry[kind].look)
 			for running: bool in [false, true]:
 				var lowest := INF
 				for frame in 260:
@@ -367,6 +402,7 @@ func _tree_fade(folder: String) -> void:
 func _zoom(folder: String) -> void:
 	for hero: String in Data.HEROES:
 		Settings.hero = hero
+		Save.close()
 		Net.start_solo()
 		await _wait(0.5)
 		var player := world.local_player()
@@ -400,7 +436,7 @@ func _neck(folder: String) -> void:
 	camera.fov = 22.0
 	stage.add_child(camera)
 	camera.make_current()
-	var looks: Array = [Data.HEROES.warrior.look, Data.HEROES.rogue.look, Data.ENEMIES.thug.look,
+	var looks: Array = [Items.look("warrior", Items.starting_equipment("warrior")), Items.look("rogue", Items.starting_equipment("rogue")), Data.ENEMIES.thug.look,
 			Data.ENEMIES.knifer.look, Data.ENEMIES.crossbowman.look]
 	for i in looks.size():
 		var model := CharacterModel.new()
@@ -436,7 +472,7 @@ func _models(folder: String) -> void:
 	camera.rotation = Vector3(-0.13, PI, 0)
 	stage.add_child(camera)
 	camera.make_current()
-	var looks: Array = [Data.HEROES.warrior.look, Data.HEROES.rogue.look, Data.ENEMIES.thug.look,
+	var looks: Array = [Items.look("warrior", Items.starting_equipment("warrior")), Items.look("rogue", Items.starting_equipment("rogue")), Data.ENEMIES.thug.look,
 			Data.ENEMIES.knifer.look, Data.ENEMIES.crossbowman.look]
 	for shot: String in ["stand", "run", "strafe", "roll", "attack", "shoot", "dead"]:
 		var models: Array[CharacterModel] = []
@@ -506,6 +542,265 @@ func _smooth() -> void:
 	print("camera step %.4f m, frozen frames %d, jumps %d of %d" % [average, still, jumps, steps.size()])
 	_check(still + jumps < 10, "the world scrolls evenly")
 	_check(shake < 0.5, "hero stays still on screen")
+
+
+## Items, inventory, saving and solo loot.
+func _items() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var rarities := [0, 0, 0, 0]
+	var heroes := {}
+	for i in 6000:
+		var item := Items.roll(8, rng)
+		rarities[item.rarity] += 1
+		heroes[Items.BASES[item.base].get("hero", "any")] = true
+		var copy := Items.sanitize(JSON.parse_string(JSON.stringify(item)))
+		if copy != item:
+			_check(false, "item survives JSON: %s vs %s" % [item, copy])
+			break
+	_check(rarities[0] > rarities[1] and rarities[1] > rarities[2] and rarities[2] > rarities[3] and rarities[3] > 40, "rarities %s" % [rarities])
+	_check(heroes.size() == 3, "loot for every class drops")
+	for bad: Variant in [null, 5, {}, {"base": "nope", "rarity": 0, "level": 1}, {"base": "hood", "rarity": "x", "level": 1},
+			{"base": "hood", "rarity": 3, "level": 1}, {"base": "hood", "rarity": 0, "level": NAN}]:
+		_check(Items.sanitize(bad).is_empty(), "bad item is refused: %s" % [bad])
+	var cheat := Items.sanitize({"base": "hood", "rarity": 1, "level": 1, "known": true, "affixes": [["life", 1e12], ["x", 1], 3]})
+	_check(cheat.affixes.size() == 1 and cheat.affixes[0][1] < 1000, "absurd values are cut")
+	_check(Items.damage(Items.create("rusty_sword", 11))[0] > 28, "items grow with level")
+	for key: String in Items.BASES:
+		_check(Lang.languages.en.has("item." + key), "text for item." + key)
+	for key: String in Items.UNIQUES:
+		_check(Lang.languages.en.has("unique." + key), "text for unique." + key)
+	for key: String in Items.AFFIXES:
+		_check(Lang.languages.en.has("affix." + key) and Lang.languages.en.has("suffix." + key), "text for affix " + key)
+
+	# Two characters share one stash; everything survives a restart.
+	var first := Save.create_character("Ala", "warrior")
+	var second := Save.create_character("Ola", "rogue")
+	_check(Save.list_characters().size() == 2, "characters are listed")
+	_check(Save.open(first), "character opens")
+	var bow := Items.create("long_bow")
+	_check(Save.inventory.add(bow), "bow fits")
+	_check(not Save.inventory.quick_wear(Save.inventory.bag[0]), "warrior cannot wear a bow")
+	_check(Save.bag_to_stash(Save.inventory.bag[0]), "bow goes to the stash")
+	Save.add_gold(55)
+	for i in 30:
+		if not Save.inventory.add(Items.create("leather_jerkin")):
+			break
+	_check(Save.inventory.bag.size() == 5, "bag holds five 2x3 items, got %d" % Save.inventory.bag.size())
+	Save.inventory.take(Save.inventory.bag[0])
+	_check(Save.open(second), "second character opens")
+	_check(Save.stash.size() == 1 and Save.stash[0].base == "long_bow", "stash is shared")
+	_check(Save.stash_to_bag(Save.stash[0]), "bow leaves the stash")
+	_check(Save.inventory.quick_wear(Save.inventory.bag[0]), "rogue wears the bow")
+	_check(Save.inventory.bag.size() == 1 and Save.inventory.bag[0].item.base == "hunting_bow", "old bow is in the bag")
+	Save.open(first)
+	_check(Save.character.gold == 55 and Save.stash.is_empty(), "gold kept, stash empty")
+	_check(Save.inventory.bag.size() == 5 and Save.inventory.held.is_empty(), "item held by the mouse is not lost")
+
+	# Damaged file: the previous version is used.
+	Save.add_gold(5)
+	Save.flush()
+	Save.close()
+	var path := Save._character_path(first)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("broken")
+	file.close()
+	_check(Save.open(first) and Save.character.gold in [55, 60], "backup replaces a damaged file")
+	# Crash in the middle of a transfer: the journal finishes it.
+	Save.inventory.identify_all()
+	var before := Save.inventory.bag.size()
+	var journal := {"id": first, "character": Save._character_data(), "stash": {"items": [Items.create("silver_ring")]}}
+	journal.character.bag = journal.character.bag.slice(1)
+	Save.close()
+	Save._write(Save._journal_path(), journal)
+	Save.open(first)
+	_check(Save.inventory.bag.size() == before - 1 and Save.stash.size() == 1, "interrupted transfer is completed")
+	_check(not FileAccess.file_exists(Save._journal_path()), "journal is removed")
+	# Another running game.
+	Save.close()
+	for lock: String in [first, "stash"]:
+		var other := FileAccess.open(Save._lock_path(lock), FileAccess.WRITE)
+		other.store_string("othergame %f" % Time.get_unix_time_from_system())
+	_check(not Save.open(first), "character in use cannot be opened")
+	_check(Save.open(second) and not Save.stash_open, "stash in use stays closed")
+	_check(FileAccess.file_exists(Save._lock_path("stash")), "foreign lock is kept")
+	Save.close()
+	for lock: String in [first, "stash"]:
+		DirAccess.remove_absolute(Save._lock_path(lock))
+
+	# In the game: drops, picking up, identifying, wearing, dying.
+	Save.open(second)
+	Settings.hero = "rogue"
+	Net.start_solo()
+	await _wait(0.4)
+	var player := world.local_player()
+	var ring := Items.roll(5, rng)
+	while ring.base != "copper_ring" or ring.rarity != Items.Rarity.MAGIC or ring.affixes[0][0] != "life":
+		ring = Items.roll(5, rng)
+	world.loot.place(ring, player.global_position + Vector3(0.5, 0, 0), 1)
+	var bag := Save.inventory.bag.size()
+	_press("interact")
+	await _wait(0.4)
+	_check(Save.inventory.bag.size() == bag + 1, "F picks up an item")
+	var entry: Dictionary = Save.inventory.bag[-1]
+	_check(not Save.inventory.quick_wear(entry), "unknown ring cannot be worn")
+	for target in world.interactables:
+		if target.kind == "monk":
+			player.global_position = target.pos + Vector3(0, 0.1, 1.5)
+	await _wait(0.2)
+	_press("interact")
+	await _wait(0.4)
+	_check(entry.item.known, "monk identifies for free")
+	var life: float = player.totals.max_life
+	Save.inventory.quick_wear(entry)
+	await _wait(0.3)
+	_check(player.totals.max_life > life, "ring adds life")
+	Save.inventory.take(Save.inventory.bag[0])
+	var thrown: Dictionary = Save.inventory.held
+	Save.inventory.held = {}
+	world.loot.drop(thrown)
+	_check(world.loot.visible_items.size() == 1, "thrown item lies on the ground")
+	Save.character.gold = 100
+	world.combat.damage_player(1, 99999.0)
+	_check(Save.character.gold == 90, "death costs a tenth of the gold")
+	Net.send_request("respawn", [])
+	for i in 200:
+		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
+	_check(world.loot.visible_items.size() > 35, "enemies drop items")
+	for junk: Array in [[], [1, 2], ["x"], [NAN], [-5], [{}]]:
+		for request: String in ["take", "drop", "gear"]:
+			if request != "gear" or not junk.is_empty():
+				Net.send_request(request, junk)
+	await _wait(0.2)
+	_check(player.totals.max_life > 0.0, "junk requests do no harm")
+
+
+func _click(pos: Vector2, button: MouseButton) -> void:
+	get_viewport().warp_mouse(pos)
+	await _wait(0.1)
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = pos
+		event.global_position = pos
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _wait(0.08)
+
+
+func _press(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	var release := InputEventAction.new()
+	release.action = action
+	Input.parse_input_event.call_deferred(release)
+
+
+## Screenshots of the inventory, stash, ground items and heroes in various gear.
+func _windows(folder: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	Save.open(Save.create_character("Borzywoj", "warrior"))
+	Settings.hero = "warrior"
+	Settings.player_name = "Borzywoj"
+	Net.start_solo()
+	Save.character.gold = 1234
+	for i in 60:
+		var item := Items.roll(6, rng)
+		item.known = i % 4 != 0
+		Save.stash.append(item)
+	for i in 14:
+		var item := Items.roll(6, rng)
+		item.known = i % 3 != 0
+		Save.inventory.add(item)
+	await _wait(2.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_fire.png"))
+	var player := world.local_player()
+	player.global_position = Vector3(0, 0.1, 11)
+	for i in 9:
+		world.loot.place(Items.roll(6, rng), player.global_position + Vector3(i % 3 * 1.5 - 1.5, 0, i / 3 * 1.3 - 1.0), 1)
+	await _wait(0.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_ground.png"))
+	hud.windows.open_stash()
+	var slot := hud.windows._slot_rect("weapon")
+	get_viewport().warp_mouse(slot.get_center())
+	await _wait(0.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_stash.png"))
+	# Real clicks through the input system.
+	var inventory := Save.inventory
+	await _click(slot.get_center(), MOUSE_BUTTON_LEFT)
+	_check(inventory.held.get("base", "") == "rusty_sword" and not inventory.equipment.has("weapon"), "click takes the worn sword")
+	await _click(slot.get_center(), MOUSE_BUTTON_LEFT)
+	_check(inventory.equipment.has("weapon") and inventory.held.is_empty(), "click puts it back")
+	var stored := Save.stash.size()
+	var entry: Dictionary = inventory.bag[0]
+	var cell := hud.windows._grid_rect().position + (Vector2(entry.x, entry.y) + Vector2(0.5, 0.5)) * ItemWindows.CELL
+	await _click(cell, MOUSE_BUTTON_RIGHT)
+	_check(Save.stash.size() == stored + 1, "right click stores an item while the stash is open")
+	await _click(hud.windows._stash_cell_rect(0).get_center(), MOUSE_BUTTON_LEFT)
+	_check(Save.stash.size() == stored, "click takes it from the stash")
+	await _click(slot.get_center(), MOUSE_BUTTON_LEFT)
+	var lying := world.loot.visible_items.size()
+	await _click(Vector2(760, 730), MOUSE_BUTTON_LEFT)
+	_check(inventory.held.is_empty() and world.loot.visible_items.size() == lying + 1, "click outside throws the item away")
+	_check(player._attack_cooldown == 0.0, "clicks in windows do not attack")
+	hud.windows.close()
+	await _wait(0.2)
+	var label_id := world.loot.nearest(player.global_position, 3.5)
+	inventory.bag.clear()
+	await _click(hud.loot_labels._labels[label_id].get_center(), MOUSE_BUTTON_LEFT)
+	_check(inventory.bag.size() == 1, "click on a name picks the item up")
+	Net.leave()
+	await _wait(0.3)
+	menu._character_option.select(0)
+	menu._refresh()
+	await _wait(0.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_menu.png"))
+	await _wait(0.2)
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-30, 205, 0)
+	stage.add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("5a6068")
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color.WHITE
+	holder.environment.ambient_light_energy = 0.6
+	stage.add_child(holder)
+	var camera := Camera3D.new()
+	camera.fov = 26.0
+	stage.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 1.5, -10), Vector3(0, 1.0, 0))
+	camera.make_current()
+	var outfits := [
+		["warrior", []],
+		["warrior", ["hatchet", "wooden_shield", "iron_cap", "wool_tunic", "cloth_wraps", "linen_trousers", "worn_shoes"]],
+		["warrior", ["great_sword", "hood", "plated_jerkin", "leather_gloves", "padded_trousers", "strapped_boots"]],
+		["rogue", []],
+		["rogue", ["kitchen_knives", "hood", "wool_tunic", "cloth_wraps", "linen_trousers", "worn_shoes"]],
+		["rogue", ["stilettos", "long_bow", "iron_cap", "plated_jerkin", "leather_gloves", "padded_trousers", "strapped_boots"]],
+	]
+	for i in outfits.size():
+		var equipment := {}
+		for base: String in outfits[i][1]:
+			equipment[Items.BASES[base].slot] = Items.create(base)
+		var model := CharacterModel.new()
+		model.position.x = 3.2 - i * 1.3
+		stage.add_child(model)
+		model.build(Items.look(outfits[i][0], equipment))
+	await _wait(1.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_outfits.png"))
+	camera.look_at_from_position(Vector3(0, 2.5, 10), Vector3(0, 1.0, 0))
+	sun.rotation_degrees = Vector3(-30, 25, 0)
+	await _wait(0.3)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_outfits_back.png"))
+	stage.queue_free()
 
 
 ## Saves menu and game screenshots to a folder. Needs a real window.

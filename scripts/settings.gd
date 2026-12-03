@@ -10,6 +10,8 @@ var port := 24565
 var hero := "warrior"
 ## Blood and severed limbs.
 var gore := true
+## Id of the character played last.
+var character := ""
 
 
 func _ready() -> void:
@@ -21,6 +23,8 @@ func _ready() -> void:
 	_bind_key("pause", KEY_ESCAPE)
 	_bind_key("potion", KEY_1)
 	_bind_key("interact", KEY_F)
+	_bind_key("inventory", KEY_I)
+	_bind_key("inventory", KEY_V)
 	# LMB, RMB, Q, E, R, Z, X and C are reserved for skills.
 	_bind_mouse("attack_primary", MOUSE_BUTTON_LEFT)
 	_bind_mouse("attack_secondary", MOUSE_BUTTON_RIGHT)
@@ -32,6 +36,7 @@ func _ready() -> void:
 	hero = str(cfg.get_value("game", "hero", hero))
 	if not Data.HEROES.has(hero):
 		hero = "warrior"
+	character = str(cfg.get_value("game", "character", character))
 	gore = bool(cfg.get_value("game", "gore", gore))
 	address = str(cfg.get_value("net", "address", address))
 	port = clampi(int(cfg.get_value("net", "port", port)), 1024, 65535)
@@ -43,6 +48,7 @@ func save() -> void:
 	cfg.set_value("game", "player_name", player_name)
 	cfg.set_value("game", "hero", hero)
 	cfg.set_value("game", "gore", gore)
+	cfg.set_value("game", "character", character)
 	cfg.set_value("net", "address", address)
 	cfg.set_value("net", "port", port)
 	if cfg.save(PATH) != OK:
@@ -50,7 +56,8 @@ func save() -> void:
 
 
 func _bind_key(action: String, key: Key) -> void:
-	InputMap.add_action(action)
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 	var event := InputEventKey.new()
 	event.physical_keycode = key
 	InputMap.action_add_event(action, event)

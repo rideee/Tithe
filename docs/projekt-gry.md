@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1 i 2 działają, następny jest krok 3. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1, 2 i 3 działają, następny jest krok 4. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -43,7 +43,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 - Postać i jej imię nie mogą drgać na ekranie podczas ruchu.
 - Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
 - Domyślne klawisze: `1` mikstura, `F` interakcja, spacja unik. Lewy i prawy przycisk myszy oraz `Q`, `E`, `R`, `Z`, `X`, `C` są przeznaczone na umiejętności.
-- Zaplanowane klawisze: `I` oraz `V` ekwipunek (oba otwierają to samo okno), `M` mapa główna, `Tab` nakładka mapy. Do wdrożenia razem z ekwipunkiem i mapami.
+- `I` oraz `V` otwierają ekwipunek. Zaplanowane: `M` mapa główna, `Tab` nakładka mapy.
 - Mikstura leczenia pod jednym przyciskiem, z czasem odnowienia.
 - Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
 
@@ -259,7 +259,7 @@ Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymcza
 
 1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, sprawdzone lokalnie w 4 osoby)
 2. Walka obu klas i pierwsi wrogowie (działa, poprawione po uwagach autora, balans do oceny)
-3. Łup, ekwipunek, skrzynka i zapis
+3. Łup, ekwipunek, skrzynka i zapis (działa, czeka na ocenę autora)
 4. Poziomy, statystyki i pierwsze umiejętności
 5. Losowe mapy, obóz i handlarz
 6. Poborca, dźwięk i testy w 4 osoby

@@ -14,23 +14,58 @@ var players: Dictionary = {}
 var camera: GameCamera
 var combat: Combat
 var scenery: Scenery
+var loot: Loot
+## People and objects used with F: { kind, pos, reach, height }
+var interactables: Array[Dictionary] = []
 
 var _tree_timer := 0.0
 
 
 func _ready() -> void:
+	if Save.inventory == null:
+		Save.open_temporary(Settings.player_name, Settings.hero)
 	_build_environment()
 	_build_map()
+	_build_camp_people()
 	camera = GameCamera.new()
 	add_child(camera)
 	combat = Combat.new()
 	combat.world = self
+	loot = Loot.new()
+	loot.world = self
+	add_child(loot)
 	add_child(combat)
 	Net.player_joined.connect(_spawn)
 	Net.player_left.connect(_despawn)
 	Net.player_state.connect(_on_player_state)
 	for id: int in Net.players:
 		_spawn(id)
+	_send_gear()
+	Save.inventory.equipment_changed.connect(_send_gear)
+
+
+func _send_gear() -> void:
+	Net.send_request("gear", [Save.inventory.equipment])
+
+
+## The closest person or object that can be used from here, or {}.
+func nearest_interactable(pos: Vector3) -> Dictionary:
+	for target in interactables:
+		if target.pos.distance_to(pos) < target.reach:
+			return target
+	return {}
+
+
+func _build_camp_people() -> void:
+	interactables.append({"kind": "stash", "pos": Scenery.STASH_POSITION, "reach": 2.4, "height": 1.3})
+	var spot := Vector3(0.6, 0, -4.9)
+	var monk := CharacterModel.new()
+	monk.position = spot
+	monk.rotation.y = PI
+	add_child(monk)
+	monk.build(Data.MONK_LOOK)
+	scenery.block(spot, 0.4)
+	interactables.append({"kind": "monk", "pos": spot, "reach": 2.4, "height": 2.3})
 
 
 func local_player() -> Player:
@@ -103,6 +138,7 @@ func _spawn(id: int) -> void:
 	if player.is_local:
 		camera.target = player
 	combat.add_player(id)
+	loot.add_player(id)
 
 
 func _despawn(id: int) -> void:
@@ -110,6 +146,7 @@ func _despawn(id: int) -> void:
 		players[id].queue_free()
 		players.erase(id)
 	combat.remove_player(id)
+	loot.remove_player(id)
 
 
 func _on_player_state(id: int, pos: Vector3, yaw: float, dodging: bool) -> void:

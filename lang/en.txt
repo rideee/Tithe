@@ -28,7 +28,7 @@ error.disconnected = Connection to the host was lost.
 error.version = The host is running a different version of the game.
 error.full = The server is full.
 
-hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   1: potion   F: interact   Esc: menu
+hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   1: potion   F: interact   I: inventory   Esc: menu
 hud.life = Life
 hud.fury = Fury
 hud.focus = Focus
@@ -43,3 +43,134 @@ hud.ping = Ping: {ms} ms
 pause.resume = Resume
 pause.leave = Leave to menu
 pause.host_warning = Leaving ends the game for everyone.
+
+menu.character = Character
+menu.new_character = New character...
+menu.in_use =  - in use
+
+error.character = This character is used by another running game.
+
+slot.weapon = Weapon
+slot.offhand = Off hand
+slot.head = Head
+slot.body = Body
+slot.hands = Hands
+slot.legs = Legs
+slot.feet = Feet
+slot.amulet = Amulet
+slot.ring = Ring
+
+item.rusty_sword = Rusty Sword
+item.broad_sword = Broad Sword
+item.great_sword = Great Sword
+item.hatchet = Hatchet
+item.war_axe = War Axe
+item.wooden_shield = Wooden Shield
+item.order_shield = Order Shield
+item.kitchen_knives = Kitchen Knives
+item.daggers = Daggers
+item.stilettos = Stilettos
+item.hunting_bow = Hunting Bow
+item.long_bow = Long Bow
+item.hood = Hood
+item.iron_cap = Iron Cap
+item.linen_shirt = Linen Shirt
+item.wool_tunic = Wool Tunic
+item.leather_jerkin = Leather Jerkin
+item.plated_jerkin = Plated Jerkin
+item.cloth_wraps = Cloth Wraps
+item.leather_gloves = Leather Gloves
+item.linen_trousers = Linen Trousers
+item.padded_trousers = Padded Trousers
+item.worn_shoes = Worn Shoes
+item.strapped_boots = Strapped Boots
+item.bone_amulet = Bone Amulet
+item.silver_amulet = Silver Amulet
+item.copper_ring = Copper Ring
+item.silver_ring = Silver Ring
+item.magic_name = {base} of {suffix}
+item.damage = Damage: {min}-{max}
+item.armor = Armor: {value}
+item.unidentified = Unidentified. The monk can help.
+item.only_for = Only for: {hero}
+item.level = Item level: {value}
+item.worn = Currently worn
+item.cannot_wear = This hero cannot wear it.
+item.identify_first = It must be identified first.
+
+affix.life = {value} life
+affix.armor = {value} armor
+affix.damage = {value} damage
+affix.damage_percent = {value}% damage
+affix.crit = {value}% critical chance
+affix.crit_damage = {value}% critical damage
+affix.life_on_hit = {value} life per hit
+affix.life_regen = {value} life per second
+affix.speed = {value}% movement speed
+affix.gold = {value}% gold found
+affix.potion = {value}% potion healing
+affix.resource = {value} maximum fury or focus
+
+suffix.life = the Bear
+suffix.armor = the Wall
+suffix.damage = Iron
+suffix.damage_percent = Wrath
+suffix.crit = the Hawk
+suffix.crit_damage = the Executioner
+suffix.life_on_hit = the Leech
+suffix.life_regen = Healing
+suffix.speed = the Wind
+suffix.gold = Greed
+suffix.potion = the Herbalist
+suffix.resource = the Spirit
+
+unique.tithe_taker = Tithe Taker
+unique.widowmaker = Widowmaker
+unique.last_confession = Last Confession
+unique.poachers_pride = Poacher's Pride
+unique.penitent_hood = Penitent's Hood
+unique.gravediggers_boots = Gravedigger's Boots
+unique.broken_vow = Broken Vow
+unique.martyrs_shield = Martyr's Shield
+
+loot.gold = +{value} gold
+loot.gold_lost = -{value} gold
+loot.full = No room in the bag.
+loot.too_far = Too far away.
+
+stash.title = Shared stash ({count})
+stash.search = Search...
+stash.hint = Click: take   Wheel: scroll
+stash.sort_newest = Newest
+stash.sort_rarity = Rarity
+stash.sort_kind = Kind
+stash.sort_level = Level
+stash.in_use = Another running game is using the stash.
+
+stats.gold = Gold: {value}
+stats.life = Life: {value}
+stats.armor = Armor: {value}
+stats.crit = Critical: {value}%
+stats.primary = LMB damage: {value}
+stats.secondary = RMB damage: {value}
+
+inventory.hint = Right click: wear, or move to the stash when it is open
+
+interact.stash = F: stash
+interact.monk = F: monk, identify items
+
+monk.identified = Monk: I know these things. Identified: {count}.
+monk.nothing = Monk: Come back when you find something strange.
+
+rare.1 = Grim Tiding
+rare.2 = Ash Vow
+rare.3 = Crow's Share
+rare.4 = Cold Mercy
+rare.5 = Blood Debt
+rare.6 = Silent Bell
+rare.7 = Wolf's Hour
+rare.8 = Gallows Song
+rare.9 = Black Psalm
+rare.10 = Orphan's Curse
+rare.11 = Last Harvest
+rare.12 = Thorn Crown

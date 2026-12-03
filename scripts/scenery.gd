@@ -26,12 +26,13 @@ const PLANTS := [
 	["Bush_Common", 30, [0.45, 0.7]],
 ]
 ## Prop, position around the campfire, rotation in degrees.
+const STASH_POSITION := Vector3(-5.8, 0, 1.4)
 const CAMP := [
 	["Stall_Cart_Empty", Vector3(-4.6, 0, -4.2), 45.0],
 	["Workbench", Vector3(4.9, 0, -3.9), -50.0],
 	["Anvil_Log", Vector3(5.4, 0, -1.9), 20.0],
 	["WeaponStand", Vector3(3.2, 0, -5.4), -20.0],
-	["Chest_Wood", Vector3(-5.8, 0, 1.4), 80.0],
+	["Chest_Wood", STASH_POSITION, 80.0],
 	["Crate_Wooden", Vector3(-5.6, 0, -1.6), 15.0],
 	["Barrel", Vector3(-6.1, 0, -0.6), 0.0],
 	["Barrel", Vector3(6.1, 0, -3.0), 0.0],
@@ -176,7 +177,7 @@ func _campfire() -> void:
 		add_child(piece)
 	var flames := CPUParticles3D.new()
 	flames.position.y = 0.25
-	flames.amount = 40
+	flames.amount = 55
 	flames.lifetime = 0.8
 	flames.preprocess = 1.0
 	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -191,7 +192,7 @@ func _campfire() -> void:
 	shrink.add_point(Vector2(1, 0))
 	flames.scale_amount_curve = shrink
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color("ffd27a"), Color("d8380a")])
+	fade.colors = PackedColorArray([Color("ffc45e"), Color("c22a04")])
 	flames.color_ramp = fade
 	var drop := SphereMesh.new()
 	drop.radius = 0.13
@@ -201,22 +202,33 @@ func _campfire() -> void:
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.vertex_color_use_as_albedo = true
-	glow.albedo_color = Color(2.2, 1.7, 1.4)
+	glow.albedo_color = Color(3.0, 1.5, 0.6)
 	drop.material = glow
 	flames.mesh = drop
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flames)
-	var light := OmniLight3D.new()
-	light.position.y = 1.6
-	light.light_color = Color("ff9a4a")
-	light.light_energy = 5.0
-	light.omni_range = 14.0
-	light.shadow_enabled = true
-	add_child(light)
-	var flicker := light.create_tween().set_loops()
-	flicker.tween_property(light, "light_energy", 4.3, 0.35)
-	flicker.tween_property(light, "light_energy", 5.2, 0.25)
-	flicker.tween_property(light, "light_energy", 4.7, 0.3)
+	add_child(FireLight.new())
+	var sparks := CPUParticles3D.new()
+	sparks.position.y = 0.6
+	sparks.amount = 14
+	sparks.lifetime = 1.6
+	sparks.direction = Vector3.UP
+	sparks.spread = 25.0
+	sparks.gravity = Vector3(0.2, 0.6, 0)
+	sparks.initial_velocity_min = 0.8
+	sparks.initial_velocity_max = 2.0
+	var spark := SphereMesh.new()
+	spark.radius = 0.014
+	spark.height = 0.028
+	spark.radial_segments = 4
+	spark.rings = 2
+	var hot := StandardMaterial3D.new()
+	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hot.albedo_color = Color(5.0, 1.8, 0.4)
+	spark.material = hot
+	sparks.mesh = spark
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sparks)
 	_solid_cylinder(Vector3.ZERO, 0.85)
 
 
@@ -339,6 +351,10 @@ static func _bounds(model: Node3D) -> AABB:
 		var box := to_model * mesh.mesh.get_aabb()
 		result = box if result.size == Vector3.ZERO else result.merge(box)
 	return result
+
+
+func block(pos: Vector3, radius: float) -> void:
+	_solid_cylinder(pos, radius)
 
 
 func _solid_cylinder(pos: Vector3, radius: float) -> void:

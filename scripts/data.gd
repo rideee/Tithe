@@ -4,27 +4,27 @@ class_name Data
 const HEROES := {
 	"warrior": {
 		"life": 140.0, "speed": 6.0, "resource": "fury", "max_resource": 100.0,
-		"look": {"female": false, "weapon": "sword", "idle": "Sword_Idle", "scale": 1.06,
-			"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted", "Hair_Beard"]},
+		"look": {"female": false, "weapon": "worn", "idle": "Sword_Idle", "scale": 1.06,
+			"hair_parts": ["Hair_SimpleParted", "Hair_Beard"], "covered_hair": ["Hair_Beard"]},
 		"primary": {
-			"type": "melee", "damage": [14, 20], "range": 2.4, "arc": 120.0,
+			"type": "melee", "weapon": "weapon", "power": 1.0, "range": 2.4, "arc": 120.0,
 			"windup": 0.12, "cooldown": 0.5, "cost": 0.0, "gain": 8.0, "knockback": 2.5,
 		},
 		"secondary": {
-			"type": "melee", "damage": [40, 55], "range": 2.8, "arc": 70.0,
+			"type": "melee", "weapon": "weapon", "power": 2.8, "range": 2.8, "arc": 70.0,
 			"windup": 0.28, "cooldown": 0.8, "cost": 30.0, "gain": 0.0, "knockback": 8.0,
 		},
 	},
 	"rogue": {
 		"life": 90.0, "speed": 6.4, "resource": "focus", "max_resource": 100.0,
-		"look": {"female": true, "weapon": "daggers_bow", "hair": Color("5a2f1e"), "tint": Color(0.8, 0.8, 0.8),
-			"parts": ["Female_Ranger_Body", "Female_Ranger_Legs", "Female_Ranger_Arms", "Female_Ranger_Feet", "Hair_Long"]},
+		"look": {"female": true, "weapon": "worn", "hair": Color("5a2f1e"),
+			"hair_parts": ["Hair_Long"], "covered_hair": ["Hair_Long"]},
 		"primary": {
-			"type": "melee", "damage": [8, 12], "range": 1.9, "arc": 100.0,
+			"type": "melee", "weapon": "weapon", "power": 1.0, "range": 1.9, "arc": 100.0,
 			"windup": 0.06, "cooldown": 0.28, "cost": 0.0, "gain": 0.0, "knockback": 1.0,
 		},
 		"secondary": {
-			"type": "arrow", "damage": [16, 22], "speed": 22.0, "range": 20.0,
+			"type": "arrow", "weapon": "offhand", "power": 1.0, "speed": 22.0, "range": 20.0,
 			"windup": 0.15, "cooldown": 0.55, "cost": 14.0, "gain": 0.0, "knockback": 2.0,
 		},
 	},
@@ -51,6 +51,11 @@ const ENEMIES := {
 	},
 }
 
+const MONK_LOOK := {"female": false, "weapon": "none", "hair": Color("6a645c"), "tint": Color(0.3, 0.24, 0.2),
+	"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Peasant_Feet", "Male_Ranger_Head_Hood", "Hair_Beard"]}
+
+const BASE_CRIT := 5.0
+const BASE_CRIT_DAMAGE := 50.0
 const FOCUS_REGEN := 16.0
 const FURY_DECAY := 4.0
 const FURY_HOLD := 4.0

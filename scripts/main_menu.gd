@@ -2,6 +2,9 @@ class_name MainMenu
 extends Control
 ## Title screen: solo, host, join, name and language.
 
+var _character_option: OptionButton
+## Only shown while creating a new character.
+var _new_fields: VBoxContainer
 var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _port_edit: SpinBox
@@ -41,19 +44,26 @@ func _ready() -> void:
 	_form = VBoxContainer.new()
 	_form.add_theme_constant_override("separation", 10)
 	column.add_child(_form)
-	_label(_form, "menu.name")
+	_label(_form, "menu.character")
+	_character_option = OptionButton.new()
+	_character_option.item_selected.connect(func(_index: int) -> void: _refresh())
+	_form.add_child(_character_option)
+	_new_fields = VBoxContainer.new()
+	_new_fields.add_theme_constant_override("separation", 10)
+	_form.add_child(_new_fields)
+	_label(_new_fields, "menu.name")
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = 16
-	_name_edit.text = Settings.player_name
-	_form.add_child(_name_edit)
-	_label(_form, "menu.hero")
+	_new_fields.add_child(_name_edit)
+	_label(_new_fields, "menu.hero")
 	_hero_option = OptionButton.new()
 	for hero: String in Data.HEROES:
 		_hero_option.add_item(hero)
 		_hero_option.set_item_metadata(_hero_option.item_count - 1, hero)
 		if hero == Settings.hero:
 			_hero_option.select(_hero_option.item_count - 1)
-	_form.add_child(_hero_option)
+	_new_fields.add_child(_hero_option)
+	_list_characters()
 	_label(_form, "menu.port")
 	_port_edit = SpinBox.new()
 	_port_edit.min_value = 1024
@@ -103,26 +113,48 @@ func _ready() -> void:
 func show_result(reason_key: String) -> void:
 	_form.show()
 	_cancel.hide()
+	_list_characters()
 	_set_status(reason_key)
 
 
+## Saved characters, followed by the entry for creating a new one.
+func _list_characters() -> void:
+	_character_option.clear()
+	for saved in Save.list_characters():
+		var index := _character_option.item_count
+		_character_option.add_item(saved.name)
+		_character_option.set_item_metadata(index, saved)
+		_character_option.set_item_disabled(index, saved.in_use)
+		if saved.id == Settings.character and not saved.in_use:
+			_character_option.select(index)
+	_character_option.add_item("+")
+	_character_option.set_item_metadata(_character_option.item_count - 1, {})
+	var chosen := _character_option.selected
+	if chosen < 0 or _character_option.is_item_disabled(chosen):
+		_character_option.select(_character_option.item_count - 1)
+
+
 func _on_solo() -> void:
-	_store()
-	Net.start_solo()
+	if _store():
+		Net.start_solo()
 
 
 func _on_host() -> void:
-	_store()
+	if not _store():
+		return
 	if Net.host(Settings.port) != OK:
+		Save.close()
 		_set_status("error.host", {"port": Settings.port})
 
 
 func _on_join() -> void:
-	_store()
-	if not Settings.address.is_valid_ip_address():
+	if not _address_edit.text.strip_edges().is_valid_ip_address():
 		_set_status("error.address")
 		return
+	if not _store():
+		return
 	if Net.join(Settings.address, Settings.port) != OK:
+		Save.close()
 		_set_status("error.connect")
 		return
 	_form.hide()
@@ -130,15 +162,27 @@ func _on_join() -> void:
 	_set_status("menu.connecting", {"address": Settings.address})
 
 
-func _store() -> void:
+## Saves the form and opens the chosen character. False when it is in use.
+func _store() -> bool:
 	_port_edit.apply()
-	Settings.player_name = Net.clean_name(_name_edit.text)
-	if Settings.player_name.is_empty():
-		Settings.player_name = Lang.t("menu.default_name")
-	Settings.hero = _hero_option.get_selected_metadata()
+	var chosen: Dictionary = _character_option.get_selected_metadata()
+	if chosen.is_empty():
+		var new_name := Net.clean_name(_name_edit.text)
+		if new_name.is_empty():
+			new_name = Lang.t("menu.default_name")
+		Settings.character = Save.create_character(new_name, _hero_option.get_selected_metadata())
+	else:
+		Settings.character = chosen.id
+	if not Save.open(Settings.character):
+		_list_characters()
+		_set_status("error.character")
+		return false
+	Settings.player_name = Save.character.name
+	Settings.hero = Save.character.hero
 	Settings.address = _address_edit.text.strip_edges()
 	Settings.port = int(_port_edit.value)
 	Settings.save()
+	return true
 
 
 func _set_status(key: String, args := {}) -> void:
@@ -152,6 +196,14 @@ func _refresh() -> void:
 		control.set("text", Lang.t(_texts[control]))
 	for i in _hero_option.item_count:
 		_hero_option.set_item_text(i, Lang.t("hero." + str(_hero_option.get_item_metadata(i))))
+	for i in _character_option.item_count:
+		var saved: Dictionary = _character_option.get_item_metadata(i)
+		if saved.is_empty():
+			_character_option.set_item_text(i, Lang.t("menu.new_character"))
+		else:
+			_character_option.set_item_text(i, "%s (%s)%s" % [saved.name, Lang.t("hero." + saved.hero),
+					Lang.t("menu.in_use") if saved.in_use else ""])
+	_new_fields.visible = _character_option.get_selected_metadata() == {}
 	_name_edit.placeholder_text = Lang.t("menu.default_name")
 	_status.text = "" if _status_key.is_empty() else Lang.t(_status_key, _status_args)
 

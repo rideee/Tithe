@@ -3,6 +3,8 @@ extends CanvasLayer
 ## In-game overlay and the Esc menu. The game keeps running behind the menu.
 
 var world: World
+var windows: ItemWindows
+var loot_labels: LootOverlay
 
 var _info: Label
 var _life: ProgressBar
@@ -25,6 +27,11 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(overlay)
+	loot_labels = LootOverlay.new()
+	loot_labels.world = world
+	loot_labels.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loot_labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(loot_labels)
 	_info = Label.new()
 	_info.position = Vector2(20, 16)
 	_outline(_info)
@@ -58,6 +65,11 @@ func _ready() -> void:
 	_downed.hide()
 	root.add_child(_downed)
 
+	windows = ItemWindows.new()
+	windows.world = world
+	root.add_child(windows)
+	loot_labels.windows = windows
+
 	_pause = ColorRect.new()
 	_pause.color = Color(0, 0, 0, 0.6)
 	_pause.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -76,6 +88,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	# The session may have ended earlier in this frame.
+	if not Net.active:
+		return
 	var lines: PackedStringArray = []
 	if Net.online:
 		lines.append(Lang.t("hud.players", {"count": Net.players.size(), "max": Net.MAX_PLAYERS}))
@@ -87,23 +102,36 @@ func _process(_delta: float) -> void:
 	_info.text = "\n".join(lines)
 	var player := world.local_player()
 	if player:
-		_life.value = player.life / float(player.stats.life)
-		_resource.value = player.resource / float(player.stats.max_resource)
+		_life.value = player.life / float(player.totals.max_life)
+		_resource.value = player.resource / float(player.totals.max_resource)
 		_potion.value = 1.0 - player.potion_cooldown / Data.POTION_COOLDOWN
 		_dodge.value = 1.0 - player.dodge_cooldown / Player.DODGE_COOLDOWN
 		_downed.visible = player.downed
+		# A click that began on a window or item name never attacks, even if that
+		# window or name is gone before the button is released. An attack that is
+		# already going on is not interrupted by names under the mouse.
+		var pressed := Input.is_action_pressed("attack_primary") or Input.is_action_pressed("attack_secondary")
+		if not pressed:
+			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse()
+		player.input_enabled = not _pause.visible and not windows.is_typing()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
-		_toggle_pause()
+		if windows.is_open():
+			windows.close()
+		else:
+			_toggle_pause()
+	elif _pause.visible:
+		return
+	elif event.is_action_pressed("inventory"):
+		windows.toggle_inventory()
+	elif event.is_action_pressed("interact") and not world.local_player().downed:
+		loot_labels.interact()
 
 
 func _toggle_pause() -> void:
 	_pause.visible = not _pause.visible
-	var player := world.local_player()
-	if player:
-		player.input_enabled = not _pause.visible
 
 
 func _lan_addresses() -> String:

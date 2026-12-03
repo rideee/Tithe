@@ -1,0 +1,141 @@
+class_name Loot
+extends Node3D
+## Items on the ground. The host rolls and owns them. Drops from enemies are
+## private to one player; items thrown away by players are visible to everyone.
+
+const ITEM_CHANCE := 0.3
+const GOLD_CHANCE := 0.35
+const TAKE_RANGE := 4.0
+const MAX_PER_OWNER := 120
+const GOLD_LOST_ON_DEATH := 0.1
+
+var world: World
+## What this machine can see: id -> { item, node }
+var visible_items: Dictionary = {}
+
+## Host only: id -> { item, pos, owner }, owner 0 = everyone.
+var _ground: Dictionary = {}
+var _next_id := 1
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	Net.event_received.connect(_on_event)
+	Net.request_received.connect(_on_request)
+
+
+## Host: rolls separate loot for every player.
+func drop_from_enemy(pos: Vector3, level: int) -> void:
+	for id: int in Net.players:
+		if _rng.randf() < GOLD_CHANCE:
+			var found: float = world.combat.totals_of(id).gold
+			var amount := roundi(_rng.randi_range(3, 12) * Items.growth(level) * (1.0 + found / 100.0))
+			Net.send_event_private(id, "gold", [amount, pos])
+		if _rng.randf() < ITEM_CHANCE:
+			place(Items.roll(level, _rng), pos + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)), id)
+
+
+## Host: puts an item on the ground for one player, or for everyone (owner 0).
+func place(item: Dictionary, pos: Vector3, owner_id: int) -> int:
+	var same := _ground.keys().filter(func(key: int) -> bool: return _ground[key].owner == owner_id)
+	if same.size() >= MAX_PER_OWNER:
+		_remove(same[0], 0)
+	var id := _next_id
+	_next_id += 1
+	_ground[id] = {"item": item, "pos": Vector3(pos.x, 0.05, pos.z), "owner": owner_id}
+	_announce(id, owner_id)
+	return id
+
+
+func add_player(id: int) -> void:
+	if Net.is_host() and id != Net.my_id():
+		for ground_id: int in _ground:
+			if _ground[ground_id].owner == 0:
+				Net.send_event_private(id, "ground_add", [ground_id, _ground[ground_id].item, _ground[ground_id].pos])
+
+
+func remove_player(id: int) -> void:
+	for ground_id: int in _ground.keys():
+		if _ground[ground_id].owner == id:
+			_ground.erase(ground_id)
+
+
+## Closest visible item within reach of a position, or 0.
+func nearest(pos: Vector3, reach: float) -> int:
+	var best := 0
+	var best_distance := reach
+	for id: int in visible_items:
+		var distance: float = visible_items[id].node.global_position.distance_to(pos)
+		if distance < best_distance:
+			best = id
+			best_distance = distance
+	return best
+
+
+## Asks the host for an item. Returns false when the bag has no room.
+func take(id: int) -> bool:
+	if not visible_items.has(id):
+		return true
+	if not Save.inventory.has_space(visible_items[id].item):
+		return false
+	Net.send_request("take", [id])
+	return true
+
+
+func drop(item: Dictionary) -> void:
+	Net.send_request("drop", [item])
+
+
+func _announce(id: int, owner_id: int) -> void:
+	var entry: Dictionary = _ground[id]
+	if owner_id == 0:
+		Net.send_event("ground_add", [id, entry.item, entry.pos])
+	else:
+		Net.send_event_private(owner_id, "ground_add", [id, entry.item, entry.pos])
+
+
+func _remove(id: int, taker: int) -> void:
+	var entry: Dictionary = _ground[id]
+	_ground.erase(id)
+	if entry.owner == 0:
+		Net.send_event("ground_remove", [id, taker])
+	else:
+		Net.send_event_private(entry.owner, "ground_remove", [id, taker])
+
+
+func _on_request(id: int, request: String, args: Array) -> void:
+	if not world.players.has(id) or args.size() != 1:
+		return
+	var player: Player = world.players[id]
+	match request:
+		"take":
+			if args[0] is int and _ground.has(args[0]):
+				var entry: Dictionary = _ground[args[0]]
+				if entry.owner in [0, id] and player.sim_position.distance_to(entry.pos) < TAKE_RANGE + 1.5 and not player.downed:
+					_remove(args[0], id)
+		"drop":
+			var item := Items.sanitize(args[0])
+			if not item.is_empty():
+				place(item, player.sim_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), 0)
+
+
+func _on_event(event: String, args: Array) -> void:
+	match event:
+		"ground_add":
+			var node := ItemModel.on_ground(args[1])
+			node.position = args[2]
+			add_child(node)
+			visible_items[args[0]] = {"item": args[1], "node": node}
+		"ground_remove":
+			if not visible_items.has(args[0]):
+				return
+			var item: Dictionary = visible_items[args[0]].item
+			visible_items[args[0]].node.queue_free()
+			visible_items.erase(args[0])
+			# The bag may have filled up while the request was travelling.
+			if args[1] == Net.my_id() and not Save.inventory.add(item):
+				drop(item)
+		"gold":
+			Save.add_gold(args[0])
+			Fx.text(self, args[1] + Vector3.UP, Lang.t("loot.gold", {"value": args[0]}), Color("e3c04f"))

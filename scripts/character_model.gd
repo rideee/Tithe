@@ -18,6 +18,9 @@ const NECK_DEPTH := 0.13
 ## Hair below this height (in the model file) is stretched into long hair.
 const HAIR_STRETCH_FROM := 1.62
 const HAIR_STRETCH := 2.6
+const SHIELD_OFFSET := Vector3(0, 0.14, -0.09)
+const SHIELD_ROTATION := Vector3(0, PI, 0)
+const CAP_OFFSET := Vector3(0, 0.128, 0.012)
 const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
 
 ## Meshes cut out of larger ones, shared by all characters.
@@ -48,8 +51,14 @@ func build(look: Dictionary) -> void:
 	_rig.rotation.y = PI
 	_rig.scale = Vector3.ONE * float(look.get("scale", 1.0))
 	add_child(_rig)
-	for part: String in look.parts:
-		var color: Color = look.get("hair", Color("4a3524")) if part.begins_with("Hair") 				else look.get("tint", Color.WHITE)
+	for entry: Variant in look.parts:
+		# Worn clothes come as [part, colour], everything else as a name.
+		var part: String = entry[0] if entry is Array else entry
+		var color: Color = look.get("tint", Color.WHITE)
+		if entry is Array:
+			color = entry[1]
+		elif part.begins_with("Hair"):
+			color = look.get("hair", Color("4a3524"))
 		_add_part(part, color, false)
 	_add_part("Superhero_Female_FullBody" if look.female else "Superhero_Male_FullBody",
 			look.get("hair", Color("4a3524")), true)
@@ -58,7 +67,17 @@ func build(look: Dictionary) -> void:
 	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_pose = PoseModifier.new()
 	_skeleton.add_child(_pose)
-	_add_weapons(look.weapon)
+	if look.weapon == "worn":
+		_add_worn_weapons(look)
+	else:
+		_add_weapons(look.weapon)
+	if look.get("cap", false):
+		var attachment := BoneAttachment3D.new()
+		attachment.bone_name = "Head"
+		_skeleton.add_child(attachment)
+		var cap := ItemModel.cap(look.cap_tint)
+		cap.position = CAP_OFFSET
+		attachment.add_child(cap)
 	_build_animation_tree(look.get("idle", "Idle_Loop"))
 
 
@@ -207,7 +226,7 @@ func _add_part(part: String, tint: Color, head_only: bool) -> void:
 		_skeleton.add_child(instance)
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
-		_dress(instance, tint)
+		dress(instance, tint)
 	scene.free()
 
 
@@ -240,7 +259,7 @@ static func _longer_hair(original: Mesh) -> Mesh:
 
 
 ## Clothes get the cloth shader, hair only a colour.
-func _dress(instance: MeshInstance3D, tint: Color) -> void:
+static func dress(instance: MeshInstance3D, tint: Color) -> void:
 	for surface in instance.mesh.get_surface_count():
 		var material := instance.mesh.surface_get_material(surface) as BaseMaterial3D
 		# Skin and eyes keep their colour.
@@ -274,6 +293,8 @@ func _add_weapons(weapon: String) -> void:
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
 			_ranged_weapon = _hold("hand_l", "bow")
 			_ranged_weapon.hide()
+		"none":
+			pass
 		"crossbow":
 			_ranged_weapon = _hold("hand_r", "crossbow")
 			# A crossbow points along the fingers instead of across the palm.
@@ -284,11 +305,29 @@ func _add_weapons(weapon: String) -> void:
 			_melee_weapons = [_hold("hand_r", weapon)]
 
 
-func _hold(bone: String, kind: String) -> Node3D:
+func _add_worn_weapons(look: Dictionary) -> void:
+	if look.has("weapon_model"):
+		var model: Array = look.weapon_model
+		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2])]
+		if model[0] == "dagger":
+			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2]))
+	if look.has("offhand_model"):
+		var model: Array = look.offhand_model
+		var offhand := _hold("hand_l" if model[0] == "bow" else "lowerarm_l", model[0], model[1], model[2])
+		if model[0] == "bow":
+			_ranged_weapon = offhand
+			_ranged_weapon.visible = _melee_weapons.is_empty()
+		else:
+			# Strapped to the outside of the forearm.
+			offhand.position = SHIELD_OFFSET
+			offhand.rotation = SHIELD_ROTATION
+
+
+func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE) -> Node3D:
 	var attachment := BoneAttachment3D.new()
 	attachment.bone_name = bone
 	_skeleton.add_child(attachment)
-	var weapon := WeaponMesh.create(kind)
+	var weapon := WeaponMesh.create(kind, size, tint)
 	weapon.position = Vector3(0, 0.08, 0.0)
 	weapon.rotation.x = PI / 2
 	attachment.add_child(weapon)

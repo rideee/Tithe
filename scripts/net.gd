@@ -126,6 +126,14 @@ func send_event_to(id: int, event: String, args: Array, reliable := true) -> voi
 		_fast_event.rpc_id(id, event, args)
 
 
+## Host only: tells exactly one player, who may be the host.
+func send_event_private(id: int, event: String, args: Array) -> void:
+	if id == 1:
+		event_received.emit(event, args)
+	elif players.has(id):
+		send_event_to(id, event, args)
+
+
 func send_request(request: String, args: Array) -> void:
 	if not active:
 		return

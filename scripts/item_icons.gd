@@ -1,0 +1,69 @@
+class_name ItemIcons
+extends Node
+## Renders every item model once into a small picture for the inventory.
+
+const PIXELS_PER_CELL := 64
+
+## base -> Texture2D, kept for the whole run of the game.
+static var _icons: Dictionary = {}
+
+
+## Picture of an item base, or null while it is not ready yet.
+static func get_icon(base: String) -> Texture2D:
+	return _icons.get(base)
+
+
+func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for base: String in Items.BASES:
+		if not _icons.has(base):
+			await _render(base)
+			if not is_inside_tree():
+				return
+
+
+func _render(base: String) -> void:
+	var size: Array = Items.BASES[base].size
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(size[0], size[1]) * PIXELS_PER_CELL
+	viewport.transparent_bg = true
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(viewport)
+	var model := ItemModel.create(base)
+	viewport.add_child(model)
+	var bounds := Scenery._bounds(model)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	# Clothes are viewed from the front, weapons from their flat side.
+	var direction := Vector3(0.25, 0.15, 1.0).normalized()
+	if Items.BASES[base].get("model", [""])[0] == "bow":
+		direction = Vector3(1.0, 0.1, 0.1).normalized()
+	var half := Vector2(maxf(bounds.size.x, bounds.size.z * 0.6), bounds.size.y) * 1.12
+	if Items.BASES[base].get("model", [""])[0] == "bow":
+		half.x = bounds.size.z * 1.2
+	camera.size = maxf(half.y, half.x * size[1] / size[0])
+	viewport.add_child(camera)
+	camera.look_at_from_position(bounds.get_center() + direction * 5.0, bounds.get_center())
+	if Items.BASES[base].slot == "hands":
+		# Sleeves are modelled with spread arms: show one hand, pointing up.
+		var hand := Vector3(0.62, bounds.get_center().y, bounds.get_center().z)
+		camera.size = 0.5
+		camera.look_at_from_position(hand + Vector3(0, 2, 3), hand, Vector3.RIGHT)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 25, 0)
+	sun.light_energy = 1.3
+	viewport.add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_CLEAR_COLOR
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color("b8c0d0")
+	holder.environment.ambient_light_energy = 0.55
+	viewport.add_child(holder)
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(viewport):
+		_icons[base] = ImageTexture.create_from_image(viewport.get_texture().get_image())
+		viewport.queue_free()

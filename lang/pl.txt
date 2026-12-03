@@ -28,7 +28,7 @@ error.disconnected = Utracono połączenie z hostem.
 error.version = Host używa innej wersji gry.
 error.full = Serwer jest pełny.
 
-hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   1: mikstura   F: interakcja   Esc: menu
+hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   1: mikstura   F: interakcja   I: ekwipunek   Esc: menu
 hud.life = Życie
 hud.fury = Furia
 hud.focus = Skupienie
@@ -43,3 +43,134 @@ hud.ping = Ping: {ms} ms
 pause.resume = Wróć do gry
 pause.leave = Wyjdź do menu
 pause.host_warning = Wyjście kończy grę wszystkim graczom.
+
+menu.character = Postać
+menu.new_character = Nowa postać...
+menu.in_use =  - w użyciu
+
+error.character = Tej postaci używa inna uruchomiona gra.
+
+slot.weapon = Broń
+slot.offhand = Druga broń
+slot.head = Głowa
+slot.body = Tułów
+slot.hands = Dłonie
+slot.legs = Nogi
+slot.feet = Stopy
+slot.amulet = Amulet
+slot.ring = Pierścień
+
+item.rusty_sword = Zardzewiały miecz
+item.broad_sword = Szeroki miecz
+item.great_sword = Wielki miecz
+item.hatchet = Toporek
+item.war_axe = Topór bojowy
+item.wooden_shield = Drewniana tarcza
+item.order_shield = Tarcza zakonna
+item.kitchen_knives = Noże kuchenne
+item.daggers = Sztylety
+item.stilettos = Stylety
+item.hunting_bow = Łuk myśliwski
+item.long_bow = Długi łuk
+item.hood = Kaptur
+item.iron_cap = Żelazny hełm
+item.linen_shirt = Lniana koszula
+item.wool_tunic = Wełniana tunika
+item.leather_jerkin = Skórzany kaftan
+item.plated_jerkin = Kaftan z naramiennikami
+item.cloth_wraps = Płócienne rękawy
+item.leather_gloves = Skórzane rękawice
+item.linen_trousers = Lniane spodnie
+item.padded_trousers = Pikowane spodnie
+item.worn_shoes = Znoszone buty
+item.strapped_boots = Buty z klamrami
+item.bone_amulet = Kościany amulet
+item.silver_amulet = Srebrny amulet
+item.copper_ring = Miedziany pierścień
+item.silver_ring = Srebrny pierścień
+item.magic_name = {base} {suffix}
+item.damage = Obrażenia: {min}-{max}
+item.armor = Pancerz: {value}
+item.unidentified = Niezidentyfikowane. Mnich może pomóc.
+item.only_for = Tylko dla: {hero}
+item.level = Poziom przedmiotu: {value}
+item.worn = Obecnie założone
+item.cannot_wear = Ta postać nie może tego założyć.
+item.identify_first = Najpierw trzeba to zidentyfikować.
+
+affix.life = {value} do życia
+affix.armor = {value} do pancerza
+affix.damage = {value} do obrażeń
+affix.damage_percent = {value}% obrażeń
+affix.crit = {value}% szansy na krytyk
+affix.crit_damage = {value}% obrażeń krytycznych
+affix.life_on_hit = {value} życia za trafienie
+affix.life_regen = {value} życia na sekundę
+affix.speed = {value}% szybkości ruchu
+affix.gold = {value}% znajdowanego złota
+affix.potion = {value}% leczenia mikstur
+affix.resource = {value} do limitu furii lub skupienia
+
+suffix.life = Niedźwiedzia
+suffix.armor = Muru
+suffix.damage = Żelaza
+suffix.damage_percent = Gniewu
+suffix.crit = Jastrzębia
+suffix.crit_damage = Kata
+suffix.life_on_hit = Pijawki
+suffix.life_regen = Uzdrowienia
+suffix.speed = Wiatru
+suffix.gold = Chciwości
+suffix.potion = Zielarza
+suffix.resource = Ducha
+
+unique.tithe_taker = Poborca Dziesięciny
+unique.widowmaker = Sprawca Wdów
+unique.last_confession = Ostatnia Spowiedź
+unique.poachers_pride = Duma Kłusownika
+unique.penitent_hood = Kaptur Pokutnika
+unique.gravediggers_boots = Buty Grabarza
+unique.broken_vow = Złamane Śluby
+unique.martyrs_shield = Tarcza Męczennika
+
+loot.gold = +{value} złota
+loot.gold_lost = -{value} złota
+loot.full = Brak miejsca w plecaku.
+loot.too_far = Za daleko.
+
+stash.title = Wspólna skrzynka ({count})
+stash.search = Szukaj...
+stash.hint = Kliknięcie: weź   Kółko: przewijanie
+stash.sort_newest = Najnowsze
+stash.sort_rarity = Rzadkość
+stash.sort_kind = Rodzaj
+stash.sort_level = Poziom
+stash.in_use = Skrzynki używa inna uruchomiona gra.
+
+stats.gold = Złoto: {value}
+stats.life = Życie: {value}
+stats.armor = Pancerz: {value}
+stats.crit = Krytyk: {value}%
+stats.primary = Obrażenia LPM: {value}
+stats.secondary = Obrażenia PPM: {value}
+
+inventory.hint = PPM: załóż albo odłóż do otwartej skrzynki
+
+interact.stash = F: skrzynka
+interact.monk = F: mnich, identyfikacja
+
+monk.identified = Mnich: Znam te rzeczy. Zidentyfikowano: {count}.
+monk.nothing = Mnich: Wróć, gdy znajdziesz coś niezwykłego.
+
+rare.1 = Ponura Wieść
+rare.2 = Popielne Śluby
+rare.3 = Krucza Dola
+rare.4 = Zimna Łaska
+rare.5 = Dług Krwi
+rare.6 = Milczący Dzwon
+rare.7 = Wilcza Godzina
+rare.8 = Pieśń Szubienicy
+rare.9 = Czarny Psalm
+rare.10 = Klątwa Sierot
+rare.11 = Ostatnie Żniwo
+rare.12 = Cierniowa Korona

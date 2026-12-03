@@ -18,6 +18,11 @@ var id := 1
 var hero := "warrior"
 var stats: Dictionary
 var is_local := false
+## slot -> item, and everything calculated from it.
+var equipment: Dictionary = {}
+var totals: Dictionary = {}
+## Set by the HUD while the mouse is busy with windows or item names.
+var mouse_blocked := false
 var input_enabled := true
 var dodge_cooldown := 0.0
 var dodging := false
@@ -52,7 +57,9 @@ func setup(player_id: int, info: Dictionary, local: bool) -> void:
 	id = player_id
 	hero = info.hero
 	stats = Data.HEROES[hero]
-	life = stats.life
+	equipment = Items.starting_equipment(hero)
+	totals = Items.totals(hero, equipment)
+	life = totals.max_life
 	is_local = local
 	name = "Player%d" % player_id
 	_build(info.name, COLORS[int(info.slot) % COLORS.size()])
@@ -78,6 +85,24 @@ func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: f
 	if downed != is_downed:
 		downed = is_downed
 		_model.set_fallen(downed)
+
+
+## Changes clothes, weapons and the numbers that come from them.
+func wear(new_equipment: Dictionary) -> void:
+	var old_look := Items.look(hero, equipment)
+	equipment = new_equipment
+	totals = Items.totals(hero, equipment)
+	var look := Items.look(hero, equipment)
+	if look == old_look:
+		return
+	var yaw := _model.rotation.y
+	_model.queue_free()
+	_model = CharacterModel.new()
+	_visual.add_child(_model)
+	_model.build(look)
+	_model.rotation.y = yaw
+	if downed:
+		_model.set_fallen(true)
 
 
 func teleport(pos: Vector3) -> void:
@@ -152,11 +177,12 @@ func _handle_actions() -> void:
 		return
 	if Input.is_action_just_pressed("potion") and potion_cooldown <= 0.0:
 		Net.send_request("potion", [])
-	if dodging or _attack_cooldown > 0.0:
+	if dodging or _attack_cooldown > 0.0 or mouse_blocked:
 		return
 	for slot: String in ["secondary", "primary"]:
 		var attack: Dictionary = stats[slot]
-		if Input.is_action_pressed("attack_" + slot) and resource >= attack.cost:
+		if Input.is_action_pressed("attack_" + slot) and resource >= attack.cost \
+				and not Items.attack_damage(attack, totals).is_empty():
 			_attack_cooldown = attack.cooldown
 			_slow_left = float(attack.windup) + 0.15
 			# Shown at once; the host confirms with its next vitals update.
@@ -185,7 +211,7 @@ func _simulate(delta: float) -> void:
 		_dodge_left -= delta
 		dodging = _dodge_left > 0.0 and not downed
 	else:
-		var speed: float = stats.speed
+		var speed: float = stats.speed * (1.0 + totals.speed / 100.0)
 		# Limiting first keeps dodge momentum out of the run.
 		var flat := Vector3(velocity.x, 0, velocity.z).limit_length(speed)
 		if _slow_left > 0.0:
@@ -250,7 +276,7 @@ func _build(display_name: String, color: Color) -> void:
 	add_child(_visual)
 	_model = CharacterModel.new()
 	_visual.add_child(_model)
-	_model.build(stats.look)
+	_model.build(Items.look(hero, equipment))
 
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
