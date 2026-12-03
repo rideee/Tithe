@@ -26,6 +26,7 @@ func _ready() -> void:
 			await _expect_rejection("error.version")
 		"solo": await _solo()
 		"combat": await _combat()
+		"waves": await _waves()
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
@@ -195,6 +196,23 @@ func _combat() -> void:
 
 	_check(Data.enemy_life("thug", 1, 0) == 45.0, "base life")
 	_check(Data.enemy_life("thug", 3, 1) == 135.0, "life scales with players and NG+")
+
+
+func _waves() -> void:
+	Combat.waves_enabled = true
+	Net.start_solo()
+	await _wait(2.0)
+	var combat := world.combat
+	_check(combat.wave == 1 and combat.enemies.size() == 8, "first wave has 8 enemies")
+	await _wait(6.0)
+	for enemy: Enemy in combat.enemies.values():
+		var pos := enemy.global_position
+		_check(pos.y > -0.2 and pos.y < 0.5 and not World.in_camp(pos), "enemy stands on the ground outside camp %s" % pos)
+	_check(world.local_player().life == 140.0, "camp is safe")
+	for enemy: Enemy in combat.enemies.values():
+		combat._damage_enemy(enemy, 999.0, Vector3.FORWARD, 0.0, 1)
+	await _wait(Combat.WAVE_DELAY + 0.5)
+	_check(combat.wave == 2 and combat.enemies.size() == 10, "second wave is larger")
 
 
 ## Saves menu and game screenshots to a folder. Needs a real window.

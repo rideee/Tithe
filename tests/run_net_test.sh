@@ -9,6 +9,7 @@ status=0
 pids=()
 run solo || status=1
 run combat || status=1
+run waves || status=1
 run host & pids+=($!)
 sleep 1
 run oldversion || status=1
