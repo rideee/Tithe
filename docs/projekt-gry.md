@@ -36,9 +36,12 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 
 - Ruch WASD, celowanie myszą.
 - Trafienia są zręcznościowe: cios trafia wszystko w zasięgu zamachu, pocisk to, w co uderzy. Nie ma losowych pudeł.
-- Unik z czasem odnowienia 1,2 s (było 2,5 s, za długo).
-- Czerwona poświata wroga ostrzega przed ciosem (P).
+- Unik z czasem odnowienia 0,8 s.
+- Przed ciosem wroga ostrzega wyłącznie animacja, bez kolorowej poświaty na postaci.
+- Drzewa zasłaniające bohaterów lub wrogów stają się przezroczyste.
+- Postać i jej imię nie mogą drgać na ekranie podczas ruchu.
 - Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
+- Domyślne klawisze: `1` mikstura, `F` interakcja, spacja unik. Lewy i prawy przycisk myszy oraz `Q`, `E`, `R`, `Z`, `X`, `C` są przeznaczone na umiejętności.
 - Mikstura leczenia pod jednym przyciskiem, z czasem odnowienia.
 - Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
 
@@ -88,7 +91,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Nie ma kreatora. W
 
 ### Na przyszłość
 
-Czarodziejka (kobieta).
+- Czarodziejka (kobieta).
+- Klasa wspierająca, jako jedyna z umiejętnością podnoszenia poległych.
 
 ## 5. Łup i przedmioty
 
@@ -117,7 +121,7 @@ Czarodziejka (kobieta).
 - Hazard: kupowanie niezidentyfikowanych przedmiotów w ciemno.
 - Mnich: wskazówki, zadania i jedyna darmowa identyfikacja. Handlarz identyfikuje za złoto (P).
 
-**Śmierć postaci:** powrót do obozu i utrata części noszonego złota. Sojusznik może wcześniej podnieść poległego.
+**Śmierć postaci:** powrót do obozu i utrata części noszonego złota. Zwykły sojusznik nie może podnieść poległego. Będzie to umiejętność przyszłej klasy wspierającej.
 
 ## 7. Fabuła aktu pierwszego
 

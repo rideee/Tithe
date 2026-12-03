@@ -45,7 +45,7 @@ func add_player(id: int) -> void:
 	_vitals[id] = {
 		"life": life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
 		"downed": false, "ready_at": 0.0, "fury_hold": 0.0, "potion": 0.0,
-		"healing": 0.0, "revive": 0.0, "helping_until": 0.0,
+		"healing": 0.0,
 	}
 	if id != Net.my_id():
 		for enemy: Enemy in enemies.values():
@@ -82,7 +82,6 @@ func _update_vitals(delta: float) -> void:
 		var hero: Dictionary = Data.HEROES[Net.players[id].hero]
 		v.potion = maxf(v.potion - delta, 0.0)
 		if v.downed:
-			_update_revive(id, v, delta)
 			continue
 		if v.healing > 0.0:
 			v.healing -= delta
@@ -100,23 +99,9 @@ func _update_vitals(delta: float) -> void:
 			_send_vitals(id)
 
 
-func _update_revive(id: int, v: Dictionary, delta: float) -> void:
-	var fallen: Player = world.players[id]
-	var helped := false
-	for other: int in _vitals:
-		var helper: Dictionary = _vitals[other]
-		if other != id and not helper.downed and helper.helping_until > _now() \
-				and world.players[other].sim_position.distance_to(fallen.sim_position) < Data.REVIVE_RANGE:
-			helped = true
-	v.revive = v.revive + delta if helped else maxf(v.revive - delta, 0.0)
-	if v.revive >= Data.REVIVE_TIME:
-		_stand_up(id, Data.REVIVE_LIFE)
-
-
 func _stand_up(id: int, life_part: float) -> void:
 	var v: Dictionary = _vitals[id]
 	v.downed = false
-	v.revive = 0.0
 	v.healing = 0.0
 	v.life = Data.HEROES[Net.players[id].hero].life * life_part
 	_send_vitals(id)
@@ -124,7 +109,7 @@ func _stand_up(id: int, life_part: float) -> void:
 
 func _send_vitals(id: int) -> void:
 	var v: Dictionary = _vitals[id]
-	Net.send_event("vitals", [id, v.life, v.resource, v.downed, v.potion, v.revive], false)
+	Net.send_event("vitals", [id, v.life, v.resource, v.downed, v.potion], false)
 
 
 func _send_enemy_states() -> void:
@@ -198,7 +183,6 @@ func damage_player(id: int, amount: float) -> void:
 	v.life = maxf(v.life - amount, 0.0)
 	if v.life <= 0.0:
 		v.downed = true
-		v.revive = 0.0
 		v.resource = 0.0
 	Net.send_event("player_hit", [id, amount])
 	_send_vitals(id)
@@ -327,8 +311,6 @@ func _on_request(id: int, request: String, args: Array) -> void:
 			if not v.downed and v.potion <= 0.0:
 				v.potion = Data.POTION_COOLDOWN
 				v.healing = Data.POTION_TIME
-		"help":
-			v.helping_until = _now() + 0.4
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
@@ -366,7 +348,7 @@ func _on_event(event: String, args: Array) -> void:
 		"player_hit": _show_player_hit(args[0], args[1])
 		"vitals":
 			if world.players.has(args[0]):
-				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4], args[5])
+				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4])
 		"teleport":
 			if world.players.has(args[0]):
 				world.players[args[0]].teleport(args[1])
@@ -413,7 +395,7 @@ func _show_player_hit(id: int, amount: float) -> void:
 	Fx.number(self, player.global_position + Vector3.UP * 2.2, amount, Color("ff5a4a"))
 	Fx.blood(self, player.global_position + Vector3.UP * 1.2, Vector3.ZERO, 10)
 	if player.is_local:
-		world.camera.shake(0.25)
+		world.camera.shake(0.1)
 
 
 func _show_missile(id: int, pos: Vector3, velocity: Vector3, left: float, hostile: bool) -> void:

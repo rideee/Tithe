@@ -7,10 +7,9 @@ const ACCELERATION := 60.0
 const ATTACK_SLOWDOWN := 0.45
 const DODGE_SPEED := 15.0
 const DODGE_TIME := 0.3
-const DODGE_COOLDOWN := 1.2
+const DODGE_COOLDOWN := 0.8
 const GRAVITY := 25.0
 const SEND_INTERVAL := 1.0 / 30.0
-const HELP_INTERVAL := 0.2
 const COLORS: Array[Color] = [
 	Color("a8322d"), Color("3d6fb0"), Color("4f8f45"), Color("c09a35"),
 ]
@@ -29,7 +28,6 @@ var life := 1.0
 var resource := 0.0
 var downed := false
 var potion_cooldown := 0.0
-var revive_progress := 0.0
 
 ## Newest known state, without the smoothing delay. The host uses it for hits.
 var sim_position := Vector3.ZERO
@@ -38,11 +36,13 @@ var sim_dodging := false
 var _dodge_left := 0.0
 var _dodge_direction := Vector3.ZERO
 var _send_timer := 0.0
-var _help_timer := 0.0
 var _attack_cooldown := 0.0
 var _slow_left := 0.0
 var _smooth := Interpolator.new()
 var _last_position := Vector3.ZERO
+## Everything visible. Moves every frame, independently of the physics body.
+var _visual: Node3D
+var _steps := StepSmoother.new()
 var _model: Humanoid
 
 
@@ -59,6 +59,8 @@ func setup(player_id: int, info: Dictionary, local: bool) -> void:
 func _ready() -> void:
 	_last_position = global_position
 	sim_position = global_position
+	_steps.reset(global_position)
+	_visual.global_position = global_position
 
 
 func receive_state(pos: Vector3, yaw: float, is_dodging: bool) -> void:
@@ -67,11 +69,10 @@ func receive_state(pos: Vector3, yaw: float, is_dodging: bool) -> void:
 	_smooth.push(pos, yaw, is_dodging)
 
 
-func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: float, revive: float) -> void:
+func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: float) -> void:
 	life = new_life
 	resource = new_resource
 	potion_cooldown = potion
-	revive_progress = revive
 	if downed != is_downed:
 		downed = is_downed
 		_model.set_fallen(downed)
@@ -82,6 +83,7 @@ func teleport(pos: Vector3) -> void:
 	if is_local:
 		global_position = pos
 		velocity = Vector3.ZERO
+		_steps.reset(pos)
 
 
 func play_attack(slot: String, yaw: float) -> void:
@@ -90,12 +92,16 @@ func play_attack(slot: String, yaw: float) -> void:
 	_model.attack(attack.type, attack.windup)
 	if attack.type == "melee":
 		create_tween().tween_callback(func() -> void:
-			Fx.slash(get_parent(), global_position, _model.rotation.y, attack.range, attack.arc)
+			Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, attack.range, attack.arc)
 		).set_delay(attack.windup)
 
 
 func show_hit() -> void:
 	_model.flash(Color(1, 0.2, 0.1, 0.7))
+
+
+func visual_position() -> Vector3:
+	return _visual.global_position
 
 
 func facing() -> Vector3:
@@ -108,8 +114,9 @@ func _physics_process(delta: float) -> void:
 	_attack_cooldown = maxf(_attack_cooldown - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	if input_enabled:
-		_handle_actions(delta)
+		_handle_actions()
 	_simulate(delta)
+	_steps.step(global_position)
 	sim_position = global_position
 	sim_dodging = dodging
 	_send_timer -= delta
@@ -124,25 +131,25 @@ func _process(delta: float) -> void:
 			global_position = _smooth.position
 			_model.rotation.y = _smooth.yaw
 			dodging = _smooth.flag
-	elif input_enabled and not downed:
-		_aim()
-	var moved := global_position - _last_position
-	_last_position = global_position
+		_visual.global_position = global_position
+	else:
+		# Aim first: the camera still matches the previous visual position.
+		if input_enabled and not downed:
+			_aim()
+		_visual.global_position = _steps.sample()
+	var moved := _visual.global_position - _last_position
+	_last_position = _visual.global_position
 	moved.y = 0.0
 	_model.walk(moved.length(), delta, dodging)
 
 
-func _handle_actions(delta: float) -> void:
+func _handle_actions() -> void:
 	if downed:
-		if Input.is_action_just_pressed("respawn"):
+		if Input.is_action_just_pressed("interact"):
 			Net.send_request("respawn", [])
 		return
 	if Input.is_action_just_pressed("potion") and potion_cooldown <= 0.0:
 		Net.send_request("potion", [])
-	_help_timer -= delta
-	if Input.is_action_pressed("interact") and _help_timer <= 0.0:
-		_help_timer = HELP_INTERVAL
-		Net.send_request("help", [])
 	if dodging or _attack_cooldown > 0.0:
 		return
 	for slot: String in ["secondary", "primary"]:
@@ -199,11 +206,11 @@ func _aim() -> void:
 		return
 	var mouse := get_viewport().get_mouse_position()
 	# Aim at chest height, where weapons and arrows travel.
-	var hit: Variant = Plane(Vector3.UP, global_position.y + 1.0).intersects_ray(
+	var hit: Variant = Plane(Vector3.UP, _visual.global_position.y + 1.0).intersects_ray(
 			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null:
 		return
-	var offset: Vector3 = hit - global_position
+	var offset: Vector3 = hit - _visual.global_position
 	if Vector2(offset.x, offset.z).length() > 0.2:
 		_model.rotation.y = atan2(-offset.x, -offset.z)
 
@@ -219,8 +226,11 @@ func _build(display_name: String, color: Color) -> void:
 	shape.position.y = 0.9
 	add_child(shape)
 
+	_visual = Node3D.new()
+	_visual.top_level = true
+	add_child(_visual)
 	_model = Humanoid.new()
-	add_child(_model)
+	_visual.add_child(_model)
 	_model.build(stats.look, color)
 
 	var ring := MeshInstance3D.new()
@@ -237,7 +247,7 @@ func _build(display_name: String, color: Color) -> void:
 	glow.emission = color
 	glow.emission_energy_multiplier = 0.8
 	ring.material_override = glow
-	add_child(ring)
+	_visual.add_child(ring)
 
 	if is_local:
 		# Light radius around the hero, so nearby enemies stay readable.
@@ -247,7 +257,7 @@ func _build(display_name: String, color: Color) -> void:
 		light.light_energy = 2.2
 		light.omni_range = 12.0
 		light.omni_attenuation = 0.8
-		add_child(light)
+		_visual.add_child(light)
 
 	var label := Label3D.new()
 	label.text = display_name
@@ -258,4 +268,4 @@ func _build(display_name: String, color: Color) -> void:
 	label.outline_size = 12
 	label.modulate = color.lightened(0.5)
 	label.no_depth_test = true
-	add_child(label)
+	_visual.add_child(label)

@@ -19,9 +19,9 @@ func _ready() -> void:
 	_bind_key("move_right", KEY_D)
 	_bind_key("dodge", KEY_SPACE)
 	_bind_key("pause", KEY_ESCAPE)
-	_bind_key("potion", KEY_Q)
-	_bind_key("interact", KEY_E)
-	_bind_key("respawn", KEY_R)
+	_bind_key("potion", KEY_1)
+	_bind_key("interact", KEY_F)
+	# LMB, RMB, Q, E, R, Z, X and C are reserved for skills.
 	_bind_mouse("attack_primary", MOUSE_BUTTON_LEFT)
 	_bind_mouse("attack_secondary", MOUSE_BUTTON_RIGHT)
 	var cfg := ConfigFile.new()

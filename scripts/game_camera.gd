@@ -5,10 +5,9 @@ extends Camera3D
 const YAW := PI / 4.0
 const PITCH := deg_to_rad(52.0)
 
-var target: Node3D
+var target: Player
 var distance := 15.0
 
-var _focus := Vector3.ZERO
 var _shake := 0.0
 
 
@@ -16,17 +15,15 @@ func _ready() -> void:
 	fov = 45.0
 	rotation = Vector3(-PITCH, YAW, 0)
 	make_current()
+	# Run after the players, so the camera uses this frame's position.
+	process_priority = 10
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(target):
 		return
-	var goal := target.global_position + Vector3.UP
-	if _focus.distance_to(goal) > 8.0:
-		_focus = goal
-	else:
-		_focus = _focus.lerp(goal, 1.0 - exp(-12.0 * delta))
-	global_position = _focus + global_basis.z * distance
+	# Locked to the hero: any lag would make the hero shake on screen.
+	global_position = target.visual_position() + Vector3.UP + global_basis.z * distance
 	_shake = maxf(_shake - delta, 0.0)
 	h_offset = randf_range(-1, 1) * _shake * 0.5
 	v_offset = randf_range(-1, 1) * _shake * 0.5

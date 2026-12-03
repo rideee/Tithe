@@ -28,13 +28,13 @@ error.disconnected = Connection to the host was lost.
 error.version = The host is running a different version of the game.
 error.full = The server is full.
 
-hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   Q: potion   E (hold): revive   Esc: menu
+hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   1: potion   F: interact   Esc: menu
 hud.life = Life
 hud.fury = Fury
 hud.focus = Focus
 hud.potion = Potion
 hud.enemies = Enemies: {count}
-hud.downed = You have fallen.\nR: return to camp, or wait for an ally
+hud.downed = You have fallen.\nF: return to camp
 hud.dodge = Dodge
 hud.players = Players: {count}/{max}
 hud.hosting = Others can join at: {addresses}   Port: {port}

@@ -16,6 +16,7 @@ var combat: Combat
 var _stats: Dictionary
 var _model: Humanoid
 var _smooth := Interpolator.new()
+var _steps := StepSmoother.new()
 var _last_position := Vector3.ZERO
 var _knockback := Vector3.ZERO
 ## Host only.
@@ -47,8 +48,18 @@ func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maxi
 	shape.position.y = 0.9
 	add_child(shape)
 	_model = Humanoid.new()
+	_model.top_level = true
 	add_child(_model)
 	_model.build(_stats.look)
+
+
+func _ready() -> void:
+	_steps.reset(global_position)
+	_model.global_position = global_position
+
+
+func visual_position() -> Vector3:
+	return _model.global_position
 
 
 func yaw() -> float:
@@ -62,8 +73,6 @@ func receive_state(pos: Vector3, new_yaw: float) -> void:
 func play_attack(new_yaw: float) -> void:
 	_model.rotation.y = new_yaw
 	_model.attack(_stats.type, _stats.windup)
-	# Red glow warns the player that a blow is coming.
-	_model.flash(Color(1.0, 0.15, 0.05, 0.55), _stats.windup + 0.1)
 
 
 func take_hit(new_life: float, direction: Vector3, knockback: float, attacker: int) -> void:
@@ -94,11 +103,15 @@ func die(direction: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
-	if not Net.is_host() and _smooth.sample():
-		global_position = _smooth.position
-		_model.rotation.y = _smooth.yaw
-	var moved := global_position - _last_position
-	_last_position = global_position
+	if Net.is_host():
+		_model.global_position = _steps.sample()
+	else:
+		if _smooth.sample():
+			global_position = _smooth.position
+			_model.rotation.y = _smooth.yaw
+		_model.global_position = global_position
+	var moved := _model.global_position - _last_position
+	_last_position = _model.global_position
 	moved.y = 0.0
 	_model.walk(moved.length(), delta, false)
 
@@ -121,6 +134,7 @@ func _physics_process(delta: float) -> void:
 		flat += combat.separation(self) * 2.5
 	velocity = Vector3(flat.x, 0.0 if is_on_floor() else velocity.y - 25.0 * delta, flat.z)
 	move_and_slide()
+	_steps.step(global_position)
 
 
 ## Chooses a target, maybe starts an attack, and returns the walking direction.

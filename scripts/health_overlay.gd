@@ -14,12 +14,10 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	for enemy: Enemy in world.combat.enemies.values():
 		if enemy.life < enemy.max_life:
-			_bar(enemy.global_position + Vector3.UP * 2.1, enemy.life / enemy.max_life, Color("b3261e"))
+			_bar(enemy.visual_position() + Vector3.UP * 2.1, enemy.life / enemy.max_life, Color("b3261e"))
 	for player: Player in world.players.values():
 		if not player.is_local:
-			_bar(player.global_position + Vector3.UP * 1.95, player.life / float(player.stats.life), Color("3f9a4a"))
-		if player.revive_progress > 0.0:
-			_bar(player.global_position + Vector3.UP * 1.2, player.revive_progress / Data.REVIVE_TIME, Color("e6d08a"))
+			_bar(player.visual_position() + Vector3.UP * 1.95, player.life / float(player.stats.life), Color("3f9a4a"))
 
 
 func _bar(pos: Vector3, part: float, color: Color) -> void:

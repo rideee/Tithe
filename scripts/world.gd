@@ -5,12 +5,19 @@ extends Node3D
 const HALF_SIZE := 30.0
 ## Enemies do not start fights this close to the campfire.
 const CAMP_RADIUS := 7.0
+## Trees this close to the hero are checked for hiding someone.
+const TREE_CHECK_RANGE := 22.0
+const TREE_CHECK_INTERVAL := 0.1
+const TREE_FADE := 0.8
 
 var players: Dictionary = {}
 var camera: GameCamera
 var combat: Combat
 
 var _obstacles: Array[Vector3] = []
+## { base, top, radius, meshes, faded, amount }
+var _trees: Array[Dictionary] = []
+var _tree_timer := 0.0
 
 
 func _ready() -> void:
@@ -30,6 +37,43 @@ func _ready() -> void:
 
 func local_player() -> Player:
 	return players.get(Net.my_id())
+
+
+func _process(delta: float) -> void:
+	_tree_timer -= delta
+	if _tree_timer <= 0.0:
+		_tree_timer = TREE_CHECK_INTERVAL
+		_find_hiding_trees()
+	for tree in _trees:
+		var goal := TREE_FADE if tree.faded else 0.0
+		if tree.amount != goal:
+			tree.amount = move_toward(tree.amount, goal, delta * 4.0)
+			for mesh: MeshInstance3D in tree.meshes:
+				mesh.transparency = tree.amount
+
+
+## Marks trees that stand between the camera and any hero or enemy.
+func _find_hiding_trees() -> void:
+	var me := local_player()
+	if me == null:
+		return
+	var center := me.visual_position()
+	var people: Array[Vector3] = []
+	for player: Player in players.values():
+		people.append(player.visual_position() + Vector3.UP)
+	for enemy: Enemy in combat.enemies.values():
+		if enemy.visual_position().distance_to(center) < TREE_CHECK_RANGE:
+			people.append(enemy.visual_position() + Vector3.UP)
+	for tree in _trees:
+		tree.faded = false
+		if center.distance_to(tree.base) > TREE_CHECK_RANGE:
+			continue
+		for person in people:
+			var closest := Geometry3D.get_closest_points_between_segments(
+					person, camera.global_position, tree.base, tree.top)
+			if closest[0].distance_to(closest[1]) < tree.radius:
+				tree.faded = true
+				break
 
 
 static func in_camp(pos: Vector3) -> bool:
@@ -122,9 +166,7 @@ func _build_map() -> void:
 		if is_tree:
 			_tree(spot, scale_factor)
 		else:
-			var rock := _solid_box(Vector3(1.4, 1.1, 1.2) * scale_factor,
-					spot + Vector3.UP * 0.3, Color("4a4c50"))
-			rock.rotation.y = scale_factor * 9.0
+			_rock(spot, scale_factor)
 
 
 func _campfire() -> void:
@@ -164,14 +206,40 @@ func _tree(pos: Vector3, scale_factor: float) -> void:
 	trunk.bottom_radius = 0.28 * scale_factor
 	trunk.height = 2.0 * scale_factor
 	trunk.radial_segments = 6
-	_mesh(body, trunk, Vector3(0, scale_factor, 0), _material(Color("35281f")))
+	var meshes: Array[MeshInstance3D] = []
+	meshes.append(_mesh(body, trunk, Vector3(0, scale_factor, 0), _material(Color("35281f"))))
 	for i in 3:
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.0
 		cone.bottom_radius = (1.4 - i * 0.35) * scale_factor
 		cone.height = 1.6 * scale_factor
 		cone.radial_segments = 7
-		_mesh(body, cone, Vector3(0, (2.0 + i * 0.9) * scale_factor, 0), _material(Color("24382b")))
+		meshes.append(_mesh(body, cone, Vector3(0, (2.0 + i * 0.9) * scale_factor, 0), _material(Color("24382b"))))
+	_trees.append({
+		"base": pos + Vector3.UP * 0.5, "top": pos + Vector3.UP * 4.2 * scale_factor,
+		"radius": 1.4 * scale_factor + 0.4, "meshes": meshes, "faded": false, "amount": 0.0,
+	})
+
+
+func _rock(pos: Vector3, scale_factor: float) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.rotation.y = scale_factor * 9.0
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 0.75 * scale_factor
+	cylinder.height = 2.0
+	shape.shape = cylinder
+	shape.position.y = 1.0
+	body.add_child(shape)
+	for part: Array in [[0.85, Vector3.ZERO], [0.5, Vector3(0.5, 0, 0.35)], [0.4, Vector3(-0.5, 0, 0.4)]]:
+		var mesh := SphereMesh.new()
+		mesh.radius = part[0] * scale_factor
+		mesh.height = mesh.radius * 1.7
+		mesh.radial_segments = 7
+		mesh.rings = 3
+		_mesh(body, mesh, part[1] * scale_factor + Vector3.UP * 0.1, _material(Color("4a4c50")))
 
 
 func _solid_box(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
@@ -189,12 +257,13 @@ func _solid_box(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
 	return body
 
 
-func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> void:
+func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
 	instance.position = pos
 	parent.add_child(instance)
+	return instance
 
 
 func _material(color: Color) -> StandardMaterial3D:

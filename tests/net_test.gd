@@ -27,6 +27,8 @@ func _ready() -> void:
 		"solo": await _solo()
 		"combat": await _combat()
 		"waves": await _waves()
+		"smooth": await _smooth()
+		"look": await _look(args[1])
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
@@ -55,9 +57,9 @@ func _host() -> void:
 	_check(fallen.downed, "second watcher stays down without help")
 	world.local_player().global_position = fallen.sim_position + Vector3(1, 0, 0)
 	Input.action_press("interact")
-	await _until(func() -> bool: return not fallen.downed, 5.0, "ally revives the fallen player")
+	await _wait(3.0)
 	Input.action_release("interact")
-	_check(fallen.life < 100.0, "revived with part of life")
+	_check(fallen.downed, "ordinary allies cannot revive")
 	await _until(func() -> bool: return Net.players.size() == 3, 15.0, "host notices a player leaving")
 	_check(world.players.size() == 3, "left player is removed")
 	await _wait(2.0)
@@ -79,7 +81,7 @@ func _mover() -> void:
 	await _wait(0.15)
 	_check(player.dodging, "dodge starts")
 	await _wait(0.4)
-	_check(not player.dodging and player.dodge_cooldown > 0.3, "dodge ends and cools down")
+	_check(not player.dodging and player.dodge_cooldown > 0.1, "dodge ends and cools down")
 	Input.action_release("move_right")
 	_press_dodge()
 	await _wait(0.1)
@@ -113,9 +115,9 @@ func _watcher() -> void:
 	await _until(func() -> bool: return mover.global_position.distance_to(start) > 3.0, 15.0, "client sees another client move")
 	if world.local_player() and Settings.player_name == "watcher":
 		await _until(func() -> bool: return world.local_player().downed, 15.0, "client sees its own fall")
-		Input.action_press("respawn")
+		Input.action_press("interact")
 		await _wait(0.2)
-		Input.action_release("respawn")
+		Input.action_release("interact")
 		await _until(func() -> bool: return not world.local_player().downed, 3.0, "client stands up in camp")
 	await _until(func() -> bool: return _reason != "none", 25.0, "host shutdown is noticed")
 	_check(_reason == "error.disconnected", "reason is disconnected, got " + _reason)
@@ -146,7 +148,7 @@ func _solo() -> void:
 	_check(pos.y > -0.1, "player does not fall")
 
 
-## Single-process combat rules: damage, resource, dodge, potion, revive, enemy AI.
+## Single-process combat rules: damage, resource, dodge, potion, respawn, enemy AI.
 func _combat() -> void:
 	Net.start_solo()
 	await _wait(0.3)
@@ -213,6 +215,68 @@ func _waves() -> void:
 		combat._damage_enemy(enemy, 999.0, Vector3.FORWARD, 0.0, 1)
 	await _wait(Combat.WAVE_DELAY + 0.5)
 	_check(combat.wave == 2 and combat.enemies.size() == 10, "second wave is larger")
+
+
+## Screenshots of a hero and an enemy behind a tree, and of a raised weapon.
+func _look(folder: String) -> void:
+	Net.start_solo()
+	await _wait(0.5)
+	var player := world.local_player()
+	var tree: Dictionary = world._trees[0]
+	# Straight behind the tree as seen from the camera.
+	var away := -Vector3(world.camera.global_basis.z.x, 0, world.camera.global_basis.z.z).normalized()
+	player.global_position = Vector3(tree.base.x, 0.1, tree.base.z) + away * 1.8
+	player.aim_override = 0.0
+	await _wait(0.8)
+	_check(tree.faded and tree.amount > 0.7, "tree hiding the hero fades")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("tree.png"))
+	player.global_position = Vector3(0, 0.1, -9)
+	await _wait(0.8)
+	_check(not tree.faded or tree.base.distance_to(player.global_position) < 8.0, "tree comes back")
+	world.camera.distance = 9.0
+	for i in 3:
+		var id := world.combat.spawn_enemy(["thug", "knifer", "crossbowman"][i], Vector3(i * 1.6 - 1.6, 0.1, -11.5))
+		world.combat.enemies[id].set_physics_process(false)
+	await _wait(0.3)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("idle.png"))
+	for enemy: Enemy in world.combat.enemies.values():
+		enemy.play_attack(PI)
+	await _wait(0.3)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("windup.png"))
+
+
+## Measures how much the hero shakes on screen while running. Needs a real window.
+func _smooth() -> void:
+	Net.start_solo()
+	await _wait(1.0)
+	var player := world.local_player()
+	player.aim_override = 0.0
+	player.global_position = Vector3(0, 0.1, 8)
+	await _wait(0.5)
+	Input.action_press("move_right")
+	await _wait(0.6)
+	var label: Label3D = player.find_children("*", "Label3D", true, false)[0]
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	var last := world.camera.global_position
+	var steps: Array[float] = []
+	for i in 200:
+		await RenderingServer.frame_post_draw
+		steps.append(world.camera.global_position.distance_to(last))
+		last = world.camera.global_position
+		var point := world.camera.unproject_position(label.global_position)
+		low = low.min(point)
+		high = high.max(point)
+	Input.action_release("move_right")
+	var shake := (high - low).length()
+	print("name tag moves by %.2f px while running, fps %d" % [shake, Engine.get_frames_per_second()])
+	steps.pop_front()
+	var average: float = steps.reduce(func(a: float, b: float) -> float: return a + b) / steps.size()
+	var still := steps.filter(func(s: float) -> bool: return s < average * 0.25).size()
+	var jumps := steps.filter(func(s: float) -> bool: return s > average * 2.0).size()
+	print("camera step %.4f m, frozen frames %d, jumps %d of %d" % [average, still, jumps, steps.size()])
+	_check(still + jumps < 10, "the world scrolls evenly")
+	_check(shake < 0.5, "hero stays still on screen")
 
 
 ## Saves menu and game screenshots to a folder. Needs a real window.

@@ -28,13 +28,13 @@ error.disconnected = Utracono połączenie z hostem.
 error.version = Host używa innej wersji gry.
 error.full = Serwer jest pełny.
 
-hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   Q: mikstura   E (przytrzymaj): podnieś   Esc: menu
+hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   1: mikstura   F: interakcja   Esc: menu
 hud.life = Życie
 hud.fury = Furia
 hud.focus = Skupienie
 hud.potion = Mikstura
 hud.enemies = Wrogowie: {count}
-hud.downed = Powalono cię.\nR: powrót do obozu albo czekaj na sojusznika
+hud.downed = Powalono cię.\nF: powrót do obozu
 hud.dodge = Unik
 hud.players = Gracze: {count}/{max}
 hud.hosting = Inni mogą dołączyć przez: {addresses}   Port: {port}

@@ -12,6 +12,8 @@ var _legs: Array[Node3D] = []
 var _bow: Node3D
 var _melee_weapons: Array[Node3D] = []
 var _phase := 0.0
+## Extra forward (negative) or backward lean during attacks.
+var _lean := 0.0
 var _tween: Tween
 var _flash_material: StandardMaterial3D
 var _meshes: Array[MeshInstance3D] = []
@@ -73,7 +75,7 @@ func walk(distance: float, delta: float, crouched: bool) -> void:
 	var blend := minf(delta * 20.0, 1.0)
 	_legs[0].rotation.x = lerpf(_legs[0].rotation.x, swing, blend)
 	_legs[1].rotation.x = lerpf(_legs[1].rotation.x, -swing, blend)
-	var lean := -0.9 if crouched else -0.14 * strength
+	var lean := _lean + (-0.9 if crouched else -0.14 * strength)
 	_torso.rotation.x = lerpf(_torso.rotation.x, lean, blend)
 	_hips.position.y = lerpf(_hips.position.y, 0.62 if crouched else 0.92 + absf(swing) * 0.04, blend)
 
@@ -91,15 +93,30 @@ func attack(type: String, windup: float) -> void:
 			weapon.visible = not ranged
 	_tween = create_tween()
 	_tween.set_parallel(true)
+	# A slow attack is readable: big pose early, a short hold, then a fast blow.
+	var slow := windup >= 0.25
+	var raise := windup * (0.5 if slow else 0.8)
+	var hold := maxf(windup - raise - 0.06, 0.0)
 	if ranged:
 		for arm in _arms:
-			_tween.tween_property(arm, "rotation", Vector3(1.5, 0, 0), windup * 0.6)
+			_tween.tween_property(arm, "rotation", Vector3(1.5, 0, 0), raise)
+		_tween.tween_property(self, "_lean", -0.2 if slow else 0.0, raise)
+		_tween.chain().tween_interval(hold)
+		# Recoil.
+		_tween.chain().tween_property(self, "_lean", 0.25 if slow else 0.0, 0.08)
+		for arm in _arms:
+			_tween.tween_property(arm, "rotation", Vector3(1.8, 0, 0), 0.08)
 	else:
-		_tween.tween_property(_arms[1], "rotation", Vector3(2.5, 0, 0.5), windup * 0.8)
-		_tween.tween_property(_torso, "rotation:y", -0.6, windup * 0.8)
+		_tween.tween_property(_arms[1], "rotation", Vector3(3.0 if slow else 2.5, 0, 0.5), raise)
+		_tween.tween_property(_torso, "rotation:y", -0.8 if slow else -0.6, raise)
+		if slow:
+			_tween.tween_property(_arms[0], "rotation", Vector3(1.6, 0, -0.5), raise)
+			_tween.tween_property(self, "_lean", 0.4, raise)
+		_tween.chain().tween_interval(hold)
 		_tween.chain().tween_property(_arms[1], "rotation", Vector3(0.7, 0, -0.5), 0.1)
 		_tween.tween_property(_torso, "rotation:y", 0.7, 0.1)
-		_tween.tween_property(_arms[0], "rotation", Vector3(1.2, 0, 0), 0.1)
+		_tween.tween_property(_arms[0], "rotation", Vector3(1.2 if not slow else -0.4, 0, 0), 0.1)
+		_tween.tween_property(self, "_lean", -0.45 if slow else 0.0, 0.1)
 	_tween.chain().tween_interval(0.1)
 	_tween.chain().tween_callback(_rest_pose.bind(0.15))
 
@@ -154,9 +171,11 @@ func _rest_pose(time := 0.0) -> void:
 			arm.rotation = pose
 	if tween:
 		tween.tween_property(_torso, "rotation:y", 0.0, time)
+		tween.tween_property(self, "_lean", 0.0, time)
 		_tween = tween
 	else:
 		_torso.rotation.y = 0.0
+		_lean = 0.0
 
 
 func _add_weapon(weapon: String) -> void:

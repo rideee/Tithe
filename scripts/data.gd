@@ -36,7 +36,7 @@ const ENEMIES := {
 	},
 	"knifer": {
 		"life": 26.0, "damage": 6.0, "speed": 5.2, "type": "melee",
-		"range": 1.5, "windup": 0.32, "cooldown": 1.0,
+		"range": 1.5, "windup": 0.42, "cooldown": 1.0,
 		"look": {"cloth": Color("3a3346"), "metal": Color("3a3346"), "weapon": "daggers", "build": 0.85, "hood": true},
 	},
 	"crossbowman": {
@@ -52,9 +52,6 @@ const FURY_HOLD := 4.0
 const POTION_COOLDOWN := 12.0
 const POTION_HEAL := 0.4
 const POTION_TIME := 2.0
-const REVIVE_TIME := 2.5
-const REVIVE_RANGE := 2.5
-const REVIVE_LIFE := 0.4
 
 
 static func enemy_life(kind: String, player_count: int, ng: int) -> float:
