@@ -21,6 +21,7 @@ var _texts: Dictionary = {}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UiStyle.theme()
 	var background := ColorRect.new()
 	background.color = Color("0d0c0e")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -36,7 +37,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "TITHE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 84)
+	title.add_theme_font_override("font", UiStyle.TITLE_FONT)
+	title.add_theme_font_size_override("font_size", 96)
 	title.add_theme_color_override("font_color", Color("b3372c"))
 	column.add_child(title)
 	_label(column, "menu.subtitle").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -232,7 +232,7 @@ func _combat() -> void:
 	life = player.life
 	Net.send_request("potion", [])
 	await _wait(2.3)
-	_check(player.life > life + 5.0 and player.potion_cooldown > 5.0, "potion heals and cools down")
+	_check(player.life > life + 5.0 and player.potion_cooldown > 1.0, "potion heals and cools down")
 
 	Input.action_press("attack_secondary")
 	await _wait(2.0)
@@ -794,6 +794,10 @@ func _items() -> void:
 		for option: Dictionary in Dialogs.PEOPLE.monk[page].options:
 			_check(Lang.languages.en.has(option.text), "text of option " + option.text)
 			_check(not option.has("goto") or Dialogs.PEOPLE.monk.has(option.goto), "option leads somewhere")
+	hud.windows._choose({"goto": "who"})
+	_check(Save.character.seen.has("monk/who") and not Save.character.seen.has("monk/order"), "read topics are remembered")
+	hud.windows._choose({"goto": "start"})
+	_check(Save.character.seen.size() == 1, "going back is not a topic")
 	hud.windows._choose({"action": "identify"})
 	_check(entry.item.known and hud.windows._page == "identified", "monk identifies for free")
 	hud.windows._choose({"action": "identify"})
@@ -818,6 +822,49 @@ func _items() -> void:
 	Save.inventory.held = {}
 	world.loot.drop(thrown)
 	_check(world.loot.visible_items.size() == 1, "thrown item lies on the ground")
+	# Potions and scrolls: counted, limited, collected by walking.
+	Save.character.potions = 4
+	for i in 3:
+		Net.send_event_private(1, "supply", ["potions", player.global_position])
+	await _wait(0.2)
+	_check(Save.character.potions == 5 and world.loot.pickups.size() == 2, "potions stop at the limit")
+	Save.inventory.equipment["amulet"] = Items.create("bone_amulet")
+	Save.inventory.equipment["amulet"].affixes = [["potion_slots", 2]]
+	world.send_gear()
+	await _wait(0.3)
+	_check(Save.character.potions == 7 and world.loot.pickups.is_empty(), "items raise the potion limit")
+	world.combat._vitals[1].life = player.totals.max_life
+	await _wait(0.2)
+	var full: int = Save.character.potions
+	player.drink_potion()
+	_check(Save.character.potions == full, "no potion is wasted at full life")
+	world.combat.damage_player(1, 40.0)
+	await _wait(0.2)
+	player.drink_potion()
+	player.drink_potion()
+	_check(Save.character.potions == full - 1, "one press uses one potion")
+	Save.character.potions = 0
+	player.potion_cooldown = 0.0
+	player.drink_potion()
+	_check(Save.character.potions == 0 and player.potion_cooldown == 0.0, "no potion, no healing")
+	var hooded := Save.inventory.equipment.duplicate()
+	hooded["head"] = Items.create("iron_cap")
+	_check(Items.look("rogue", hooded).get("cap", false) and not Items.look("rogue", hooded, true).get("cap", false), "helmet can be hidden")
+	_check(Items.totals("rogue", hooded).armor > Items.totals("rogue", Save.inventory.equipment).armor, "hidden helmet still protects")
+	# Return to camp: needs standing still.
+	player.global_position = Vector3(0, 0.1, -15)
+	await _wait(1.3)
+	player.start_town_return()
+	await _wait(0.3)
+	_check(player.town_progress > 0.0, "return to camp starts")
+	Input.action_press("move_right")
+	await _wait(0.3)
+	Input.action_release("move_right")
+	_check(player.town_progress == 0.0, "moving interrupts it")
+	await _wait(0.4)
+	player.start_town_return()
+	await _wait(Data.TOWN_CAST_TIME + 0.4)
+	_check(World.in_camp(player.global_position), "hero returns to camp")
 	Save.character.gold = 100
 	world.combat.damage_player(1, 99999.0)
 	_check(Save.character.gold == 90, "death costs a tenth of the gold")
@@ -825,7 +872,7 @@ func _items() -> void:
 	for i in 200:
 		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
 	_check(world.loot.visible_items.size() > 35, "enemies drop items")
-	for junk: Array in [[], [1, 2], ["x"], [NAN], [-5], [{}]]:
+	for junk: Array in [[], [1, 2], [{}, "x"], [{"head": {"base": "hood", "rarity": 0, "level": 1, "known": 3}}, true], ["x"], [NAN], [-5], [{}]]:
 		for request: String in ["take", "drop", "gear"]:
 			if request != "gear" or not junk.is_empty():
 				Net.send_request(request, junk)
@@ -980,10 +1027,43 @@ func _windows(folder: String) -> void:
 	_check(player._attack_cooldown == 0.0, "click on the monk does not attack")
 	await _wait(0.2)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dialog.png"))
+	await _click(hud.windows._option_rect(1, 5).get_center(), MOUSE_BUTTON_LEFT)
+	await _click(hud.windows._option_rect(0, 2).get_center(), MOUSE_BUTTON_LEFT)
+	get_viewport().warp_mouse(Vector2(300, 300))
+	await _wait(0.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dialog.png"))
 	await _click(hud.windows._option_rect(2, 5).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows._page == "order", "option opens its page")
 	await _click(hud.windows._option_rect(1, 2).get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.partner.is_empty(), "farewell closes the dialog")
+	# Bar buttons, scroll identification and the options window.
+	for i in 4:
+		await _click(hud.bar._button_rect(i).get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.inventory_open and hud.windows.sheet_open and hud.windows.options_open, "bar buttons open windows")
+	_check(player._attack_cooldown == 0.0, "bar buttons do not attack")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_options.png"))
+	await _click(hud.windows._options_row(0).get_center(), MOUSE_BUTTON_LEFT)
+	_check(Settings.hide_helmet and player.hide_helmet, "option hides the helmet")
+	await _click(hud.windows._options_row(2).get_center(), MOUSE_BUTTON_LEFT)
+	_check(not hud.windows.options_open, "return to game closes options")
+	inventory.bag.clear()
+	var unknown := Items.roll(6, rng)
+	while unknown.known:
+		unknown = Items.roll(6, rng)
+	inventory.add(unknown)
+	Save.character.scrolls = 1
+	var first_cell := hud.windows._grid_rect().position + Vector2(0.5, 0.5) * ItemWindows.CELL
+	await _click(first_cell, MOUSE_BUTTON_RIGHT)
+	_check(unknown.known and Save.character.scrolls == 0, "right click uses a scroll")
+	hud.windows.close_all()
+	world.combat.damage_player(1, 60.0)
+	player.global_position = Vector3(2, 0.1, 12)
+	for i in 3:
+		Net.send_event_private(1, "supply", ["potions" if i else "scrolls", player.global_position + Vector3(i * 1.4 - 2.6, 0, -2.2)])
+	for i in 3:
+		world.combat.spawn_enemy(["thug", "knifer", "crossbowman"][i], player.global_position + Vector3(i * 2 - 2, 0, -5))
+	await _wait(1.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_hud.png"))
 	Net.leave()
 	await _wait(0.3)
 	menu._character_option.select(0)

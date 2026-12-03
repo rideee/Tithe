@@ -57,6 +57,36 @@ static func on_ground(item: Dictionary) -> Node3D:
 	return root
 
 
+## Potion or scroll on the ground.
+static func supply(kind: String) -> Node3D:
+	var root := Node3D.new()
+	var model := supply_model(kind)
+	model.scale = Vector3.ONE * 1.7
+	model.rotation.y = randf() * TAU
+	root.add_child(model)
+	var light := OmniLight3D.new()
+	light.position.y = 0.4
+	light.light_color = Color("ff4a3c") if kind == "potions" else Color("e8d9a0")
+	light.light_energy = 1.2
+	light.omni_range = 1.3
+	root.add_child(light)
+	return root
+
+
+static func supply_model(kind: String) -> Node3D:
+	var model: Node3D = (load(Scenery.PROPS + ("Potion_1" if kind == "potions" else "Scroll_1") + ".gltf") as PackedScene).instantiate()
+	if kind == "potions":
+		# The pack's bottle is white; healing potions must be recognisably red.
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color("a3150f")
+		glass.roughness = 0.2
+		glass.emission_enabled = true
+		glass.emission = Color("4a0805")
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_override = glass
+	return model
+
+
 ## A simple iron helmet with the centre of the head at the origin.
 static func cap(tint: Color) -> Node3D:
 	var root := Node3D.new()

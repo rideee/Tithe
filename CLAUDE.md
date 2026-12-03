@@ -1,115 +1,102 @@
-# Tithe: przewodnik dla Claude
+# Tithe: guide for Claude
 
-Mroczny hack and slash 3D na wzór Diablo 2, co-op do 4 osób, Godot 4.7.2. Przed pracą przeczytaj też [projekt gry](docs/projekt-gry.md) (zdradza fabułę). Punkty oznaczone tam **(P)** to propozycje Claude, nie decyzje autora.
+Dark 3D hack and slash inspired by Diablo 2, co-op for up to 4, Godot 4.7.2. Also read the [game design](docs/projekt-gry.md) (Polish, full of spoilers). Points marked **(P)** there are Claude's proposals, not the author's decisions.
 
-**Po każdym etapie zaktualizuj ten plik i status w projekcie gry.**
+**After every stage update this file and the status in the game design. Keep this file short.**
 
-## Zasady pracy
+## Working rules
 
-- Do autora pisz po polsku. Kod, komentarze i commity po angielsku.
-- Autor ma małe doświadczenie z Godotem: Claude pisze kod i sceny, autor decyduje i testuje w grze.
-- Skończone i przetestowane zmiany commituj i wysyłaj bez pytania. Branche, gdy mają sens.
-- **Release tylko po wyraźnej zgodzie.** Najpierw daj autorowi build do sprawdzenia.
-- Przed pobraniem czegokolwiek zapytaj, podając plik, źródło i rozmiar. Assety muszą mieć licencję pozwalającą na publiczne repozytorium (najlepiej CC0) i trafić do [ASSETS.md](ASSETS.md).
-- Repozytorium jest publiczne: żadnych danych prywatnych.
+- Write to the author in Polish. Code, comments, commits and this file are in English; the game design stays in Polish.
+- The author has little Godot experience: Claude writes code and scenes, the author decides and playtests.
+- Commit and push finished, tested changes without asking. Branches when useful.
+- **Release only with explicit consent.** Offer a build for testing first.
+- Ask before downloading anything, naming file, source and size. Assets need a licence that allows a public repository (ideally CC0) and an entry in [ASSETS.md](ASSETS.md).
+- The repository is public: no private data.
 
-## Stan (2026-12-03)
+## Status (2026-12-03)
 
-Wersja 0.1 w budowie. Pełna lista etapów: rozdział 15 projektu gry.
+Version 0.1 in progress. All stages: chapter 15 of the game design.
 
-| Krok | Stan |
+| Step | Status |
 |---|---|
-| 1. Ruch, unik, sieć | Gotowe, autor sprawdził lokalnie w 4 osoby |
-| 2. Walka i pierwsi wrogowie | Działa, poprawione po uwagach autora. Balans nieoceniony |
-| Modele, las, obóz, tekstury | Działa. Jasność w lesie zaakceptowana. Mocniejszy ogień czeka na ocenę |
-| 3. Łup, ekwipunek, skrzynka, zapis | Działa, czeka na ocenę autora |
-| **4. Poziomy, statystyki, pierwsze umiejętności** | **Następny krok** |
+| 1. Movement, dodge, network | Done, author tested 4 players locally |
+| 2. Combat, first enemies | Works, adjusted after feedback, balance not judged |
+| 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
+| Interface rework (bar, globes, windows, font), matt hair | Waiting for the author's opinion |
+| **4. Levels, stats, first skills** | **Next** |
 
-Działa: menu, solo, host i dołączanie po IP, wojownik i łotrzyca (po 2 ataki), zbój, nożownik, kusznik, fale wrogów, mikstura, powrót do obozu po śmierci, rozczłonkowanie z wyłącznikiem, tłumaczenia z plików, postacie zapisywane u gracza, losowy łup, ekwipunek widoczny na postaci, wspólna skrzynka, złoto, darmowa identyfikacja u mnicha.
+Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, return to camp (T), options with hidden helmet, language files.
 
-### Przy kroku 4 pamiętaj
+### For step 4
 
-- Karta postaci (`K`) jest osobnym oknem w `item_windows.gd`: tam trafią poziom i punkty statystyk. Każde nowe okno ma się dać przesuwać i pamiętać położenie (`Settings.windows`).
-- Punkty statystyk: siła, zręczność, żywotność, energia. Drzewko 3 x 3 na klasę, w wersji 0.1 po 3 umiejętności.
-- Umiejętności na `LPM PPM Q E R Z X C`, te klawisze są wolne.
-- Zręczność daje krytyk i szybkość ataku, bo nie ma celności. Poziom bez limitu.
-- Wymagany poziom postaci dla przedmiotów (na razie go nie ma).
-- Doświadczenie i punkty dopisz do zapisu postaci w `save.gd`.
+- Points: strength, dexterity, vitality, energy. Skill tree 3 x 3 per class, 3 skills each in version 0.1.
+- Skills go on `LMB RMB Q E R Z X C`; the slots in `action_bar.gd` already exist.
+- Dexterity gives crit and attack speed (there is no hit chance). No level cap.
+- Items need a required character level (missing now). Store experience and points in `save.gd`.
+- The character sheet (`K`) gets level and points. Every window must be movable and remembered (`Settings.windows`).
 
-### Znane niedoróbki
+### Known gaps
 
-- Fale wrogów i polana są testowe, docelowo losowe mapy z modułów (krok 5).
-- Wyposażenie obozu to dekoracje, poza skrzynką. Mnich ma okno rozmowy z identyfikacją i trzema tematami, zadań jeszcze nie ma.
-- Złoto zbiera się i traci po śmierci (10%), ale nie ma go na co wydać. Wspólnego depozytu złota nie ma.
-- Nie ma usuwania postaci, filtra nazw na ziemi ani handlarza.
-- Długie włosy wystają przez tył hełmu.
-- Ekwipunek gracza nie jest zabezpieczony przed oszukiwaniem, host tylko obcina absurdalne wartości.
-- Umiejętności na `Q E R Z X C` jeszcze nie istnieją, klawisze są tylko zarezerwowane.
-- Włosy łotrzycy są sztywne i mogą przenikać przez plecy.
-- Brak animacji biegu bokiem i tyłem: nogi się obracają, a bieg do tyłu jest odtwarzany wstecz. Skręt tułowia ogranicza `CHEST_LIMIT` w `character_model.gd`, w ataku limit nie działa.
-- Wrogowie omijają pojedyncze przeszkody promieniami, nie mają pełnego szukania drogi.
-- Liście, trawa i drewno są nadal stylizowane.
-- Brak dźwięku. Nie ma jeszcze eksportu gry do EXE.
-- Nie sprawdzono gry między dwoma komputerami ani przy dużym pingu.
+- Waves and the clearing are temporary; random module maps come in step 5. No merchant, so gold has no use.
+- Camp equipment is decoration except the stash. The monk has topics but no quests.
+- Return to camp is one-way; the two-way portal from the design is missing.
+- No deleting of characters, ground name filter or shared gold.
+- Long hair pokes through the back of the helmet and is rigid.
+- No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
+- Enemies avoid single obstacles with rays, no real pathfinding.
+- Leaves, grass and wood are still stylised. No sound, no EXE export.
+- Client gear and supplies are not cheat-proof (accepted); the host only cuts absurd values.
+- Not tested between two computers or with high ping.
 
-## Budowa kodu
+## Code map
 
-Sceny powstają głównie w kodzie, `scenes/main.tscn` tylko uruchamia `main.gd`.
+Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 
-| Plik | Rola |
+| File | Role |
 |---|---|
-| `scripts/settings.gd`, `lang.gd`, `net.gd` | Autoloady: ustawienia i klawisze, tłumaczenia, sesja sieciowa |
-| `scripts/main.gd`, `main_menu.gd`, `hud.gd`, `health_overlay.gd` | Przełączanie ekranów i interfejs |
-| `scripts/world.gd`, `scenery.gd` | Świat i gracze; wygląd mapy z ziarna hosta |
-| `scripts/player.gd`, `enemy.gd`, `combat.gd` | Bohater, AI wroga, walka |
-| `scripts/data.gd` | Balans postaci i wrogów, wygląd wrogów |
-| `scripts/items.gd` | Przedmioty: bazy, cechy, unikaty, losowanie, sumowanie statystyk, wygląd z ekwipunku |
-| `scripts/inventory.gd`, `save.gd` (autoload) | Plecak i założone rzeczy; zapis postaci i skrzynki, kopie, blokady |
-| `scripts/loot.gd` | Przedmioty na ziemi: host losuje i przydziela, każdy gracz ma swoje |
-| `scripts/item_windows.gd`, `loot_overlay.gd`, `item_icons.gd`, `item_model.gd` | Okna, nazwy na ziemi, ikony z modeli 3D |
-| `scripts/dialogs.gd` | Treść rozmów: strony, opcje i akcje. Tu dojdą zadania |
-| `scripts/fire_light.gd` | Światło ogniska, celowo bez odblasku (powodował świecące kropki na ubraniach) |
-| `scripts/character_model.gd`, `pose_modifier.gd`, `weapon_mesh.gd` | Postać z części, korekty pozy, bronie |
-| `scripts/interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Płynny ruch i kamera |
-| `scripts/fx.gd`, `shaders/` | Efekty, podłoże i ubrania |
-| `tools/prepare_assets.gd` | Przygotowuje assety z rozpakowanych paczek |
+| `settings.gd`, `lang.gd`, `net.gd`, `save.gd` | Autoloads: settings and keys, texts, session, saved characters and stash |
+| `main.gd`, `main_menu.gd`, `hud.gd` | Screens |
+| `ui_style.gd` | Fonts, colours, panels and theme of the whole interface |
+| `action_bar.gd`, `item_windows.gd`, `loot_overlay.gd`, `health_overlay.gd` | Bottom bar; all windows; ground names; health bars |
+| `world.gd`, `scenery.gd`, `fire_light.gd` | World and players; look of the map; campfire |
+| `player.gd`, `enemy.gd`, `combat.gd` | Hero, enemy AI, host combat |
+| `data.gd` | Balance and enemy looks |
+| `items.gd`, `inventory.gd`, `loot.gd` | Item data and maths; bag and worn gear; ground items and supplies |
+| `item_icons.gd`, `item_model.gd`, `weapon_mesh.gd` | Icons rendered from 3D models |
+| `dialogs.gd` | Conversations; quests will go here |
+| `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections |
+| `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
+| `tools/prepare_assets.gd` | Prepares assets from unpacked packs |
 
-Ważne założenia:
+Rules of the code:
 
-- **Solo to lokalny host**, więc jest jedna ścieżka kodu.
-- **Host decyduje** o trafieniach, wrogach i życiu. Gracz wysyła prośbę (`Net.send_request`), host ogłasza wynik (`Net.send_event`). Prośby graczy zawsze sprawdzaj.
-- **Ruch i unik** liczy właściciel postaci, reszta widzi go wygładzonego.
-- **Zapis:** pliki w `user://save` mają sumę kontrolną i kopię `.bak`. Przenoszenie ze skrzynki idzie przez dziennik. Testy używają własnego folderu i nie mogą dotykać zapisów gracza.
-- **Nowy przedmiot lub cecha** to wpis w `items.gd` i teksty w obu plikach językowych. Testy sprawdzają, czy teksty istnieją.
-- **Zmiana protokołu** wymaga podniesienia `config/version` w `project.godot`.
-- **Każdy tekst** idzie do `lang/en.txt` i `lang/pl.txt`, nigdy do kodu.
-- **Tekstury 3D muszą mieć mipmapy** (ustawione domyślnie w `project.godot`), inaczej migoczą.
-- Widoczny model porusza się niezależnie od ciała fizycznego. Bez tego obraz drga.
-- Rozmieszczenie mapy musi korzystać z przekazanego generatora losowego, inaczej gracze zobaczą różne mapy.
+- **Solo is a local host**, so there is one code path.
+- **The host decides** hits, enemies and life. Players send `Net.send_request`, the host answers with `Net.send_event`. Always check the types of request arguments (use `is bool`, not `== true`).
+- **Movement and dodge** are simulated by the owner, others see them smoothed.
+- **Saves** in `user://save` have checksums and `.bak` copies; stash transfers use a journal. Tests use their own folder and must never touch real saves.
+- **New item or affix:** entry in `items.gd` plus texts in both language files. **Every text** belongs in `lang/en.txt` and `lang/pl.txt`.
+- **Protocol change:** raise `config/version` in `project.godot`.
+- **3D textures need mipmaps** (default in `project.godot`), the campfire has no specular and hair is matt on purpose: otherwise surfaces glitter.
+- The visible model moves independently of the physics body, otherwise the picture shakes.
+- Map layout must use the given random generator, otherwise players see different maps.
 
-## Testowanie
+## Testing
 
-Ścieżka do Godota zależy od komputera; tutaj jest zainstalowany przez winget (`GodotEngine.GodotEngine`).
+Godot is installed with winget (`GodotEngine.GodotEngine`); the path depends on the computer.
 
 ```bash
-GODOT=/sciezka/do/godot_console.exe bash tests/run_net_test.sh
+GODOT=/path/to/godot_console.exe bash tests/run_net_test.sh
+godot_console --path . res://tests/net_test.tscn -- <role> <screenshot folder>
 ```
 
-To testy bez okna, razem z sesją 4 graczy. Testy z oknem uruchamia się pojedynczo:
+The first runs all headless tests including a 4-player session. Roles that need a window:
 
-```bash
-godot_console --path . res://tests/net_test.tscn -- <rola> <folder na zrzuty>
-```
-
-| Rola | Co sprawdza |
+| Role | Checks |
 |---|---|
-| `smooth` | Drganie obrazu podczas biegu |
-| `crowd` | Wydajność przy 30 wrogach |
-| `shimmer`, `fireside` | Migotanie ubrań, postać przy ognisku |
-| `twist` | Skręt ciała w 8 kierunkach biegu, z atakiem i bez |
-| `feet` | Czy stopy dotykają ziemi |
-| `windows` | Okna ekwipunku i skrzynki, prawdziwe kliknięcia, wygląd strojów |
-| `look`, `shot`, `zoom` | Zrzuty z gry |
-| `models`, `neck`, `trees` | Zbliżenia postaci i drzew |
+| `windows` | Interface with real clicks, outfits |
+| `smooth`, `twist`, `feet` | Screen shake, body twist, boots on the ground |
+| `crowd` | Performance with 30 enemies |
+| `shimmer`, `fireside` | Flickering surfaces |
+| `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 
-Po zmianach wyglądu zawsze obejrzyj zrzuty. Mapy są losowe, więc testy walki powtórz kilka razy po zmianach w AI.
+Always look at screenshots after visual changes. Maps are random: repeat combat tests after AI changes.

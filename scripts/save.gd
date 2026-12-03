@@ -139,6 +139,24 @@ func flush() -> void:
 		_write(_character_path(character.id), _character_data())
 
 
+## Potions and scrolls are counted instead of taking place in the bag.
+## Returns false when no more can be carried.
+func add_supply(kind: String, limit: int) -> bool:
+	if character[kind] >= limit:
+		return false
+	character[kind] += 1
+	mark_dirty()
+	return true
+
+
+func use_supply(kind: String) -> bool:
+	if character[kind] <= 0:
+		return false
+	character[kind] -= 1
+	mark_dirty()
+	return true
+
+
 func add_gold(amount: int) -> void:
 	character.gold = maxi(character.gold + amount, 0)
 	mark_dirty()
@@ -199,17 +217,30 @@ func _replay_journal() -> void:
 
 func _use(new_character: Dictionary, data: Dictionary) -> void:
 	character = new_character
+	character.potions = clampi(_whole(data.get("potions"), Data.POTION_LIMIT), 0, 100)
+	character.scrolls = clampi(_whole(data.get("scrolls"), 2), 0, Data.SCROLL_LIMIT)
+	# Conversation options already read: "person/page" -> true
+	character.seen = {}
+	if data.get("seen") is Dictionary:
+		for key: Variant in data.seen:
+			if key is String:
+				character.seen[key] = true
 	var source := data.duplicate()
 	source.hero = character.hero
 	inventory = Inventory.new(source)
 	inventory.changed.connect(mark_dirty)
 
 
+static func _whole(value: Variant, default: int) -> int:
+	return int(value) if (value is float or value is int) and is_finite(value) else default
+
+
 func _character_data() -> Dictionary:
 	var data := inventory.to_data()
 	data.name = character.name
 	data.hero = character.hero
-	data.gold = character.gold
+	for key: String in ["gold", "potions", "scrolls", "seen"]:
+		data[key] = character[key]
 	return data
 
 

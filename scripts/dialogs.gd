@@ -21,6 +21,12 @@ const PEOPLE := {
 }
 
 
+## Identifies an option that only leads to more text, "" for all others. Those
+## texts are greyed out once they have been read.
+static func topic(person: String, option: Dictionary) -> String:
+	return "%s/%s" % [person, option.goto] if option.has("goto") and option.goto != "start" else ""
+
+
 ## Runs an action. Returns [page to show next, values for its text].
 static func run(action: String) -> Array:
 	match action:

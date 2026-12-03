@@ -28,11 +28,9 @@ error.disconnected = Utracono połączenie z hostem.
 error.version = Host używa innej wersji gry.
 error.full = Serwer jest pełny.
 
-hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   1: mikstura   F: interakcja   I: ekwipunek   K: postać   Esc: menu
 hud.life = Życie
 hud.fury = Furia
 hud.focus = Skupienie
-hud.potion = Mikstura
 hud.enemies = Wrogowie: {count}
 hud.downed = Powalono cię.\nF: powrót do obozu
 hud.dodge = Unik
@@ -40,8 +38,6 @@ hud.players = Gracze: {count}/{max}
 hud.hosting = Inni mogą dołączyć przez: {addresses}   Port: {port}
 hud.ping = Ping: {ms} ms
 
-pause.resume = Wróć do gry
-pause.leave = Wyjdź do menu
 pause.host_warning = Wyjście kończy grę wszystkim graczom.
 
 menu.character = Postać
@@ -91,7 +87,7 @@ item.silver_ring = Srebrny pierścień
 item.magic_name = {base} {suffix}
 item.damage = Obrażenia: {min}-{max}
 item.armor = Pancerz: {value}
-item.unidentified = Niezidentyfikowane. Mnich może pomóc.
+item.unidentified = Niezidentyfikowane
 item.only_for = Tylko dla: {hero}
 item.level = Poziom przedmiotu: {value}
 item.worn = ZAŁOŻONE
@@ -164,10 +160,10 @@ stats.primary = Obrażenia LPM
 stats.secondary = Obrażenia PPM
 
 inventory.title = Ekwipunek
-inventory.hint = PPM: załóż lub odłóż   Ctrl + klik: wyrzuć
+inventory.hint = PPM: załóż, odłóż lub zidentyfikuj   Ctrl + klik: wyrzuć
 
-interact.stash = F: skrzynka
-interact.monk = F: rozmowa z mnichem
+interact.stash = Skrzynka
+interact.monk = Mnich
 
 
 rare.1 = Ponura Wieść
@@ -197,3 +193,27 @@ dialog.monk.order = Kiedyś karmiliśmy głodnych. Potem przyszła dziesięcina:
 dialog.monk.missing = Wiem. Słyszałem nocą wozy jadące ku klasztorowi. Tam pełne, z powrotem puste. Najpierw nabierz sił. Potem do tego wrócimy.
 dialog.monk.identified = Pokaż... Tak, znam te rzeczy. Teraz znasz je i ty. Zidentyfikowane przedmioty: {count}.
 dialog.monk.nothing = Nie masz przy sobie nic, co by mnie zdziwiło. Wróć, gdy znajdziesz coś niezwykłego.
+
+hud.potions = Mikstury leczenia: {count}/{max}
+hud.town = Powrót do obozu...
+key.LMB = LPM
+key.RMB = PPM
+button.town = Powrót do obozu
+button.inventory = Ekwipunek
+button.character = Karta postaci
+button.options = Ustawienia
+options.title = Ustawienia
+options.hide_helmet = Ukryj hełm
+options.gore = Krew i rozczłonkowanie
+options.on = tak
+options.off = nie
+options.resume = Wróć do gry
+options.leave = Wyjdź do menu
+options.controls = WASD: ruch   Spacja: unik   LPM / PPM: ataki\n1: mikstura   F: interakcja   T: powrót do obozu\nI lub V: ekwipunek   K: postać   Kółko: przybliżenie
+stats.potions = Mikstury: {count}/{max}
+stats.scrolls = Zwoje: {count}/{max}
+loot.potions = +1 mikstura
+loot.scrolls = +1 zwój
+affix.potion_slots = {value} do limitu mikstur
+suffix.potion_slots = Bukłaka
+item.no_scrolls = Nie masz zwojów identyfikacji.

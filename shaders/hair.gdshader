@@ -1,6 +1,6 @@
 shader_type spatial;
-// Fine strands drawn along the hair (the V direction of its texture) with the
-// stretched highlight of real hair.
+// Matt hair with fine strands drawn along it (the V direction of its texture).
+// There is almost no shine: smooth highlights made it look like plastic.
 
 uniform sampler2D base_color : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -18,13 +18,14 @@ float strand(vec2 uv, float count) {
 
 void fragment() {
 	// Strands finer than a pixel fade out instead of flickering.
-	float detail = clamp(1.5 - fwidth(UV.x) * 420.0, 0.0, 1.0);
-	float fine = mix(0.5, strand(UV, 420.0), detail);
+	float fine = mix(0.5, strand(UV, 420.0), clamp(1.5 - fwidth(UV.x) * 420.0, 0.0, 1.0));
 	float medium = mix(0.5, strand(UV, 130.0), clamp(1.5 - fwidth(UV.x) * 130.0, 0.0, 1.0));
+	float strands = fine * 0.5 + medium * 0.5;
 	float shade = dot(texture(base_color, UV).rgb, vec3(0.333));
-	ALBEDO = tint.rgb * 0.78 * mix(0.55, 1.25, shade) * mix(0.55, 1.35, fine * 0.55 + medium * 0.45);
-	ROUGHNESS = mix(0.42, 0.62, fine);
-	SPECULAR = 0.35;
-	ANISOTROPY = 0.75;
-	ANISOTROPY_FLOW = vec2(0.0, 1.0);
+	ALBEDO = tint.rgb * mix(0.35, 1.05, shade) * mix(0.35, 1.3, strands);
+	// Gaps between strands are dark.
+	AO = mix(0.55, 1.0, strands);
+	AO_LIGHT_AFFECT = 0.5;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.04;
 }

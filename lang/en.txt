@@ -28,11 +28,9 @@ error.disconnected = Connection to the host was lost.
 error.version = The host is running a different version of the game.
 error.full = The server is full.
 
-hud.controls = WASD: move   LMB / RMB: attacks   Space: dodge   1: potion   F: interact   I: inventory   K: character   Esc: menu
 hud.life = Life
 hud.fury = Fury
 hud.focus = Focus
-hud.potion = Potion
 hud.enemies = Enemies: {count}
 hud.downed = You have fallen.\nF: return to camp
 hud.dodge = Dodge
@@ -40,8 +38,6 @@ hud.players = Players: {count}/{max}
 hud.hosting = Others can join at: {addresses}   Port: {port}
 hud.ping = Ping: {ms} ms
 
-pause.resume = Resume
-pause.leave = Leave to menu
 pause.host_warning = Leaving ends the game for everyone.
 
 menu.character = Character
@@ -91,7 +87,7 @@ item.silver_ring = Silver Ring
 item.magic_name = {base} of {suffix}
 item.damage = Damage: {min}-{max}
 item.armor = Armor: {value}
-item.unidentified = Unidentified. The monk can help.
+item.unidentified = Unidentified
 item.only_for = Only for: {hero}
 item.level = Item level: {value}
 item.worn = WORN NOW
@@ -164,10 +160,10 @@ stats.primary = LMB damage
 stats.secondary = RMB damage
 
 inventory.title = Inventory
-inventory.hint = Right click: wear or store   Ctrl + click: drop
+inventory.hint = RMB: wear, store or identify   Ctrl + click: drop
 
-interact.stash = F: stash
-interact.monk = F: talk to the monk
+interact.stash = Stash
+interact.monk = Monk
 
 
 rare.1 = Grim Tiding
@@ -197,3 +193,27 @@ dialog.monk.order = Once we fed the hungry. Then came the tithe: grain, then sil
 dialog.monk.missing = I know. I have heard carts at night, going towards the monastery. Full on the way there, empty on the way back. Grow strong first. Then we will speak of it again.
 dialog.monk.identified = Let me see... Yes, I know these things. Now you know them too. Identified items: {count}.
 dialog.monk.nothing = You carry nothing that would puzzle me. Come back when you find something strange.
+
+hud.potions = Healing potions: {count}/{max}
+hud.town = Returning to camp...
+key.LMB = LMB
+key.RMB = RMB
+button.town = Return to camp
+button.inventory = Inventory
+button.character = Character
+button.options = Options
+options.title = Options
+options.hide_helmet = Hide helmet
+options.gore = Blood and dismemberment
+options.on = yes
+options.off = no
+options.resume = Return to game
+options.leave = Leave to menu
+options.controls = WASD: move   Space: dodge   LMB / RMB: attacks\n1: potion   F: interact   T: return to camp\nI or V: inventory   K: character   Wheel: zoom
+stats.potions = Potions: {count}/{max}
+stats.scrolls = Scrolls: {count}/{max}
+loot.potions = +1 potion
+loot.scrolls = +1 scroll
+affix.potion_slots = {value} to potion limit
+suffix.potion_slots = the Flask
+item.no_scrolls = You have no identification scrolls.

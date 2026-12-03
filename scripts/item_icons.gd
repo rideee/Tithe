@@ -16,7 +16,7 @@ static func get_icon(base: String) -> Texture2D:
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for base: String in Items.BASES:
+	for base: String in Items.BASES.keys() + ["@potion", "@scroll"]:
 		if not _icons.has(base):
 			await _render(base)
 			if not is_inside_tree():
@@ -24,7 +24,9 @@ func _ready() -> void:
 
 
 func _render(base: String) -> void:
-	var size: Array = Items.BASES[base].size
+	var is_supply := base.begins_with("@")
+	var data: Dictionary = {"size": [1, 1], "slot": ""} if is_supply else Items.BASES[base]
+	var size: Array = data.size
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(size[0], size[1]) * PIXELS_PER_CELL
 	viewport.transparent_bg = true
@@ -32,22 +34,22 @@ func _render(base: String) -> void:
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport)
-	var model := ItemModel.create(base)
+	var model := ItemModel.supply_model(base.substr(1) + "s") if is_supply else ItemModel.create(base)
 	viewport.add_child(model)
 	var bounds := Scenery._bounds(model)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	# Clothes are viewed from the front, weapons from their flat side.
 	var direction := Vector3(0.25, 0.15, 1.0).normalized()
-	if Items.BASES[base].get("model", [""])[0] == "bow":
+	if data.get("model", [""])[0] == "bow":
 		direction = Vector3(1.0, 0.1, 0.1).normalized()
 	var half := Vector2(maxf(bounds.size.x, bounds.size.z * 0.6), bounds.size.y) * 1.12
-	if Items.BASES[base].get("model", [""])[0] == "bow":
+	if data.get("model", [""])[0] == "bow":
 		half.x = bounds.size.z * 1.2
 	camera.size = maxf(half.y, half.x * size[1] / size[0])
 	viewport.add_child(camera)
 	camera.look_at_from_position(bounds.get_center() + direction * 5.0, bounds.get_center())
-	if Items.BASES[base].slot == "hands":
+	if data.slot == "hands":
 		# Sleeves are modelled with spread arms: show one hand, pointing up.
 		var hand := Vector3(0.62, bounds.get_center().y, bounds.get_center().z)
 		camera.size = 0.5

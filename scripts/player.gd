@@ -33,6 +33,9 @@ var life := 1.0
 var resource := 0.0
 var downed := false
 var potion_cooldown := 0.0
+var hide_helmet := false
+## 0 = not returning to the camp, 1 = about to arrive.
+var town_progress := 0.0
 
 ## Newest known state, without the smoothing delay. The host uses it for hits.
 var sim_position := Vector3.ZERO
@@ -88,11 +91,12 @@ func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: f
 
 
 ## Changes clothes, weapons and the numbers that come from them.
-func wear(new_equipment: Dictionary) -> void:
-	var old_look := Items.look(hero, equipment)
+func wear(new_equipment: Dictionary, without_helmet := false) -> void:
+	var old_look := Items.look(hero, equipment, hide_helmet)
 	equipment = new_equipment
+	hide_helmet = without_helmet
 	totals = Items.totals(hero, equipment)
-	var look := Items.look(hero, equipment)
+	var look := Items.look(hero, equipment, hide_helmet)
 	if look == old_look:
 		return
 	var yaw := _model.rotation.y
@@ -124,6 +128,7 @@ func play_attack(slot: String, yaw: float) -> void:
 
 
 func show_hit() -> void:
+	town_progress = 0.0
 	_model.flash(Color(1, 0.2, 0.1, 0.18))
 
 
@@ -143,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	if input_enabled:
 		_handle_actions()
 	_simulate(delta)
+	_update_town_return(delta)
 	_steps.step(global_position)
 	sim_position = global_position
 	sim_dodging = dodging
@@ -170,13 +176,41 @@ func _process(delta: float) -> void:
 	_model.animate(moved, delta, dodging)
 
 
+func drink_potion() -> void:
+	if downed or potion_cooldown > 0.0 or life >= totals.max_life or not Save.use_supply("potions"):
+		return
+	# Set at once, so a second press cannot waste another potion.
+	potion_cooldown = Data.POTION_COOLDOWN
+	Net.send_request("potion", [])
+
+
+## Standing still for a moment takes the hero back to the camp.
+func start_town_return() -> void:
+	if not downed and not World.in_camp(global_position):
+		town_progress = 0.001
+
+
+func _update_town_return(delta: float) -> void:
+	if town_progress <= 0.0:
+		return
+	if downed or dodging or _attack_cooldown > 0.0 or Vector2(velocity.x, velocity.z).length() > 0.5:
+		town_progress = 0.0
+		return
+	town_progress += delta / Data.TOWN_CAST_TIME
+	if town_progress >= 1.0:
+		town_progress = 0.0
+		Net.send_request("town", [])
+
+
 func _handle_actions() -> void:
 	if downed:
 		if Input.is_action_just_pressed("interact"):
 			Net.send_request("respawn", [])
 		return
-	if Input.is_action_just_pressed("potion") and potion_cooldown <= 0.0:
-		Net.send_request("potion", [])
+	if Input.is_action_just_pressed("potion"):
+		drink_potion()
+	if Input.is_action_just_pressed("town"):
+		start_town_return()
 	if dodging or _attack_cooldown > 0.0 or mouse_blocked:
 		return
 	for slot: String in ["secondary", "primary"]:

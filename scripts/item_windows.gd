@@ -6,18 +6,20 @@ extends Control
 
 const CELL := 46
 const PAD := 18
-const TITLE_HEIGHT := 40.0
-const SHEET_SIZE := Vector2(330, 420)
-const DIALOG_SIZE := Vector2(560, 330)
+const TITLE_HEIGHT := 44.0
+const SHEET_SIZE := Vector2(330, 456)
+const DIALOG_WIDTH := 400.0
+const OPTIONS_WIDTH := 400.0
 const DIALOG_REACH := 5.5
 const WORN_COLOR := Color("69b06a")
 const STASH_CELL := 62
 const STASH_COLUMNS := 8
 const STASH_ROWS := 9
-const PANEL := Color(0.055, 0.05, 0.05, 1.0)
 const EDGE := Color("5a4a38")
-const SLOT_BACK := Color(0, 0, 0, 0.55)
-const TEXT := Color("cfc6b4")
+const TEXT := UiStyle.TEXT
+const HINT := UiStyle.TEXT_DIM
+## Rows of the options window; the first two can be switched on and off.
+const OPTIONS := ["hide_helmet", "gore", "resume", "leave"]
 ## Slot -> position and size in cells within the equipment area.
 const DOLL := {
 	"weapon": Rect2(0, 1, 2, 4), "offhand": Rect2(8, 1, 2, 4),
@@ -30,6 +32,7 @@ var world: World
 var inventory_open := false
 var stash_open := false
 var sheet_open := false
+var options_open := false
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
 
@@ -39,7 +42,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options"]
 var _page := "start"
 var _page_values: Dictionary = {}
 var _dragged := ""
@@ -51,6 +54,7 @@ var _message_left := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiStyle.theme()
 	_search = LineEdit.new()
 	_search.placeholder_text = Lang.t("stash.search")
 	_search.text_changed.connect(func(_text: String) -> void: _refresh_stash())
@@ -67,7 +71,7 @@ func _ready() -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or not partner.is_empty()
+	return inventory_open or stash_open or sheet_open or options_open or not partner.is_empty()
 
 
 func is_typing() -> bool:
@@ -91,7 +95,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty()}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open}[window]
 
 
 func _raise(window: String) -> void:
@@ -113,6 +117,11 @@ func toggle_sheet() -> void:
 	_raise("sheet")
 
 
+func toggle_options() -> void:
+	options_open = not options_open
+	_raise("options")
+
+
 ## Starts a conversation.
 func talk_to(person: Dictionary) -> void:
 	partner = person
@@ -127,6 +136,10 @@ func _choose(option: Dictionary) -> void:
 		_page = result[0]
 		_page_values = result[1]
 	elif option.has("goto"):
+		var topic := Dialogs.topic(partner.kind, option)
+		if not topic.is_empty():
+			Save.character.seen[topic] = true
+			Save.mark_dirty()
 		_page = option.goto
 		_page_values = {}
 	else:
@@ -135,6 +148,7 @@ func _choose(option: Dictionary) -> void:
 
 func close_all() -> void:
 	sheet_open = false
+	options_open = false
 	partner = {}
 	close()
 
@@ -184,7 +198,7 @@ func _process(delta: float) -> void:
 			_stop_drag()
 	if stash_open:
 		var area := _stash_rect()
-		_search.position = area.position + Vector2(PAD, 46)
+		_search.position = area.position + Vector2(PAD, 54)
 		_search.size = Vector2(area.size.x * 0.55, 32)
 		_sort.position = _search.position + Vector2(_search.size.x + 10, 0)
 		_sort.size = Vector2(area.size.x - _search.size.x - PAD * 2 - 10, 32)
@@ -236,6 +250,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		for i in options.size():
 			if _option_rect(i, options.size()).has_point(mouse):
 				_choose(options[i])
+				break
+	elif window == "options" and button.button_index == MOUSE_BUTTON_LEFT:
+		for i in OPTIONS.size():
+			if _options_row(i).has_point(mouse):
+				_change_option(OPTIONS[i])
 				break
 	elif window.is_empty() and button.button_index == MOUSE_BUTTON_LEFT and not Save.inventory.held.is_empty():
 		# Outside the windows: throw it on the ground.
@@ -291,8 +310,14 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 		if stash_open:
 			Save.bag_to_stash(entry)
 			_refresh_stash()
+		elif not entry.item.known:
+			if Save.use_supply("scrolls"):
+				entry.item.known = true
+				inventory.changed.emit()
+			else:
+				show_message(Lang.t("item.no_scrolls"))
 		elif not inventory.quick_wear(entry):
-			show_message(Lang.t("item.identify_first" if not entry.item.known else "item.cannot_wear"))
+			show_message(Lang.t("item.cannot_wear"))
 
 
 func _click_stash(mouse: Vector2, button: MouseButton) -> void:
@@ -332,12 +357,12 @@ func _refresh_stash() -> void:
 # --- Layout ------------------------------------------------------------------------
 
 func _inventory_rect() -> Rect2:
-	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, 8.4 * CELL + Inventory.ROWS * CELL + 112)
+	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, 8.4 * CELL + Inventory.ROWS * CELL + 128)
 	return _placed("inventory", panel, Vector2(size.x - panel.x - 24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
 func _stash_rect() -> Rect2:
-	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + 120)
+	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + 132)
 	return _placed("stash", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
@@ -345,13 +370,48 @@ func _sheet_rect() -> Rect2:
 	return _placed("sheet", SHEET_SIZE, Vector2(24, maxf((size.y - SHEET_SIZE.y) / 2.0 - 60, 8)))
 
 
+## Beside the person, unless the player moved the window somewhere else.
 func _dialog_rect() -> Rect2:
-	return _placed("dialog", DIALOG_SIZE, Vector2(size.x - DIALOG_SIZE.x - 24, size.y - DIALOG_SIZE.y - 130))
+	if partner.is_empty():
+		return Rect2()
+	var page: Dictionary = Dialogs.PEOPLE[partner.kind][_page]
+	var height: float = UiStyle.TEXT_FONT.get_multiline_string_size(Lang.t(page.text, _page_values), HORIZONTAL_ALIGNMENT_CENTER,
+			DIALOG_WIDTH - PAD * 2, 18).y + page.options.size() * 28 + 92
+	var panel := Vector2(DIALOG_WIDTH, height)
+	var head := world.camera.unproject_position(partner.pos + Vector3.UP * 1.6)
+	return _placed("dialog", panel, head + Vector2(56, -panel.y * 0.4))
 
 
 func _option_rect(index: int, count: int) -> Rect2:
 	var area := _dialog_rect()
-	return Rect2(area.position.x + PAD, area.end.y - 14 - (count - index) * 27, area.size.x - PAD * 2, 26)
+	return Rect2(area.position.x + PAD, area.end.y - 16 - (count - index) * 28, area.size.x - PAD * 2, 27)
+
+
+func _options_rect() -> Rect2:
+	var panel := Vector2(OPTIONS_WIDTH, 70 + OPTIONS.size() * 46 + _controls().size() * 22 + 44)
+	return _placed("options", panel, (size - panel) / 2.0 - Vector2(0, 50))
+
+
+func _options_row(index: int) -> Rect2:
+	var area := _options_rect()
+	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + index * 46, area.size.x - PAD * 2 - 12, 38)
+
+
+func _controls() -> PackedStringArray:
+	return Lang.t("options.controls").split("\n")
+
+
+func _change_option(option: String) -> void:
+	match option:
+		"hide_helmet":
+			Settings.hide_helmet = not Settings.hide_helmet
+			world.send_gear()
+		"gore": Settings.gore = not Settings.gore
+		"resume": options_open = false
+		"leave":
+			Net.leave()
+			return
+	Settings.save()
 
 
 func _rect(window: String) -> Rect2:
@@ -359,6 +419,7 @@ func _rect(window: String) -> Rect2:
 		"inventory": return _inventory_rect()
 		"stash": return _stash_rect()
 		"dialog": return _dialog_rect()
+		"options": return _options_rect()
 	return _sheet_rect()
 
 
@@ -370,12 +431,12 @@ func _placed(window: String, panel: Vector2, default: Vector2) -> Rect2:
 
 func _slot_rect(slot: String) -> Rect2:
 	var place: Rect2 = DOLL[slot]
-	return Rect2(_inventory_rect().position + Vector2(PAD, 44) + place.position * CELL, place.size * CELL)
+	return Rect2(_inventory_rect().position + Vector2(PAD, 54) + place.position * CELL, place.size * CELL)
 
 
 func _grid_rect() -> Rect2:
 	var area := _inventory_rect()
-	return Rect2(area.position + Vector2(PAD, 44 + 8.5 * CELL), Vector2(Inventory.COLUMNS, Inventory.ROWS) * CELL)
+	return Rect2(area.position + Vector2(PAD, 54 + 8.5 * CELL), Vector2(Inventory.COLUMNS, Inventory.ROWS) * CELL)
 
 
 ## Grid cell of the top left corner of the held item.
@@ -386,7 +447,7 @@ func _held_cell(mouse: Vector2) -> Vector2i:
 
 func _stash_cell_rect(index: int) -> Rect2:
 	var cell := Vector2(index % STASH_COLUMNS, index / STASH_COLUMNS - _scroll)
-	return Rect2(_stash_rect().position + Vector2(PAD, 88) + cell * STASH_CELL, Vector2.ONE * (STASH_CELL - 3))
+	return Rect2(_stash_rect().position + Vector2(PAD, 98) + cell * STASH_CELL, Vector2.ONE * (STASH_CELL - 3))
 
 
 func _stash_item_at(mouse: Vector2) -> Dictionary:
@@ -415,10 +476,11 @@ func _draw() -> void:
 			"stash": found = _draw_stash(pointer)
 			"sheet": _draw_sheet()
 			"dialog": _draw_dialog(pointer)
+			"options": _draw_options(pointer)
 		if not found.is_empty():
 			hovered = found
 	if _message_left > 0.0:
-		_text(Vector2(size.x / 2.0, size.y * 0.72), _message, Color("e8b070"), 20, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(size.x / 2.0, size.y * 0.72), _message, Color("e8b070"), 22, HORIZONTAL_ALIGNMENT_CENTER)
 	var held := Save.inventory.held
 	if not held.is_empty():
 		var held_size := Vector2(Inventory.size_of(held)) * CELL
@@ -434,13 +496,13 @@ func _draw_stash(mouse: Vector2) -> Dictionary:
 	for cell in STASH_COLUMNS * STASH_ROWS:
 		var index := _scroll * STASH_COLUMNS + cell
 		var place := _stash_cell_rect(index)
-		draw_rect(place, SLOT_BACK)
+		UiStyle.draw_slot(self, place)
 		if index < _shown.size():
 			_draw_item(_shown[index], place)
 			if place.has_point(mouse):
 				hovered = _shown[index]
-				draw_rect(place, Color(1, 1, 1, 0.12))
-	_text(area.position + Vector2(area.size.x / 2.0, area.size.y - 12), Lang.t("stash.hint"), EDGE.lightened(0.3), 14,
+				draw_style_box(UiStyle.box(Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.25), 5, 1), place)
+	_text(area.position + Vector2(area.size.x / 2.0, area.size.y - 14), Lang.t("stash.hint"), HINT, 16,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
 
@@ -452,21 +514,20 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 	var hovered := {}
 	for slot: String in DOLL:
 		var place := _slot_rect(slot)
-		draw_rect(place, SLOT_BACK)
-		draw_rect(place, EDGE.darkened(0.3), false, 1.0)
+		UiStyle.draw_slot(self, place)
 		if inventory.equipment.has(slot):
 			_draw_item(inventory.equipment[slot], place)
 			if place.has_point(mouse):
 				hovered = inventory.equipment[slot]
 		elif place.size.x > CELL:
-			_text(place.get_center() + Vector2(0, 5), Lang.t("slot." + slot), Color(1, 1, 1, 0.22), 12, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(place.get_center() + Vector2(0, 5), Lang.t("slot." + slot), Color(1, 1, 1, 0.28), 15, HORIZONTAL_ALIGNMENT_CENTER)
 		if not inventory.held.is_empty() and slot in Items.slots_for(inventory.held):
 			draw_rect(place, Color(0.3, 0.9, 0.3, 0.12) if Items.can_wear(inventory.held, inventory.hero) else Color(0.9, 0.2, 0.2, 0.15))
 	var grid := _grid_rect()
 	for x in Inventory.COLUMNS:
 		for y in Inventory.ROWS:
 			var cell := Rect2(grid.position + Vector2(x, y) * CELL, Vector2.ONE * (CELL - 1))
-			draw_rect(cell, SLOT_BACK)
+			UiStyle.draw_slot(self, cell, Color(EDGE, 0.35))
 	for entry: Dictionary in inventory.bag:
 		var place := Rect2(grid.position + Vector2(entry.x, entry.y) * CELL, Vector2(Inventory.size_of(entry.item)) * CELL - Vector2.ONE)
 		_draw_item(entry.item, place)
@@ -478,8 +539,14 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 			var allowed := inventory.overlapping(inventory.held, corner.x, corner.y).size() <= 1
 			draw_rect(Rect2(grid.position + Vector2(corner) * CELL, Vector2(Inventory.size_of(inventory.held)) * CELL),
 					Color(0.3, 0.9, 0.3, 0.2) if allowed else Color(0.9, 0.2, 0.2, 0.25))
-	_text(Vector2(grid.position.x, grid.end.y + 24), Lang.t("stats.gold", {"value": Save.character.gold}), Color("e3c04f"), 15)
-	_text(Vector2(grid.get_center().x, grid.end.y + 48), Lang.t("inventory.hint"), EDGE.lightened(0.3), 13, HORIZONTAL_ALIGNMENT_CENTER)
+	var supplies := [
+		[Lang.t("stats.gold", {"value": Save.character.gold}), Color("e3c04f")],
+		[Lang.t("stats.potions", {"count": Save.character.potions, "max": Items.max_potions(world.local_player().totals)}), Color("d98a80")],
+		[Lang.t("stats.scrolls", {"count": Save.character.scrolls, "max": Data.SCROLL_LIMIT}), Color("d8cfa8")],
+	]
+	for i in supplies.size():
+		_text(Vector2(grid.position.x + grid.size.x * (i + 0.5) / 3.0, grid.end.y + 26), supplies[i][0], supplies[i][1], 18, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Vector2(grid.get_center().x, grid.end.y + 52), Lang.t("inventory.hint"), HINT, 15, HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
 
 
@@ -487,14 +554,40 @@ func _draw_dialog(mouse: Vector2) -> void:
 	var area := _dialog_rect()
 	var page: Dictionary = Dialogs.PEOPLE[partner.kind][_page]
 	_panel(area, Lang.t("person." + partner.kind))
-	draw_multiline_string(get_theme_default_font(), area.position + Vector2(PAD, 62), Lang.t(page.text, _page_values),
-			HORIZONTAL_ALIGNMENT_LEFT, area.size.x - PAD * 2, 17, 5, TEXT)
+	draw_multiline_string(UiStyle.TEXT_FONT, area.position + Vector2(PAD, 70), Lang.t(page.text, _page_values),
+			HORIZONTAL_ALIGNMENT_CENTER, area.size.x - PAD * 2, 18, -1, TEXT)
 	for i: int in page.options.size():
+		var option: Dictionary = page.options[i]
 		var place := _option_rect(i, page.options.size())
 		var hovered := place.has_point(mouse)
 		if hovered:
-			draw_rect(place, Color(1, 0.85, 0.5, 0.1))
-		_text(place.position + Vector2(8, 19), "- " + Lang.t(page.options[i].text), Color("f0d890") if hovered else Color("c9a968"), 16)
+			draw_style_box(UiStyle.box(Color(1, 0.85, 0.5, 0.1), Color(UiStyle.GOLD, 0.4), 6, 1), place)
+		# Topics that were already read are grey.
+		var color := Color("f0d890") if hovered else UiStyle.GOLD
+		if Save.character.seen.has(Dialogs.topic(partner.kind, option)):
+			color = Color("a09788") if hovered else Color("6f685d")
+		_text(Vector2(place.get_center().x, place.position.y + 20), Lang.t(option.text), color, 18, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_options(mouse: Vector2) -> void:
+	var area := _options_rect()
+	_panel(area, Lang.t("options.title"))
+	for i in OPTIONS.size():
+		var place := _options_row(i)
+		var hovered := place.has_point(mouse)
+		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered else Color(0.1, 0.085, 0.075, 0.9),
+				UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, 7, 1), place)
+		var text := Lang.t("options." + OPTIONS[i])
+		if OPTIONS[i] in ["hide_helmet", "gore"]:
+			text += ": " + Lang.t("options.on" if Settings.get(OPTIONS[i]) else "options.off")
+		_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
+	var y := _options_row(OPTIONS.size() - 1).end.y + 26
+	if Net.online and Net.is_host():
+		_text(Vector2(area.get_center().x, y), Lang.t("pause.host_warning"), Color("d08a60"), 16, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 26
+	for line in _controls():
+		_text(Vector2(area.get_center().x, y), line, HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
+		y += 22
 
 
 func _draw_sheet() -> void:
@@ -503,7 +596,7 @@ func _draw_sheet() -> void:
 		return
 	var area := _sheet_rect()
 	_panel(area, Save.character.name)
-	_text(area.position + Vector2(area.size.x / 2.0, 54), Lang.t("hero." + Save.character.hero), EDGE.lightened(0.4), 15,
+	_text(area.position + Vector2(area.size.x / 2.0, 66), Lang.t("hero." + Save.character.hero), HINT, 17,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	var sum: Dictionary = player.totals
 	var primary := Items.attack_damage(player.stats.primary, sum)
@@ -524,21 +617,20 @@ func _draw_sheet() -> void:
 		["gold_find", "+%d%%" % roundi(sum.gold)],
 	]
 	for i in rows.size():
-		var y := area.position.y + 88 + i * 25
-		_text(Vector2(area.position.x + PAD, y), Lang.t("stats." + rows[i][0]), EDGE.lightened(0.45), 15)
-		var width := get_theme_default_font().get_string_size(rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_text(Vector2(area.end.x - PAD - width, y), rows[i][1], TEXT, 15)
+		var y := area.position.y + 98 + i * 27
+		_text(Vector2(area.position.x + PAD, y), Lang.t("stats." + rows[i][0]), HINT, 18)
+		var width := UiStyle.text_width(rows[i][1], 18)
+		_text(Vector2(area.end.x - PAD - width, y), rows[i][1], TEXT, 18)
 
 
 func _draw_item(item: Dictionary, place: Rect2) -> void:
-	draw_rect(place, Color(Items.color(item), 0.1 if item.rarity > 0 else 0.04))
+	draw_style_box(UiStyle.box(Color(Items.color(item), 0.12 if item.rarity > 0 else 0.04), Color(Items.color(item), 0.6 if item.rarity > 0 else 0.22), 5, 1), place)
 	var icon := ItemIcons.get_icon(item.base)
 	if icon:
 		var inner := place.grow(-3)
 		var factor := minf(inner.size.x / icon.get_width(), inner.size.y / icon.get_height())
 		var shown := icon.get_size() * factor
 		draw_texture_rect(icon, Rect2(inner.get_center() - shown / 2.0, shown), false, Color.WHITE if item.known else Color(0.75, 0.55, 0.55))
-	draw_rect(place, Color(Items.color(item), 0.55 if item.rarity > 0 else 0.2), false, 1.0)
 	if not item.known:
 		_text(place.position + Vector2(5, 18), "?", Color("e06050"), 17)
 
@@ -554,13 +646,12 @@ func _draw_tooltip(item: Dictionary, mouse: Vector2) -> void:
 		for slot in Items.slots_for(item):
 			if equipment.has(slot):
 				cards.append({"lines": Items.describe(equipment[slot], hero), "worn": true})
-	var font := get_theme_default_font()
 	var total := Vector2.ZERO
 	for card in cards:
-		var width := font.get_string_size(Lang.t("item.worn"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var width := UiStyle.text_width(Lang.t("item.worn"), 17)
 		for line: Array in card.lines:
-			width = maxf(width, font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
-		card.size = Vector2(width + 28, card.lines.size() * 21 + (42 if card.worn else 16))
+			width = maxf(width, UiStyle.text_width(line[0], 18))
+		card.size = Vector2(width + 28, card.lines.size() * 22 + (44 if card.worn else 18))
 		total = Vector2(total.x + card.size.x + 8, maxf(total.y, card.size.y))
 	var pos := mouse + Vector2(20, 12)
 	if pos.x + total.x > size.x:
@@ -570,27 +661,21 @@ func _draw_tooltip(item: Dictionary, mouse: Vector2) -> void:
 	pos.y = clampf(pos.y, 4, maxf(size.y - total.y - 4, 4))
 	for card in cards:
 		var area := Rect2(pos, card.size)
-		draw_rect(area, Color(0.03, 0.07, 0.035) if card.worn else Color(0.03, 0.028, 0.025))
+		draw_style_box(UiStyle.box(Color(0.03, 0.07, 0.035, 0.97), WORN_COLOR, 8, 2, 8) if card.worn \
+				else UiStyle.box(Color(0.03, 0.028, 0.025, 0.97), Color("b09a70"), 8, 2, 8), area)
 		var top := 24.0
 		if card.worn:
-			draw_rect(Rect2(pos, Vector2(card.size.x, 27)), WORN_COLOR.darkened(0.55))
-			_text(pos + Vector2(card.size.x / 2.0, 19), Lang.t("item.worn"), WORN_COLOR.lightened(0.5), 15, HORIZONTAL_ALIGNMENT_CENTER)
+			draw_rect(Rect2(pos + Vector2(6, 5), Vector2(card.size.x - 12, 23)), WORN_COLOR.darkened(0.55))
+			_text(pos + Vector2(card.size.x / 2.0, 22), Lang.t("item.worn"), WORN_COLOR.lightened(0.5), 17, HORIZONTAL_ALIGNMENT_CENTER)
 			top = 48.0
-		draw_rect(area, WORN_COLOR if card.worn else Color("b09a70"), false, 2.0)
 		for i: int in card.lines.size():
-			_text(pos + Vector2(card.size.x / 2.0, top + i * 21), card.lines[i][0], card.lines[i][1], 16, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(pos + Vector2(card.size.x / 2.0, top + i * 22), card.lines[i][0], card.lines[i][1], 18, HORIZONTAL_ALIGNMENT_CENTER)
 		pos.x += card.size.x + 8
 
 
 func _panel(area: Rect2, title: String) -> void:
-	draw_rect(area, PANEL)
-	draw_rect(area, EDGE, false, 2.0)
-	_text(area.position + Vector2(area.size.x / 2.0, 28), title, Color("d9c49a"), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	UiStyle.draw_panel(self, area, title)
 
 
 func _text(pos: Vector2, text: String, color: Color, font_size: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var font := get_theme_default_font()
-	if align == HORIZONTAL_ALIGNMENT_CENTER:
-		pos.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x / 2.0
-	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.8))
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	UiStyle.draw_text(self, pos, text, color, font_size, align == HORIZONTAL_ALIGNMENT_CENTER)

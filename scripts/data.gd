@@ -59,7 +59,10 @@ const BASE_CRIT_DAMAGE := 50.0
 const FOCUS_REGEN := 16.0
 const FURY_DECAY := 4.0
 const FURY_HOLD := 4.0
-const POTION_COOLDOWN := 12.0
+const POTION_COOLDOWN := 4.0
+const POTION_LIMIT := 5
+const SCROLL_LIMIT := 20
+const TOWN_CAST_TIME := 3.0
 const POTION_HEAL := 0.4
 const POTION_TIME := 2.0
 

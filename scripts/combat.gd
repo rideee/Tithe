@@ -53,7 +53,7 @@ func add_player(id: int) -> void:
 	var totals: Dictionary = world.players[id].totals
 	_vitals[id] = {
 		"totals": totals, "dressed": false, "life": totals.max_life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
-		"downed": false, "ready_at": 0.0, "fury_hold": 0.0, "potion": 0.0,
+		"downed": false, "ready_at": 0.0, "hit_at": -10.0, "fury_hold": 0.0, "potion": 0.0,
 		"healing": 0.0,
 	}
 	if id != Net.my_id():
@@ -63,7 +63,7 @@ func add_player(id: int) -> void:
 					[enemy.id, enemy.kind, enemy.global_position, enemy.life, enemy.max_life])
 		for other: int in world.players:
 			if other != id:
-				Net.send_event_to(id, "gear", [other, world.players[other].equipment])
+				Net.send_event_to(id, "gear", [other, world.players[other].equipment, world.players[other].hide_helmet])
 
 
 ## Enemies and loot get stronger with every wave and NG+ level.
@@ -228,6 +228,7 @@ func damage_player(id: int, amount: float) -> void:
 	var v: Dictionary = _vitals[id]
 	if v.downed or player.sim_dodging:
 		return
+	v.hit_at = _now()
 	amount *= Items.damage_taken(v.totals.armor, area_level())
 	v.life = maxf(v.life - amount, 0.0)
 	if v.life <= 0.0:
@@ -362,21 +363,24 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				v.potion = Data.POTION_COOLDOWN
 				v.healing = Data.POTION_TIME
 		"gear":
-			if args.size() == 1:
-				_change_gear(id, v, Items.sanitize_equipment(args[0], Net.players[id].hero))
+			if args.size() == 2:
+				_change_gear(id, v, Items.sanitize_equipment(args[0], Net.players[id].hero), args[1] is bool and args[1])
+		"town":
+			if not v.downed and _now() - v.hit_at > 1.0:
+				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
 				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
 
 
-func _change_gear(id: int, v: Dictionary, equipment: Dictionary) -> void:
+func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool) -> void:
 	v.totals = Items.totals(Net.players[id].hero, equipment)
 	# The first outfit comes right after joining, so the hero starts healthy.
 	v.life = minf(v.life, v.totals.max_life) if v.dressed else v.totals.max_life
 	v.resource = minf(v.resource, v.totals.max_resource)
 	v.dressed = true
-	Net.send_event("gear", [id, equipment])
+	Net.send_event("gear", [id, equipment, hide_helmet])
 
 
 func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> void:
@@ -416,7 +420,7 @@ func _on_event(event: String, args: Array) -> void:
 				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4])
 		"gear":
 			if world.players.has(args[0]):
-				world.players[args[0]].wear(args[1])
+				world.players[args[0]].wear(args[1], args[2])
 		"lose_gold":
 			var lost := ceili(Save.character.gold * Loot.GOLD_LOST_ON_DEATH)
 			if lost > 0:

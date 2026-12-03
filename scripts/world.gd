@@ -40,12 +40,12 @@ func _ready() -> void:
 	Net.player_state.connect(_on_player_state)
 	for id: int in Net.players:
 		_spawn(id)
-	_send_gear()
-	Save.inventory.equipment_changed.connect(_send_gear)
+	send_gear()
+	Save.inventory.equipment_changed.connect(send_gear)
 
 
-func _send_gear() -> void:
-	Net.send_request("gear", [Save.inventory.equipment])
+func send_gear() -> void:
+	Net.send_request("gear", [Save.inventory.equipment, Settings.hide_helmet])
 
 
 ## The closest person or object that can be used from here, or {}.

@@ -59,9 +59,10 @@ const AFFIXES := {
 	"speed": [3, 7, false, ["feet", "legs"]],
 	"gold": [8, 25, false, ["head", "hands", "amulet", "ring"]],
 	"potion": [5, 15, false, ["body", "legs", "amulet"]],
+	"potion_slots": [1, 2, false, ["body", "legs", "amulet", "ring"]],
 	"resource": [4, 10, false, ["head", "body", "amulet", "ring"]],
 }
-const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "potion": 150.0, "resource": 100.0}
+const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "potion": 150.0, "potion_slots": 15.0, "resource": 100.0}
 
 const UNIQUES := {
 	"tithe_taker": {"base": "broad_sword", "affixes": {"damage_percent": 28, "gold": 40, "life_on_hit": 3}},
@@ -158,7 +159,7 @@ static func sanitize(raw: Variant) -> Dictionary:
 	item.rarity = clampi(int(raw.rarity), 0, Rarity.UNIQUE)
 	if raw.get("uid") is String and raw.uid.length() <= 32 and raw.uid.is_valid_hex_number():
 		item.uid = raw.uid
-	item.known = raw.get("known") == true
+	item.known = raw.get("known") is bool and raw.known
 	if raw.get("unique") is String and UNIQUES.has(raw.unique):
 		item.unique = raw.unique
 	if item.rarity == Rarity.UNIQUE and item.unique.is_empty():
@@ -238,6 +239,10 @@ static func attack_damage(attack: Dictionary, sum: Dictionary) -> Array:
 	return [(weapon[0] + sum.damage) * factor, (weapon[1] + sum.damage) * factor]
 
 
+static func max_potions(sum: Dictionary) -> int:
+	return Data.POTION_LIMIT + int(sum.potion_slots)
+
+
 ## Part of the damage that gets through the armour.
 static func damage_taken(armor_sum: float, area_level: int) -> float:
 	var resist := maxf(armor_sum, 0.0)
@@ -247,7 +252,7 @@ static func damage_taken(armor_sum: float, area_level: int) -> float:
 # --- Appearance --------------------------------------------------------------------
 
 ## Look of a hero wearing this equipment, for CharacterModel.build.
-static func look(hero: String, equipment: Dictionary) -> Dictionary:
+static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> Dictionary:
 	var result: Dictionary = Data.HEROES[hero].look.duplicate()
 	var gender := 1 if result.female else 0
 	var parts: Array = []
@@ -256,7 +261,7 @@ static func look(hero: String, equipment: Dictionary) -> Dictionary:
 		parts.append([PARTS[slot][base.get("style", "Peasant")][gender], base.get("tint", BARE_TINT)])
 		if base.get("shoulders", false):
 			parts.append([PARTS.shoulders.Ranger[gender], base.tint])
-	var head: Dictionary = BASES[equipment.head.base] if equipment.has("head") else {}
+	var head: Dictionary = BASES[equipment.head.base] if equipment.has("head") and not hide_helmet else {}
 	if head.get("style", "") == "Ranger":
 		parts.append([PARTS.head.Ranger[gender], head.tint])
 	if not head.is_empty():

@@ -39,13 +39,16 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 - Unik z czasem odnowienia 0,8 s.
 - Przed ciosem wroga ostrzega wyłącznie animacja, bez kolorowej poświaty na postaci.
 - Drzewa zasłaniające bohaterów lub wrogów stają się przezroczyste.
+- **Interfejs:** minimalistyczny pasek na dole: kula życia, mikstury, unik, umiejętności, przyciski obozu, ekwipunku, karty postaci i ustawień, kula zasobu. Okna zaokrąglone, lekko przezroczyste, czcionka Alegreya.
+- W ustawieniach można ukryć hełm, jego statystyki nadal działają.
+- `T` lub przycisk na pasku: powrót do obozu po 3 s bez ruchu i obrażeń (P).
 - Przy największym zbliżeniu kamera schodzi na wysokość bohatera, żeby było widać całą postać i założony ekwipunek.
 - W ruchu tułów skręca się względem nóg tylko w ograniczonym zakresie, więc postać nie zawsze patrzy dokładnie na kursor. Ataki zawsze idą w stronę kursora.
 - Postać i jej imię nie mogą drgać na ekranie podczas ruchu.
 - Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
 - Domyślne klawisze: `1` mikstura, `F` interakcja, spacja unik. Lewy i prawy przycisk myszy oraz `Q`, `E`, `R`, `Z`, `X`, `C` są przeznaczone na umiejętności.
 - `I` oraz `V` otwierają ekwipunek, `K` osobną kartę postaci (klawisz `K` to propozycja). Okna można przesuwać, a gra pamięta ich położenie. Zaplanowane: `M` mapa główna, `Tab` nakładka mapy.
-- Mikstura leczenia pod jednym przyciskiem, z czasem odnowienia.
+- Mikstury leczenia pod jednym przyciskiem. Wypadają z wrogów, nie zajmują plecaka i mają limit 5, który zwiększają cechy przedmiotów. Między łykami krótka przerwa, 4 s (P).
 - Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
 
 ## 4. Klasy
@@ -103,6 +106,7 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 - Na jakość wpływają poziom lokacji, rodzaj wroga i poziom NG+ (P).
 - W co-opie każdy gracz ma własny łup. Przedmioty można wymieniać lub wyrzucić dla kolegi.
 - Rzadkości: zwykłe, magiczne, rzadkie i unikaty, z losowymi cechami.
+- Identyfikacja zwojem (prawy przycisk na przedmiocie) albo u mnicha. Zwoje wypadają z wrogów i też są liczone poza plecakiem, limit 20 (P).
 - Dwa miejsca na pierścienie. `Ctrl` + lewy przycisk wyrzuca przedmiot na ziemię, gdzie widzą go wszyscy gracze.
 - Porównanie: założony przedmiot jest wyraźnie oznaczony i leży dalej od kursora.
 - Plecak to siatka jak w D2: przedmioty zajmują różną liczbę pól.
@@ -124,7 +128,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 - Skrzynka.
 - Portal do obozu i z powrotem, także dla drużyny, otwierany zwojem.
 - Hazard: kupowanie niezidentyfikowanych przedmiotów w ciemno.
-- **Rozmowy:** każda ważna postać otwiera okno dialogu po kliknięciu lub pod `F`. W nim są powitanie, tematy rozmów, akcje i zadania.
+- Nad postaciami niezależnymi widać tylko imię, a gdy jest nieznane, określenie, np. „Mnich”.
+- **Rozmowy:** każda ważna postać otwiera okno dialogu po kliknięciu lub pod `F`. W nim są powitanie, tematy rozmów, akcje i zadania. Okno pojawia się obok postaci, a przeczytane tematy są wyszarzone.
 - Mnich: wskazówki, zadania i jedyna darmowa identyfikacja, wybierana w rozmowie. Handlarz identyfikuje za złoto (P).
 
 **Śmierć postaci:** powrót do obozu i utrata części noszonego złota. Zwykły sojusznik nie może podnieść poległego. Będzie to umiejętność przyszłej klasy wspierającej.

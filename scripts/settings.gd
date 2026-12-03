@@ -11,6 +11,8 @@ var port := 24565
 var hero := "warrior"
 ## Blood and severed limbs.
 var gore := true
+## Helmets keep their bonuses but are not shown on the own hero.
+var hide_helmet := false
 ## Window name -> position of its corner, for windows moved by the player.
 var windows: Dictionary = {}
 ## Id of the character played last.
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_bind_key("inventory", KEY_I)
 	_bind_key("inventory", KEY_V)
 	_bind_key("character", KEY_K)
+	_bind_key("town", KEY_T)
 	# LMB, RMB, Q, E, R, Z, X and C are reserved for skills.
 	_bind_mouse("attack_primary", MOUSE_BUTTON_LEFT)
 	_bind_mouse("attack_secondary", MOUSE_BUTTON_RIGHT)
@@ -42,6 +45,7 @@ func _ready() -> void:
 		hero = "warrior"
 	character = str(cfg.get_value("game", "character", character))
 	gore = bool(cfg.get_value("game", "gore", gore))
+	hide_helmet = bool(cfg.get_value("game", "hide_helmet", hide_helmet))
 	var saved: Variant = cfg.get_value("ui", "windows", {})
 	if saved is Dictionary:
 		for window: Variant in saved:
@@ -58,6 +62,7 @@ func save() -> void:
 	cfg.set_value("game", "hero", hero)
 	cfg.set_value("game", "gore", gore)
 	cfg.set_value("game", "character", character)
+	cfg.set_value("game", "hide_helmet", hide_helmet)
 	cfg.set_value("ui", "windows", windows)
 	cfg.set_value("net", "address", address)
 	cfg.set_value("net", "port", port)

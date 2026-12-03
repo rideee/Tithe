@@ -5,6 +5,10 @@ extends Node3D
 
 const ITEM_CHANCE := 0.3
 const GOLD_CHANCE := 0.35
+const POTION_CHANCE := 0.14
+const SCROLL_CHANCE := 0.08
+const PICKUP_RANGE := 1.6
+const MAX_PICKUPS := 60
 const TAKE_RANGE := 4.0
 const MAX_PER_OWNER := 120
 const GOLD_LOST_ON_DEATH := 0.1
@@ -12,6 +16,9 @@ const GOLD_LOST_ON_DEATH := 0.1
 var world: World
 ## What this machine can see: id -> { item, node }
 var visible_items: Dictionary = {}
+
+## Potions and scrolls lying around for this player: [{ kind, node }]
+var pickups: Array[Dictionary] = []
 
 ## Host only: id -> { item, pos, owner }, owner 0 = everyone.
 var _ground: Dictionary = {}
@@ -32,8 +39,27 @@ func drop_from_enemy(pos: Vector3, level: int) -> void:
 			var found: float = world.combat.totals_of(id).gold
 			var amount := roundi(_rng.randi_range(3, 12) * Items.growth(level) * (1.0 + found / 100.0))
 			Net.send_event_private(id, "gold", [amount, pos])
+		for supply: Array in [["potions", POTION_CHANCE], ["scrolls", SCROLL_CHANCE]]:
+			if _rng.randf() < supply[1]:
+				Net.send_event_private(id, "supply", [supply[0], Vector3(pos.x + _rng.randf_range(-1, 1), 0.05, pos.z + _rng.randf_range(-1, 1))])
 		if _rng.randf() < ITEM_CHANCE:
 			place(Items.roll(level, _rng), pos + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)), id)
+
+
+## Supplies are collected by walking over them, up to the limit.
+func _process(_delta: float) -> void:
+	var player := world.local_player()
+	if player == null or player.downed or Save.inventory == null:
+		return
+	for i in range(pickups.size() - 1, -1, -1):
+		var pickup := pickups[i]
+		if pickup.node.global_position.distance_to(player.global_position) > PICKUP_RANGE:
+			continue
+		var limit := Items.max_potions(player.totals) if pickup.kind == "potions" else Data.SCROLL_LIMIT
+		if Save.add_supply(pickup.kind, limit):
+			Fx.text(self, pickup.node.global_position + Vector3.UP, Lang.t("loot." + pickup.kind), Color("e0a0a0") if pickup.kind == "potions" else Color("d8cfa8"))
+			pickup.node.queue_free()
+			pickups.remove_at(i)
 
 
 ## Host: puts an item on the ground for one player, or for everyone (owner 0).
@@ -136,6 +162,13 @@ func _on_event(event: String, args: Array) -> void:
 			# The bag may have filled up while the request was travelling.
 			if args[1] == Net.my_id() and not Save.inventory.add(item):
 				drop(item)
+		"supply":
+			if pickups.size() >= MAX_PICKUPS:
+				pickups.pop_front().node.queue_free()
+			var supply := ItemModel.supply(args[0])
+			supply.position = args[1]
+			add_child(supply)
+			pickups.append({"kind": args[0], "node": supply})
 		"gold":
 			Save.add_gold(args[0])
 			Fx.text(self, args[1] + Vector3.UP, Lang.t("loot.gold", {"value": args[0]}), Color("e3c04f"))

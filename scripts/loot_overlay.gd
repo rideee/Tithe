@@ -2,7 +2,7 @@ class_name LootOverlay
 extends Control
 ## Clickable names of items on the ground, and the hint for the F key.
 
-const FONT_SIZE := 15
+const FONT_SIZE := 17
 const CLICK_REACH := 4.5
 
 var world: World
@@ -120,7 +120,7 @@ func _draw() -> void:
 			continue
 		var item: Dictionary = world.loot.visible_items[id].item
 		var area: Rect2 = _labels[id]
-		draw_rect(area, Color(0.25, 0.2, 0.15, 0.95) if area.has_point(mouse) else Color(0, 0, 0, 0.72))
+		draw_style_box(UiStyle.box(Color(0.25, 0.2, 0.15, 0.95), UiStyle.GOLD, 5, 1) if area.has_point(mouse) else UiStyle.box(Color(0, 0, 0, 0.68), Color(0, 0, 0, 0), 5, 0), area)
 		draw_string(font, area.position + Vector2(6, 16), Items.display_name(item), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				FONT_SIZE, Items.color(item))
 	var player := world.local_player()
