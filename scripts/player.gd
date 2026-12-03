@@ -33,9 +33,10 @@ var life := 1.0
 var resource := 0.0
 var downed := false
 var potion_cooldown := 0.0
+var tonic_cooldown := 0.0
 var hide_helmet := false
-## 0 = not returning to the camp, 1 = about to arrive.
-var town_progress := 0.0
+## 0 = not opening a portal, 1 = about to open.
+var portal_progress := 0.0
 
 ## Newest known state, without the smoothing delay. The host uses it for hits.
 var sim_position := Vector3.ZERO
@@ -81,10 +82,11 @@ func receive_state(pos: Vector3, yaw: float, is_dodging: bool) -> void:
 	_smooth.push(pos, yaw, is_dodging)
 
 
-func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: float) -> void:
+func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: float, tonic: float) -> void:
 	life = new_life
 	resource = new_resource
 	potion_cooldown = potion
+	tonic_cooldown = tonic
 	if downed != is_downed:
 		downed = is_downed
 		_model.set_fallen(downed)
@@ -128,7 +130,7 @@ func play_attack(slot: String, yaw: float) -> void:
 
 
 func show_hit() -> void:
-	town_progress = 0.0
+	portal_progress = 0.0
 	_model.flash(Color(1, 0.2, 0.1, 0.18))
 
 
@@ -148,7 +150,7 @@ func _physics_process(delta: float) -> void:
 	if input_enabled:
 		_handle_actions()
 	_simulate(delta)
-	_update_town_return(delta)
+	_update_portal(delta)
 	_steps.step(global_position)
 	sim_position = global_position
 	sim_dodging = dodging
@@ -184,22 +186,29 @@ func drink_potion() -> void:
 	Net.send_request("potion", [])
 
 
-## Standing still for a moment takes the hero back to the camp.
-func start_town_return() -> void:
+func drink_tonic() -> void:
+	if downed or tonic_cooldown > 0.0 or resource >= totals.max_resource - 1.0 or not Save.use_supply("tonics"):
+		return
+	tonic_cooldown = Data.POTION_COOLDOWN
+	Net.send_request("tonic", [])
+
+
+## Standing still for a moment opens a portal to the camp.
+func start_portal() -> void:
 	if not downed and not World.in_camp(global_position):
-		town_progress = 0.001
+		portal_progress = 0.001
 
 
-func _update_town_return(delta: float) -> void:
-	if town_progress <= 0.0:
+func _update_portal(delta: float) -> void:
+	if portal_progress <= 0.0:
 		return
 	if downed or dodging or _attack_cooldown > 0.0 or Vector2(velocity.x, velocity.z).length() > 0.5:
-		town_progress = 0.0
+		portal_progress = 0.0
 		return
-	town_progress += delta / Data.TOWN_CAST_TIME
-	if town_progress >= 1.0:
-		town_progress = 0.0
-		Net.send_request("town", [])
+	portal_progress += delta / Data.PORTAL_CAST_TIME
+	if portal_progress >= 1.0:
+		portal_progress = 0.0
+		Net.send_request("portal_open", [])
 
 
 func _handle_actions() -> void:
@@ -209,8 +218,10 @@ func _handle_actions() -> void:
 		return
 	if Input.is_action_just_pressed("potion"):
 		drink_potion()
+	if Input.is_action_just_pressed("tonic"):
+		drink_tonic()
 	if Input.is_action_just_pressed("town"):
-		start_town_return()
+		start_portal()
 	if dodging or _attack_cooldown > 0.0 or mouse_blocked:
 		return
 	for slot: String in ["secondary", "primary"]:

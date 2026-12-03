@@ -1,5 +1,17 @@
 extends Node
-## Player preferences (user://settings.cfg) and input bindings.
+## Player preferences (user://settings.cfg) and key bindings.
+
+## Action -> [main binding, alternative binding]. A binding is a text such as "W",
+## "Shift+C" or "Mouse1"; an empty text means none. Esc is fixed.
+const DEFAULT_KEYS := {
+	"move_up": ["W", ""], "move_down": ["S", ""], "move_left": ["A", ""], "move_right": ["D", ""],
+	"dodge": ["Space", ""], "attack_primary": ["Mouse1", ""], "attack_secondary": ["Mouse2", ""],
+	"skill_1": ["Q", ""], "skill_2": ["E", ""], "skill_3": ["R", ""],
+	"skill_4": ["Z", ""], "skill_5": ["X", ""], "skill_6": ["C", ""],
+	"potion": ["1", ""], "tonic": ["2", ""], "interact": ["F", ""],
+	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "town": ["T", ""],
+}
+const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 
 ## Changed only by tests.
 var path := "user://settings.cfg"
@@ -13,28 +25,25 @@ var hero := "warrior"
 var gore := true
 ## Helmets keep their bonuses but are not shown on the own hero.
 var hide_helmet := false
+## Life and resource are always written on the globes.
+var show_numbers := false
+var show_fps := false
 ## Window name -> position of its corner, for windows moved by the player.
 var windows: Dictionary = {}
 ## Id of the character played last.
 var character := ""
+## Same shape as DEFAULT_KEYS.
+var keys: Dictionary = DEFAULT_KEYS.duplicate(true)
 
 
 func _ready() -> void:
-	_bind_key("move_up", KEY_W)
-	_bind_key("move_down", KEY_S)
-	_bind_key("move_left", KEY_A)
-	_bind_key("move_right", KEY_D)
-	_bind_key("dodge", KEY_SPACE)
-	_bind_key("pause", KEY_ESCAPE)
-	_bind_key("potion", KEY_1)
-	_bind_key("interact", KEY_F)
-	_bind_key("inventory", KEY_I)
-	_bind_key("inventory", KEY_V)
-	_bind_key("character", KEY_K)
-	_bind_key("town", KEY_T)
-	# LMB, RMB, Q, E, R, Z, X and C are reserved for skills.
-	_bind_mouse("attack_primary", MOUSE_BUTTON_LEFT)
-	_bind_mouse("attack_secondary", MOUSE_BUTTON_RIGHT)
+	InputMap.add_action("pause")
+	InputMap.action_add_event("pause", decode("Escape"))
+	_load()
+	apply_keys()
+
+
+func _load() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
@@ -46,11 +55,19 @@ func _ready() -> void:
 	character = str(cfg.get_value("game", "character", character))
 	gore = bool(cfg.get_value("game", "gore", gore))
 	hide_helmet = bool(cfg.get_value("game", "hide_helmet", hide_helmet))
+	show_numbers = bool(cfg.get_value("ui", "show_numbers", show_numbers))
+	show_fps = bool(cfg.get_value("ui", "show_fps", show_fps))
 	var saved: Variant = cfg.get_value("ui", "windows", {})
 	if saved is Dictionary:
 		for window: Variant in saved:
 			if window is String and saved[window] is Vector2 and saved[window].is_finite():
 				windows[window] = saved[window]
+	for action: String in DEFAULT_KEYS:
+		var pair: Variant = cfg.get_value("keys", action, [])
+		if pair is Array and pair.size() == 2:
+			for i in 2:
+				if pair[i] is String and (pair[i].is_empty() or decode(pair[i]) != null):
+					keys[action][i] = pair[i]
 	address = str(cfg.get_value("net", "address", address))
 	port = clampi(int(cfg.get_value("net", "port", port)), 1024, 65535)
 
@@ -63,23 +80,95 @@ func save() -> void:
 	cfg.set_value("game", "gore", gore)
 	cfg.set_value("game", "character", character)
 	cfg.set_value("game", "hide_helmet", hide_helmet)
+	cfg.set_value("ui", "show_numbers", show_numbers)
+	cfg.set_value("ui", "show_fps", show_fps)
 	cfg.set_value("ui", "windows", windows)
+	for action: String in keys:
+		cfg.set_value("keys", action, keys[action])
 	cfg.set_value("net", "address", address)
 	cfg.set_value("net", "port", port)
 	if cfg.save(path) != OK:
 		push_warning("Could not save settings")
 
 
-func _bind_key(action: String, key: Key) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	InputMap.action_add_event(action, event)
+# --- Key bindings ---------------------------------------------------------------------
+
+func apply_keys() -> void:
+	for action: String in keys:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		Input.action_release(action)
+		InputMap.action_erase_events(action)
+		for binding: String in keys[action]:
+			var event := decode(binding)
+			if event:
+				InputMap.action_add_event(action, event)
 
 
-func _bind_mouse(action: String, button: MouseButton) -> void:
-	InputMap.add_action(action)
-	var event := InputEventMouseButton.new()
-	event.button_index = button
-	InputMap.action_add_event(action, event)
+## A key can serve one action only, so it is taken away from any other.
+func bind(action: String, index: int, binding: String) -> void:
+	if not binding.is_empty():
+		for other: String in keys:
+			for i in 2:
+				if keys[other][i] == binding:
+					keys[other][i] = ""
+	keys[action][index] = binding
+	apply_keys()
+	save()
+
+
+func reset_keys() -> void:
+	keys = DEFAULT_KEYS.duplicate(true)
+	apply_keys()
+	save()
+
+
+## Text of a pressed key or mouse button, "" for events that cannot be bound.
+static func encode(event: InputEvent) -> String:
+	var button := event as InputEventMouseButton
+	var key := event as InputEventKey
+	var prefix := ""
+	if button:
+		if button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+			return ""
+		return "Mouse%d" % button.button_index
+	if key == null:
+		return ""
+	if key.physical_keycode not in MODIFIER_KEYS:
+		prefix = ("Ctrl+" if key.ctrl_pressed else "") + ("Alt+" if key.alt_pressed else "") + ("Shift+" if key.shift_pressed else "")
+	var key_name := OS.get_keycode_string(key.physical_keycode)
+	return "" if key_name.is_empty() else prefix + key_name
+
+
+static func decode(binding: String) -> InputEvent:
+	if binding.begins_with("Mouse"):
+		var button := InputEventMouseButton.new()
+		button.button_index = binding.substr(5).to_int() as MouseButton
+		return button if button.button_index > 0 else null
+	var parts := binding.split("+")
+	var key := InputEventKey.new()
+	key.physical_keycode = OS.find_keycode_from_string(parts[-1])
+	key.ctrl_pressed = "Ctrl" in parts.slice(0, -1)
+	key.alt_pressed = "Alt" in parts.slice(0, -1)
+	key.shift_pressed = "Shift" in parts.slice(0, -1)
+	return key if key.physical_keycode != KEY_NONE else null
+
+
+## Binding as shown to the player, in the player's own keyboard layout.
+func binding_label(binding: String) -> String:
+	match binding:
+		"": return ""
+		"Mouse1": return Lang.t("key.LMB")
+		"Mouse2": return Lang.t("key.RMB")
+		"Mouse3": return Lang.t("key.MMB")
+		"Space": return Lang.t("key.Space")
+	var parts := binding.split("+")
+	var code := OS.find_keycode_from_string(parts[-1])
+	if code != KEY_NONE and DisplayServer.get_name() != "headless":
+		parts[-1] = OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(code))
+	return "+".join(parts)
+
+
+## First usable binding of an action.
+func key_label(action: String) -> String:
+	return binding_label(keys[action][0] if not keys[action][0].is_empty() else keys[action][1])

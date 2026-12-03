@@ -6,6 +6,7 @@ extends Node3D
 const ITEM_CHANCE := 0.3
 const GOLD_CHANCE := 0.35
 const POTION_CHANCE := 0.14
+const TONIC_CHANCE := 0.1
 const SCROLL_CHANCE := 0.08
 const PICKUP_RANGE := 1.6
 const MAX_PICKUPS := 60
@@ -39,7 +40,7 @@ func drop_from_enemy(pos: Vector3, level: int) -> void:
 			var found: float = world.combat.totals_of(id).gold
 			var amount := roundi(_rng.randi_range(3, 12) * Items.growth(level) * (1.0 + found / 100.0))
 			Net.send_event_private(id, "gold", [amount, pos])
-		for supply: Array in [["potions", POTION_CHANCE], ["scrolls", SCROLL_CHANCE]]:
+		for supply: Array in [["potions", POTION_CHANCE], ["tonics", TONIC_CHANCE], ["scrolls", SCROLL_CHANCE]]:
 			if _rng.randf() < supply[1]:
 				Net.send_event_private(id, "supply", [supply[0], Vector3(pos.x + _rng.randf_range(-1, 1), 0.05, pos.z + _rng.randf_range(-1, 1))])
 		if _rng.randf() < ITEM_CHANCE:
@@ -55,9 +56,9 @@ func _process(_delta: float) -> void:
 		var pickup := pickups[i]
 		if pickup.node.global_position.distance_to(player.global_position) > PICKUP_RANGE:
 			continue
-		var limit := Items.max_potions(player.totals) if pickup.kind == "potions" else Data.SCROLL_LIMIT
+		var limit := Data.SCROLL_LIMIT if pickup.kind == "scrolls" else Items.max_potions(player.totals)
 		if Save.add_supply(pickup.kind, limit):
-			Fx.text(self, pickup.node.global_position + Vector3.UP, Lang.t("loot." + pickup.kind), Color("e0a0a0") if pickup.kind == "potions" else Color("d8cfa8"))
+			Fx.text(self, pickup.node.global_position + Vector3.UP, Lang.t("loot." + pickup.kind), ItemModel.supply_color(pickup.kind).lightened(0.4))
 			pickup.node.queue_free()
 			pickups.remove_at(i)
 

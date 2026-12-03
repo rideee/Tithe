@@ -218,6 +218,7 @@ func _replay_journal() -> void:
 func _use(new_character: Dictionary, data: Dictionary) -> void:
 	character = new_character
 	character.potions = clampi(_whole(data.get("potions"), Data.POTION_LIMIT), 0, 100)
+	character.tonics = clampi(_whole(data.get("tonics"), Data.POTION_LIMIT), 0, 100)
 	character.scrolls = clampi(_whole(data.get("scrolls"), 2), 0, Data.SCROLL_LIMIT)
 	# Conversation options already read: "person/page" -> true
 	character.seen = {}
@@ -239,7 +240,7 @@ func _character_data() -> Dictionary:
 	var data := inventory.to_data()
 	data.name = character.name
 	data.hero = character.hero
-	for key: String in ["gold", "potions", "scrolls", "seen"]:
+	for key: String in ["gold", "potions", "tonics", "scrolls", "seen"]:
 		data[key] = character[key]
 	return data
 

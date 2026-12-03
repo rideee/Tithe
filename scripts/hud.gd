@@ -8,6 +8,7 @@ var loot_labels: LootOverlay
 var bar: ActionBar
 
 var _info: Label
+var _fps: Label
 var _downed: Label
 var _addresses := ""
 
@@ -32,6 +33,12 @@ func _ready() -> void:
 	_info = _label(17)
 	_info.position = Vector2(20, 14)
 	root.add_child(_info)
+	_fps = _label(17)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_fps.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_fps.offset_right = -20
+	_fps.offset_top = 14
+	root.add_child(_fps)
 	_downed = _label(34)
 	_downed.text = Lang.t("hud.downed")
 	_downed.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -53,6 +60,9 @@ func _process(_delta: float) -> void:
 	# The session may have ended earlier in this frame.
 	if not Net.active:
 		return
+	_fps.visible = Settings.show_fps
+	if Settings.show_fps:
+		_fps.text = "FPS: %d" % Engine.get_frames_per_second()
 	var lines: PackedStringArray = []
 	if Net.online:
 		lines.append(Lang.t("hud.players", {"count": Net.players.size(), "max": Net.MAX_PLAYERS}))
@@ -75,14 +85,15 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Exact matches: Shift+C must not also count as C.
 	if event.is_action_pressed("pause"):
 		if windows.is_open():
 			windows.close_all()
 		else:
 			windows.toggle_options()
-	elif event.is_action_pressed("inventory"):
+	elif event.is_action_pressed("inventory", false, true):
 		windows.toggle_inventory()
-	elif event.is_action_pressed("character"):
+	elif event.is_action_pressed("character", false, true):
 		windows.toggle_sheet()
 	elif event.is_action_pressed("interact") and not world.local_player().downed:
 		loot_labels.interact()

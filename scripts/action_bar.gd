@@ -1,6 +1,6 @@
 class_name ActionBar
 extends Control
-## Compact bar at the bottom: life globe, potion and dodge, eight skill slots,
+## Compact bar at the bottom: life globe, two potions and dodge, eight skill slots,
 ## four small buttons and the globe of fury or focus.
 
 const ORB := 124.0
@@ -8,15 +8,24 @@ const SLOT := 50.0
 const GAP := 5.0
 const SMALL := 30.0
 const REDRAW_INTERVAL := 0.05
-const SKILLS := ["attack_primary", "attack_secondary", "Q", "E", "R", "Z", "X", "C"]
+## Slots before the skills.
+const FIRST_SKILL := 3
+const SKILLS := ["attack_primary", "attack_secondary", "skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6"]
 const BUTTONS := ["town", "inventory", "character", "options"]
-const BUTTON_KEYS := {"town": "T", "inventory": "I", "character": "K", "options": "Esc"}
+const LIFE_COLOR := Color("9c1512")
+const FURY_COLOR := Color("c06c12")
+const FOCUS_COLOR := Color("1f8a74")
 
 var world: World
 var windows: ItemWindows
 
 var _life: ColorRect
 var _resource: ColorRect
+var _flasks: Array[ColorRect] = []
+## Numbers and cooldowns, drawn above globes and flasks.
+var _front: Control
+## Hints, drawn above everything including windows.
+var _hints: Control
 var _redraw_in := 0.0
 var _shown_life := 1.0
 var _shown_resource := 0.0
@@ -25,32 +34,50 @@ var _shown_resource := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_life = _orb(Color("8f1512"))
-	var fury: bool = Data.HEROES[Net.players[Net.my_id()].hero].resource == "fury"
-	_resource = _orb(Color("b86a12") if fury else Color("1f7a66"))
+	var resource_color := resource_color_of(Net.players[Net.my_id()].hero)
+	_life = _shaded("orb", LIFE_COLOR, ORB)
+	_resource = _shaded("orb", resource_color, ORB)
+	for orb: ColorRect in [_life, _resource]:
+		(orb.material as ShaderMaterial).set_shader_parameter("clouds", UiStyle.clouds())
+	_flasks = [_shaded("flask", LIFE_COLOR, SLOT - 10), _shaded("flask", resource_color, SLOT - 10)]
+	_front = _layer(_draw_front)
+	_hints = _layer(_draw_hints)
+	_hints.z_index = 10
+
+
+static func resource_color_of(hero: String) -> Color:
+	return FURY_COLOR if Data.HEROES[hero].resource == "fury" else FOCUS_COLOR
 
 
 func owns_mouse() -> bool:
-	return _bar_rect().has_point(get_global_mouse_position()) or _life_rect().has_point(get_global_mouse_position()) \
-			or _resource_rect().has_point(get_global_mouse_position())
+	var mouse := get_global_mouse_position()
+	return _bar_rect().has_point(mouse) or _life_rect().has_point(mouse) or _resource_rect().has_point(mouse)
 
 
 func _process(delta: float) -> void:
-	if not Net.active:
+	if not Net.active or Save.inventory == null:
 		return
 	var player := world.local_player()
-	if player:
-		_shown_life = lerpf(_shown_life, player.life / float(player.totals.max_life), minf(delta * 8.0, 1.0))
-		_shown_resource = lerpf(_shown_resource, player.resource / float(player.totals.max_resource), minf(delta * 10.0, 1.0))
+	if player == null:
+		return
+	_shown_life = lerpf(_shown_life, player.life / float(player.totals.max_life), minf(delta * 8.0, 1.0))
+	_shown_resource = lerpf(_shown_resource, player.resource / float(player.totals.max_resource), minf(delta * 10.0, 1.0))
 	(_life.material as ShaderMaterial).set_shader_parameter("level", clampf(_shown_life, 0.0, 1.0))
 	(_resource.material as ShaderMaterial).set_shader_parameter("level", clampf(_shown_resource, 0.0, 1.0))
 	_life.position = _life_rect().position
 	_resource.position = _resource_rect().position
+	for i in 2:
+		_flasks[i].position = _slot_rect(i).position + Vector2(5, 6)
 	# Redrawing the slots every frame costs almost a millisecond.
 	_redraw_in -= delta
 	if _redraw_in <= 0.0:
 		_redraw_in = REDRAW_INTERVAL
+		for i in 2:
+			var part: float = Save.character[["potions", "tonics"][i]] / float(Items.max_potions(player.totals))
+			(_flasks[i].material as ShaderMaterial).set_shader_parameter("level", clampf(part, 0.0, 1.0))
 		queue_redraw()
+		_front.queue_redraw()
+		_hints.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,23 +89,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			press(BUTTONS[i])
 			return
-	if _slot_rect(0).has_point(button.position):
-		get_viewport().set_input_as_handled()
-		world.local_player().drink_potion()
+	for i in 2:
+		if _slot_rect(i).has_point(button.position):
+			get_viewport().set_input_as_handled()
+			if i == 0:
+				world.local_player().drink_potion()
+			else:
+				world.local_player().drink_tonic()
 
 
 func press(button: String) -> void:
 	match button:
-		"town": world.local_player().start_town_return()
+		"town": world.local_player().start_portal()
 		"inventory": windows.toggle_inventory()
 		"character": windows.toggle_sheet()
 		"options": windows.toggle_options()
 
 
-# --- Layout: potion, dodge, skills, buttons between the two globes ---------------
+# --- Layout ---------------------------------------------------------------------------
 
 func _bar_rect() -> Rect2:
-	var width := (SKILLS.size() + 2) * (SLOT + GAP) + 24.0 + SMALL * 2 + GAP * 3 + 26.0
+	var width := (SKILLS.size() + FIRST_SKILL) * (SLOT + GAP) + 24.0 + SMALL * 2 + GAP * 3 + 26.0
 	return Rect2((size.x - width) / 2.0, size.y - SLOT - 34.0, width, SLOT + 24.0)
 
 
@@ -92,15 +123,15 @@ func _resource_rect() -> Rect2:
 	return Rect2(bar.end.x - 12, size.y - ORB - 8, ORB, ORB)
 
 
-## 0 = potion, 1 = dodge, then the skills.
+## 0 = life potion, 1 = resource potion, 2 = dodge, then the skills.
 func _slot_rect(index: int) -> Rect2:
 	var bar := _bar_rect()
-	var x := bar.position.x + 20.0 + index * (SLOT + GAP) + (10.0 if index >= 2 else 0.0)
+	var x := bar.position.x + 20.0 + index * (SLOT + GAP) + (10.0 if index >= FIRST_SKILL else 0.0)
 	return Rect2(x, bar.position.y + 12.0, SLOT, SLOT)
 
 
 func _button_rect(index: int) -> Rect2:
-	var start := _slot_rect(SKILLS.size() + 1).end.x + 14.0
+	var start := _slot_rect(SKILLS.size() + FIRST_SKILL - 1).end.x + 14.0
 	var cell := (SLOT - 4.0) / 2.0
 	return Rect2(start + (index % 2) * (SMALL + GAP), _bar_rect().position.y + 12.0 + (index / 2) * (cell + 4.0), SMALL, cell)
 
@@ -111,92 +142,131 @@ func _draw() -> void:
 	var player := world.local_player()
 	if player == null or Save.inventory == null:
 		return
-	var mouse := get_local_mouse_position()
-	draw_style_box(UiStyle.box(Color(0.045, 0.04, 0.042, 0.82), UiStyle.GOLD_DIM, 12, 2, 10), _bar_rect())
-
-	var count: int = Save.character.potions
-	_slot(0, ItemIcons.get_icon("@potion"), "1", player.potion_cooldown / Data.POTION_COOLDOWN, count > 0)
-	var corner := _slot_rect(0).end
-	_text(Vector2(corner.x - 10, corner.y - 5), str(count), Color.WHITE if count > 0 else Color("d05548"), 18)
-	_slot(1, ItemIcons.get_icon("strapped_boots"), "", player.dodge_cooldown / Player.DODGE_COOLDOWN, true)
+	draw_style_box(UiStyle.box(Color(0.045, 0.04, 0.042, 0.82), UiStyle.GOLD_DIM, 12, 1, 10), _bar_rect())
+	for i in 2:
+		UiStyle.draw_slot(self, _slot_rect(i), Color(UiStyle.GOLD_DIM, 0.9), Color(0, 0, 0, 0.6))
+	_icon_slot(2, ItemIcons.get_icon("strapped_boots"), true)
 	for i in SKILLS.size():
 		var icon: Texture2D = null
 		var usable := false
-		var label: String = ["LMB", "RMB"][i] if i < 2 else SKILLS[i]
 		if i < 2:
 			var attack: Dictionary = player.stats[["primary", "secondary"][i]]
 			var worn: Dictionary = player.equipment.get(attack.weapon, {})
 			icon = ItemIcons.get_icon(worn.base) if not worn.is_empty() else null
 			usable = player.resource >= attack.cost and not Items.attack_damage(attack, player.totals).is_empty()
-			label = Lang.t("key." + label)
-		_slot(i + 2, icon, label, 0.0, usable)
-
+		_icon_slot(i + FIRST_SKILL, icon, usable)
+	var mouse := get_local_mouse_position()
 	for i in BUTTONS.size():
 		var area := _button_rect(i)
-		var hovered := area.has_point(mouse)
+		var hovered := area.has_point(mouse) and not windows.owns_mouse()
 		UiStyle.draw_slot(self, area, UiStyle.GOLD if hovered else Color(UiStyle.GOLD_DIM, 0.8), Color(0.13, 0.1, 0.08, 0.9))
 		_symbol(BUTTONS[i], area.get_center(), Color("f0dca8") if hovered else UiStyle.GOLD)
-		if hovered:
-			_hint(area, "%s (%s)" % [Lang.t("button." + BUTTONS[i]), BUTTON_KEYS[BUTTONS[i]]])
+
+	if player.portal_progress > 0.0:
+		var bar := Rect2(size.x / 2.0 - 130, size.y - 180, 260, 12)
+		draw_style_box(UiStyle.box(Color(0, 0, 0, 0.75), UiStyle.GOLD_DIM, 6, 1), bar)
+		draw_style_box(UiStyle.box(Color("5c86b8"), Color("5c86b8"), 6, 0),
+				Rect2(bar.position, Vector2(maxf(bar.size.x * player.portal_progress, 12), bar.size.y)))
+		UiStyle.draw_text(self, Vector2(size.x / 2.0, bar.position.y - 8), Lang.t("hud.town"), UiStyle.TEXT, 18, true)
+
+
+func _draw_front() -> void:
+	var player := world.local_player()
+	if player == null or Save.inventory == null:
+		return
+	var cooldowns: Array[float] = [player.potion_cooldown / Data.POTION_COOLDOWN, player.tonic_cooldown / Data.POTION_COOLDOWN,
+			player.dodge_cooldown / Player.DODGE_COOLDOWN]
+	for i in 3:
+		var area := _slot_rect(i)
+		if cooldowns[i] > 0.0:
+			var height := (area.size.y - 2) * clampf(cooldowns[i], 0.0, 1.0)
+			_front.draw_rect(Rect2(area.position.x + 1, area.end.y - 1 - height, area.size.x - 2, height), Color(0, 0, 0, 0.62))
+		_key(area, ["potion", "tonic", "dodge"][i])
+	for i in 2:
+		var count: int = Save.character[["potions", "tonics"][i]]
+		var corner := _slot_rect(i).end
+		UiStyle.draw_text(_front, corner - Vector2(9, 5), str(count), Color.WHITE if count > 0 else Color("d05548"), 18, true)
+	for i in SKILLS.size():
+		_key(_slot_rect(i + FIRST_SKILL), SKILLS[i])
+	if Settings.show_numbers:
+		for entry: Array in [[_life_rect(), player.life, player.totals.max_life], [_resource_rect(), player.resource, player.totals.max_resource]]:
+			var text := "%d / %d" % [ceili(entry[1]), roundi(entry[2])]
+			_front.draw_string(UiStyle.TEXT_FONT, entry[0].get_center() + Vector2(-UiStyle.text_width(text, 18) / 2.0, 6), text,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.96, 0.88, 0.8))
+
+
+func _draw_hints() -> void:
+	var player := world.local_player()
+	if player == null or Save.inventory == null or windows.owns_mouse():
+		return
+	var mouse := get_local_mouse_position()
+	for i in BUTTONS.size():
+		if _button_rect(i).has_point(mouse):
+			var key := "Esc" if BUTTONS[i] == "options" else Settings.key_label(BUTTONS[i])
+			_hint(_button_rect(i), Lang.t("button." + BUTTONS[i]) + ("" if key.is_empty() else " (%s)" % key))
+	var limit := Items.max_potions(player.totals)
 	if _slot_rect(0).has_point(mouse):
-		_hint(_slot_rect(0), Lang.t("hud.potions", {"count": count, "max": Items.max_potions(player.totals)}))
+		_hint(_slot_rect(0), Lang.t("hud.potions", {"count": Save.character.potions, "max": limit}))
 	elif _slot_rect(1).has_point(mouse):
-		_hint(_slot_rect(1), Lang.t("hud.dodge"))
-	if _life_rect().has_point(mouse):
+		_hint(_slot_rect(1), Lang.t("hud.tonics_" + player.stats.resource, {"count": Save.character.tonics, "max": limit}))
+	elif _slot_rect(2).has_point(mouse):
+		_hint(_slot_rect(2), Lang.t("hud.dodge"))
+	elif Settings.show_numbers:
+		return
+	elif _life_rect().has_point(mouse):
 		_hint(_life_rect(), "%s: %d / %d" % [Lang.t("hud.life"), ceili(player.life), roundi(player.totals.max_life)])
 	elif _resource_rect().has_point(mouse):
 		_hint(_resource_rect(), "%s: %d / %d" % [Lang.t("hud." + str(player.stats.resource)), player.resource, roundi(player.totals.max_resource)])
 
-	if player.town_progress > 0.0:
-		var bar := Rect2(size.x / 2.0 - 130, size.y - 180, 260, 12)
-		draw_style_box(UiStyle.box(Color(0, 0, 0, 0.75), UiStyle.GOLD_DIM, 6, 1), bar)
-		draw_style_box(UiStyle.box(Color("5c86b8"), Color("5c86b8"), 6, 0),
-				Rect2(bar.position, Vector2(maxf(bar.size.x * player.town_progress, 12), bar.size.y)))
-		_text(Vector2(size.x / 2.0, bar.position.y - 8), Lang.t("hud.town"), UiStyle.TEXT, 18)
 
-
-func _slot(index: int, icon: Texture2D, key: String, cooldown: float, usable: bool) -> void:
+func _icon_slot(index: int, icon: Texture2D, usable: bool) -> void:
 	var area := _slot_rect(index)
 	UiStyle.draw_slot(self, area, Color(UiStyle.GOLD_DIM, 0.9), Color(0, 0, 0, 0.6))
-	if icon:
-		var inner := area.grow(-4)
-		var factor := minf(inner.size.x / icon.get_width(), inner.size.y / icon.get_height())
-		var shown := icon.get_size() * factor
-		var slanted := index >= 2 and icon.get_height() > icon.get_width()
-		if slanted:
-			# Long weapons are drawn across the slot, so they can be larger.
-			shown *= 1.25
-			draw_set_transform(inner.get_center(), PI / 4.0)
-			draw_texture_rect(icon, Rect2(-shown / 2.0, shown), false, Color.WHITE if usable else Color(0.35, 0.33, 0.33))
-			draw_set_transform(Vector2.ZERO)
-		else:
-			draw_texture_rect(icon, Rect2(inner.get_center() - shown / 2.0, shown), false, Color.WHITE if usable else Color(0.35, 0.33, 0.33))
-	if cooldown > 0.0:
-		var height := (area.size.y - 2) * clampf(cooldown, 0.0, 1.0)
-		draw_rect(Rect2(area.position.x + 1, area.end.y - 1 - height, area.size.x - 2, height), Color(0, 0, 0, 0.65))
-	if not key.is_empty():
-		UiStyle.draw_text(self, area.position + Vector2(5, 14), key, UiStyle.TEXT_DIM if icon == null else UiStyle.TEXT, 13)
+	if icon == null:
+		return
+	var inner := area.grow(-4)
+	var shown := icon.get_size() * minf(inner.size.x / icon.get_width(), inner.size.y / icon.get_height())
+	var color := Color.WHITE if usable else Color(0.35, 0.33, 0.33)
+	if index >= FIRST_SKILL and icon.get_height() > icon.get_width():
+		# Long weapons are drawn across the slot, so they can be larger.
+		shown *= 1.25
+		draw_set_transform(inner.get_center(), PI / 4.0)
+		draw_texture_rect(icon, Rect2(-shown / 2.0, shown), false, color)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_texture_rect(icon, Rect2(inner.get_center() - shown / 2.0, shown), false, color)
+
+
+func _key(area: Rect2, action: String) -> void:
+	var text := Settings.key_label(action)
+	# Long names such as "Shift+Page Down" shrink to fit the slot.
+	var font_size := 13
+	while font_size > 8 and UiStyle.text_width(text, font_size) > area.size.x - 8:
+		font_size -= 1
+	UiStyle.draw_text(_front, area.position + Vector2(5, 14), text, UiStyle.TEXT_DIM, font_size)
 
 
 func _hint(over: Rect2, text: String) -> void:
 	var width := UiStyle.text_width(text, 17) + 22
 	var area := Rect2(clampf(over.get_center().x - width / 2.0, 4, size.x - width - 4), over.position.y - 36, width, 28)
-	draw_style_box(UiStyle.box(Color(0.03, 0.028, 0.025, 0.96), UiStyle.GOLD_DIM, 6, 1), area)
-	_text(Vector2(area.get_center().x, area.position.y + 20), text, UiStyle.TEXT, 17)
-
-
-func _text(pos: Vector2, text: String, color: Color, font_size: int) -> void:
-	UiStyle.draw_text(self, pos, text, color, font_size, true)
+	_hints.draw_style_box(UiStyle.box(Color(0.03, 0.028, 0.025, 0.96), UiStyle.GOLD_DIM, 6, 1), area)
+	UiStyle.draw_text(_hints, Vector2(area.get_center().x, area.position.y + 20), text, UiStyle.TEXT, 17, true)
 
 
 ## Small drawn pictures, so they stay sharp at every size.
 func _symbol(kind: String, c: Vector2, color: Color) -> void:
 	match kind:
 		"town":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 0), c + Vector2(0, -8), c + Vector2(9, 0)]), color)
-			draw_rect(Rect2(c + Vector2(-6, 0), Vector2(4, 7)), color)
-			draw_rect(Rect2(c + Vector2(2, 0), Vector2(4, 7)), color)
-			draw_rect(Rect2(c + Vector2(-2, 0), Vector2(4, 2)), color)
+			# Oval gate with a swirl.
+			var oval := PackedVector2Array()
+			for i in 25:
+				oval.append(c + Vector2(cos(i * TAU / 24.0) * 6.0, sin(i * TAU / 24.0) * 9.0))
+			draw_polyline(oval, color, 2.0, true)
+			var swirl := PackedVector2Array()
+			for i in 16:
+				var part := i / 15.0
+				swirl.append(c + Vector2(cos(part * TAU * 1.15) * 3.6, sin(part * TAU * 1.15) * 5.6) * (1.0 - part * 0.85))
+			draw_polyline(swirl, color, 1.5, true)
 		"inventory":
 			# Tied sack.
 			draw_circle(c + Vector2(0, 3), 6.5, color)
@@ -213,13 +283,22 @@ func _symbol(kind: String, c: Vector2, color: Color) -> void:
 			draw_arc(c, 4.8, 0, TAU, 20, color, 3.0, true)
 
 
-func _orb(color: Color) -> ColorRect:
+func _shaded(shader: String, color: Color, side: float) -> ColorRect:
 	var rect := ColorRect.new()
-	rect.size = Vector2.ONE * ORB
+	rect.size = Vector2.ONE * side
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var material := ShaderMaterial.new()
-	material.shader = load("res://shaders/orb.gdshader")
+	material.shader = load("res://shaders/%s.gdshader" % shader)
 	material.set_shader_parameter("liquid", color)
 	rect.material = material
 	add_child(rect)
 	return rect
+
+
+func _layer(painter: Callable) -> Control:
+	var layer := Control.new()
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.draw.connect(painter)
+	add_child(layer)
+	return layer

@@ -62,7 +62,11 @@ const FURY_HOLD := 4.0
 const POTION_COOLDOWN := 4.0
 const POTION_LIMIT := 5
 const SCROLL_LIMIT := 20
-const TOWN_CAST_TIME := 3.0
+const PORTAL_CAST_TIME := 1.5
+## Part of maximum life that comes back every second on its own.
+const LIFE_REGEN := 0.006
+## Part of the maximum fury or focus restored by a potion.
+const TONIC_POWER := 0.5
 const POTION_HEAL := 0.4
 const POTION_TIME := 2.0
 

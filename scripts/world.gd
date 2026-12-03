@@ -15,6 +15,7 @@ var camera: GameCamera
 var combat: Combat
 var scenery: Scenery
 var loot: Loot
+var portals: Portals
 ## People and objects used with F: { kind, pos, reach, height }
 var interactables: Array[Dictionary] = []
 
@@ -34,6 +35,9 @@ func _ready() -> void:
 	loot = Loot.new()
 	loot.world = self
 	add_child(loot)
+	portals = Portals.new()
+	portals.world = self
+	add_child(portals)
 	add_child(combat)
 	Net.player_joined.connect(_spawn)
 	Net.player_left.connect(_despawn)
@@ -50,10 +54,14 @@ func send_gear() -> void:
 
 ## The closest person or object that can be used from here, or {}.
 func nearest_interactable(pos: Vector3) -> Dictionary:
+	var best := {}
+	var best_distance := INF
 	for target in interactables:
-		if target.pos.distance_to(pos) < target.reach:
-			return target
-	return {}
+		var distance: float = target.pos.distance_to(pos)
+		if distance < target.reach and distance < best_distance:
+			best = target
+			best_distance = distance
+	return best
 
 
 func _build_camp_people() -> void:
@@ -139,6 +147,7 @@ func _spawn(id: int) -> void:
 		camera.target = player
 	combat.add_player(id)
 	loot.add_player(id)
+	portals.add_player(id)
 
 
 func _despawn(id: int) -> void:
@@ -147,6 +156,7 @@ func _despawn(id: int) -> void:
 		players.erase(id)
 	combat.remove_player(id)
 	loot.remove_player(id)
+	portals.remove_player(id)
 
 
 func _on_player_state(id: int, pos: Vector3, yaw: float, dodging: bool) -> void:

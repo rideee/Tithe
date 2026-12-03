@@ -7,7 +7,7 @@ signal changed
 signal equipment_changed
 
 const COLUMNS := 10
-const ROWS := 4
+const ROWS := 8
 
 var hero: String
 ## slot -> item

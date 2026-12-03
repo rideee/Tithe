@@ -3,6 +3,7 @@ extends Main
 ## Binds to 127.0.0.1 only, so it never triggers a firewall prompt.
 
 const PORT := 24599
+const QUIT_FOLDER := "user://test_save_quit"
 
 var _failed := false
 var _reason := "none"
@@ -11,6 +12,11 @@ var _reason := "none"
 func _ready() -> void:
 	# Window positions of the player must not change the layout, nor be saved over.
 	Settings.windows = {}
+	Settings.show_numbers = false
+	Settings.show_fps = false
+	Settings.hide_helmet = false
+	Settings.keys = Settings.DEFAULT_KEYS.duplicate(true)
+	Settings.apply_keys()
 	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
 	# Never touch the real saves of the person running the tests.
 	Save.folder = "user://test_save_%d" % OS.get_process_id()
@@ -32,6 +38,11 @@ func _ready() -> void:
 		"solo": await _solo()
 		"combat": await _combat()
 		"items": await _items()
+		"quit_write": await _quit_write()
+		"quit_check":
+			Save.folder = QUIT_FOLDER
+			_check(Save.list_characters().size() == 1 and Save.open(Save.list_characters()[0].id), "character was saved on quitting")
+			_check(Save.character.get("gold", 0) == 77 and Save.stash.size() == 1, "gold and stash were saved on quitting")
 		"windows": await _windows(args[1])
 		"waves": await _waves()
 		"smooth": await _smooth()
@@ -78,6 +89,8 @@ func _host() -> void:
 	if mover == null:
 		return
 	var start := mover.global_position
+	# The host's own portal must be visible to clients and usable by them.
+	Net.send_event("portal_open", [1, Vector3(5, 0, -12), Vector3(4, 0.1, -12), Portals.CAMP_SPOTS[0]])
 	world.loot.place(Items.create("war_axe"), Vector3(0, 0, 3), 0)
 	world.loot.place(Items.create("silver_ring"), Vector3(0, 0, 3.5), mover.id)
 	_check(world.loot.visible_items.size() == 1, "host does not see another player's loot")
@@ -138,6 +151,15 @@ func _mover() -> void:
 		await get_tree().process_frame
 	Input.action_release("attack_secondary")
 	_check(enemy.life < before, "client's arrow wounds the enemy")
+	_check(world.portals.has_portal(1), "client sees the host's portal")
+	player.global_position = Vector3(5, 0.1, -11)
+	await _wait(0.5)
+	world.portals.use(1, false)
+	await _until(func() -> bool: return World.in_camp(player.global_position), 3.0, "client uses the host's portal")
+	await _wait(0.4)
+	world.portals.use(1, true)
+	await _until(func() -> bool: return player.global_position.z < -10.0, 3.0, "client returns through it")
+	_check(world.portals.has_portal(1), "somebody else's return does not close it")
 	player.global_position = Vector3(0, 0.1, 4)
 	await _wait(0.6)
 	_check(world.loot.visible_items.size() == 2, "mover sees shared and private loot")
@@ -724,7 +746,7 @@ func _items() -> void:
 	for i in 30:
 		if not Save.inventory.add(Items.create("leather_jerkin")):
 			break
-	_check(Save.inventory.bag.size() == 5, "bag holds five 2x3 items, got %d" % Save.inventory.bag.size())
+	_check(Save.inventory.bag.size() == 10, "bag holds ten 2x3 items, got %d" % Save.inventory.bag.size())
 	Save.inventory.take(Save.inventory.bag[0])
 	_check(Save.open(second), "second character opens")
 	_check(Save.stash.size() == 1 and Save.stash[0].base == "long_bow", "stash is shared")
@@ -733,7 +755,7 @@ func _items() -> void:
 	_check(Save.inventory.bag.size() == 1 and Save.inventory.bag[0].item.base == "hunting_bow", "old bow is in the bag")
 	Save.open(first)
 	_check(Save.character.gold == 55 and Save.stash.is_empty(), "gold kept, stash empty")
-	_check(Save.inventory.bag.size() == 5 and Save.inventory.held.is_empty(), "item held by the mouse is not lost")
+	_check(Save.inventory.bag.size() == 10 and Save.inventory.held.is_empty(), "item held by the mouse is not lost")
 
 	# Damaged file: the previous version is used.
 	Save.add_gold(5)
@@ -851,20 +873,51 @@ func _items() -> void:
 	hooded["head"] = Items.create("iron_cap")
 	_check(Items.look("rogue", hooded).get("cap", false) and not Items.look("rogue", hooded, true).get("cap", false), "helmet can be hidden")
 	_check(Items.totals("rogue", hooded).armor > Items.totals("rogue", Save.inventory.equipment).armor, "hidden helmet still protects")
-	# Return to camp: needs standing still.
-	player.global_position = Vector3(0, 0.1, -15)
+	# Resource potions, regeneration and leech.
+	Save.character.tonics = 1
+	world.combat._vitals[1].resource = 10.0
+	await _wait(0.15)
+	player.drink_tonic()
+	await _wait(0.2)
+	_check(Save.character.tonics == 0 and player.resource > 50.0, "resource potion restores half")
+	world.combat._vitals[1].healing = 0.0
+	world.combat._vitals[1].life = 30.0
+	await _wait(0.5)
+	_check(player.life > 30.1 and player.life < 34.0, "life slowly regenerates, got %.1f" % player.life)
+	var leecher: Dictionary = world.combat._vitals[1].totals
+	leecher.life_leech = 10.0
+	leecher.resource_on_hit = 5.0
+	world.combat._vitals[1].life = 30.0
+	world.combat._vitals[1].resource = 10.0
+	var victim: Enemy = world.combat.enemies[world.combat.spawn_enemy("thug", Vector3(0, 0.1, -20))]
+	victim.life = 1000.0
+	world.combat._player_hits(victim, 100.0, Vector3.FORWARD, 0.0, 1)
+	_check(world.combat._vitals[1].life >= 40.0 and world.combat._vitals[1].resource >= 15.0, "leech gives life and resource")
+	world.combat._damage_enemy(victim, 9999.0, Vector3.FORWARD, 0.0, 1)
+	# Portal: needs standing still, leads both ways, closes after the owner's return.
+	var field := Vector3(0, 0.1, -15)
+	player.global_position = field
 	await _wait(1.3)
-	player.start_town_return()
+	player.start_portal()
 	await _wait(0.3)
-	_check(player.town_progress > 0.0, "return to camp starts")
+	_check(player.portal_progress > 0.0, "portal starts")
 	Input.action_press("move_right")
 	await _wait(0.3)
 	Input.action_release("move_right")
-	_check(player.town_progress == 0.0, "moving interrupts it")
+	_check(player.portal_progress == 0.0, "moving interrupts it")
 	await _wait(0.4)
-	player.start_town_return()
-	await _wait(Data.TOWN_CAST_TIME + 0.4)
-	_check(World.in_camp(player.global_position), "hero returns to camp")
+	field = player.global_position
+	player.start_portal()
+	await _wait(Data.PORTAL_CAST_TIME + 0.4)
+	_check(world.portals.has_portal(1) and not World.in_camp(player.global_position), "portal is open, hero did not move")
+	world.portals.use(1, false)
+	await _wait(0.3)
+	_check(World.in_camp(player.global_position) and world.portals.has_portal(1), "portal leads to the camp and stays")
+	world.portals.use(1, true)
+	await _wait(0.3)
+	_check(player.global_position.distance_to(field) < 1.0, "portal leads back to the same place")
+	_check(not world.portals.has_portal(1), "portal closes after its owner returned")
+	_check(world.interactables.all(func(target: Dictionary) -> bool: return target.kind != "portal"), "nothing left to click")
 	Save.character.gold = 100
 	world.combat.damage_player(1, 99999.0)
 	_check(Save.character.gold == 90, "death costs a tenth of the gold")
@@ -873,7 +926,7 @@ func _items() -> void:
 		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
 	_check(world.loot.visible_items.size() > 35, "enemies drop items")
 	for junk: Array in [[], [1, 2], [{}, "x"], [{"head": {"base": "hood", "rarity": 0, "level": 1, "known": 3}}, true], ["x"], [NAN], [-5], [{}]]:
-		for request: String in ["take", "drop", "gear"]:
+		for request: String in ["take", "drop", "gear", "portal_use"]:
 			if request != "gear" or not junk.is_empty():
 				Net.send_request(request, junk)
 	await _wait(0.2)
@@ -894,6 +947,17 @@ func _click(pos: Vector2, button: MouseButton, with_ctrl := false) -> void:
 		await _wait(0.08)
 
 
+func _key_press(code: Key, with_shift: bool) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.keycode = code
+		event.shift_pressed = with_shift
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _wait(0.08)
+
+
 func _drag(from: Vector2, to: Vector2) -> void:
 	get_viewport().warp_mouse(from)
 	await _wait(0.1)
@@ -908,6 +972,21 @@ func _drag(from: Vector2, to: Vector2) -> void:
 		await _wait(0.1)
 		get_viewport().warp_mouse(to)
 		await _wait(0.15)
+
+
+## Leaves the game through the options window. The process must end by itself.
+func _quit_write() -> void:
+	Save.folder = QUIT_FOLDER
+	_delete_folder(QUIT_FOLDER)
+	Save.open(Save.create_character("Ala", "warrior"))
+	Net.start_solo()
+	await _wait(0.4)
+	Save.add_gold(77)
+	Save.inventory.add(Items.create("hood"))
+	Save.bag_to_stash(Save.inventory.bag[0])
+	hud.windows._change_option("quit")
+	await _wait(5.0)
+	_check(false, "the game did not quit")
 
 
 func _press(action: String) -> void:
@@ -1045,6 +1124,32 @@ func _windows(folder: String) -> void:
 	await _click(hud.windows._options_row(0).get_center(), MOUSE_BUTTON_LEFT)
 	_check(Settings.hide_helmet and player.hide_helmet, "option hides the helmet")
 	await _click(hud.windows._options_row(2).get_center(), MOUSE_BUTTON_LEFT)
+	_check(Settings.show_numbers, "numbers are switched on")
+	await _click(hud.windows._options_row(3).get_center(), MOUSE_BUTTON_LEFT)
+	await _wait(0.1)
+	_check(Settings.show_fps and hud._fps.visible, "FPS counter is shown")
+	# Key bindings by real key presses, conflicts are resolved.
+	await _click(hud.windows._options_row(4).get_center(), MOUSE_BUTTON_LEFT)
+	var actions := Settings.DEFAULT_KEYS.keys()
+	await _click(hud.windows._key_rect(actions.find("dodge"), 1).get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows._capturing == ["dodge", 1] and not player.input_enabled, "waiting for a key")
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_keys.png"))
+	await _key_press(KEY_K, false)
+	_check(Settings.keys.dodge[1] == "K" and Settings.keys.character[0] == "", "key moves to the new action")
+	await _click(hud.windows._key_rect(actions.find("character"), 0).get_center(), MOUSE_BUTTON_LEFT)
+	await _key_press(KEY_J, true)
+	_check(Settings.keys.character[0] == "Shift+J", "combinations can be bound")
+	await _click(hud.windows._reset_rect().get_center(), MOUSE_BUTTON_LEFT)
+	_check(Settings.keys == Settings.DEFAULT_KEYS, "defaults are restored")
+	await _click(hud.windows._close_rect(hud.windows._keys_rect()).get_center(), MOUSE_BUTTON_LEFT)
+	_check(not hud.windows.keys_open and hud.windows.options_open, "cross closes one window")
+	await _wait(0.3)
+	var sheet_was: bool = hud.windows.sheet_open
+	await _key_press(KEY_C, true)
+	_check(hud.windows.sheet_open != sheet_was, "Shift+C toggles the character sheet")
+	await _key_press(KEY_C, false)
+	_check(hud.windows.sheet_open != sheet_was, "C alone does not")
+	await _click(hud.windows._options_row(5).get_center(), MOUSE_BUTTON_LEFT)
 	_check(not hud.windows.options_open, "return to game closes options")
 	inventory.bag.clear()
 	var unknown := Items.roll(6, rng)
@@ -1058,12 +1163,18 @@ func _windows(folder: String) -> void:
 	hud.windows.close_all()
 	world.combat.damage_player(1, 60.0)
 	player.global_position = Vector3(2, 0.1, 12)
+	Net.send_event("portal_open", [1, Vector3(4.5, 0, 10), Vector3(4, 0.1, 11), Portals.CAMP_SPOTS[0]])
+	get_viewport().warp_mouse(hud.bar._slot_rect(0).get_center())
 	for i in 3:
-		Net.send_event_private(1, "supply", ["potions" if i else "scrolls", player.global_position + Vector3(i * 1.4 - 2.6, 0, -2.2)])
+		Net.send_event_private(1, "supply", [["scrolls", "potions", "tonics"][i], player.global_position + Vector3(i * 1.4 - 2.6, 0, -2.2)])
 	for i in 3:
 		world.combat.spawn_enemy(["thug", "knifer", "crossbowman"][i], player.global_position + Vector3(i * 2 - 2, 0, -5))
 	await _wait(1.0)
-	get_viewport().get_texture().get_image().save_png(folder.path_join("w_hud.png"))
+	var screen := get_viewport().get_texture().get_image()
+	screen.save_png(folder.path_join("w_hud.png"))
+	var globe := screen.get_region(Rect2i(310, 750, 330, 150))
+	globe.resize(1320, 600, Image.INTERPOLATE_NEAREST)
+	globe.save_png(folder.path_join("w_globe.png"))
 	Net.leave()
 	await _wait(0.3)
 	menu._character_option.select(0)

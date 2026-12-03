@@ -56,13 +56,16 @@ const AFFIXES := {
 	"crit_damage": [10, 30, false, ["weapon", "offhand", "amulet", "ring"]],
 	"life_on_hit": [1, 2, true, ["weapon", "offhand", "ring", "amulet"]],
 	"life_regen": [1, 2, true, ["head", "body", "legs", "amulet", "ring"]],
+	"life_leech": [1, 3, false, ["weapon", "offhand", "ring", "amulet"]],
+	"resource_on_hit": [1, 3, false, ["weapon", "offhand", "ring", "amulet"]],
+	"resource_regen": [1, 3, false, ["head", "body", "legs", "amulet", "ring"]],
 	"speed": [3, 7, false, ["feet", "legs"]],
 	"gold": [8, 25, false, ["head", "hands", "amulet", "ring"]],
 	"potion": [5, 15, false, ["body", "legs", "amulet"]],
 	"potion_slots": [1, 2, false, ["body", "legs", "amulet", "ring"]],
 	"resource": [4, 10, false, ["head", "body", "amulet", "ring"]],
 }
-const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "potion": 150.0, "potion_slots": 15.0, "resource": 100.0}
+const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "potion": 150.0, "potion_slots": 15.0, "life_leech": 15.0, "resource_on_hit": 20.0, "resource_regen": 20.0, "resource": 100.0}
 
 const UNIQUES := {
 	"tithe_taker": {"base": "broad_sword", "affixes": {"damage_percent": 28, "gold": 40, "life_on_hit": 3}},

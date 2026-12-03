@@ -66,22 +66,30 @@ static func supply(kind: String) -> Node3D:
 	root.add_child(model)
 	var light := OmniLight3D.new()
 	light.position.y = 0.4
-	light.light_color = Color("ff4a3c") if kind == "potions" else Color("e8d9a0")
+	light.light_color = supply_color(kind).lightened(0.2)
 	light.light_energy = 1.2
 	light.omni_range = 1.3
 	root.add_child(light)
 	return root
 
 
+## Potions have the colour of the globe they fill.
+static func supply_color(kind: String) -> Color:
+	match kind:
+		"potions": return Color("c8201a")
+		"tonics": return ActionBar.resource_color_of(Settings.hero)
+	return Color("d8c890")
+
+
 static func supply_model(kind: String) -> Node3D:
-	var model: Node3D = (load(Scenery.PROPS + ("Potion_1" if kind == "potions" else "Scroll_1") + ".gltf") as PackedScene).instantiate()
-	if kind == "potions":
-		# The pack's bottle is white; healing potions must be recognisably red.
+	var model: Node3D = (load(Scenery.PROPS + ("Scroll_1" if kind == "scrolls" else "Potion_1") + ".gltf") as PackedScene).instantiate()
+	if kind != "scrolls":
+		# The pack's bottle is white.
 		var glass := StandardMaterial3D.new()
-		glass.albedo_color = Color("a3150f")
+		glass.albedo_color = supply_color(kind).darkened(0.2)
 		glass.roughness = 0.2
 		glass.emission_enabled = true
-		glass.emission = Color("4a0805")
+		glass.emission = supply_color(kind).darkened(0.6)
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			mesh.material_override = glass
 	return model

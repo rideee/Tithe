@@ -32,6 +32,26 @@ static func box(fill: Color, border: Color, radius := 8, width := 1, shadow := 0
 	return _boxes[key]
 
 
+static var _clouds: NoiseTexture2D
+
+
+## Smooth seamless noise shared by globes and portals.
+static func clouds() -> NoiseTexture2D:
+	if _clouds == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.012
+		noise.fractal_octaves = 2
+		_clouds = NoiseTexture2D.new()
+		_clouds.width = 256
+		_clouds.height = 256
+		_clouds.seamless = true
+		_clouds.seamless_blend_skirt = 0.3
+		_clouds.generate_mipmaps = true
+		_clouds.noise = noise
+	return _clouds
+
+
 ## Window background with a double edge and an ornament under the title.
 static func draw_panel(on: CanvasItem, area: Rect2, title := "") -> void:
 	on.draw_style_box(box(PANEL, GOLD_DIM, 12, 2, 16), area)

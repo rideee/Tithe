@@ -4,12 +4,15 @@ extends Control
 ## items with the mouse, right click wears them or sends them to the open stash.
 ## Windows are dragged by their title and the game remembers where they were left.
 
-const CELL := 46
+const CELL := 40
 const PAD := 18
 const TITLE_HEIGHT := 44.0
-const SHEET_SIZE := Vector2(330, 456)
+const SHEET_SIZE := Vector2(330, 538)
 const DIALOG_WIDTH := 400.0
 const OPTIONS_WIDTH := 400.0
+const KEYS_SIZE := Vector2(600, 650)
+const KEY_ROW := 27
+const DOLL_ROWS := 7.1
 const DIALOG_REACH := 5.5
 const WORN_COLOR := Color("69b06a")
 const STASH_CELL := 62
@@ -18,14 +21,15 @@ const STASH_ROWS := 9
 const EDGE := Color("5a4a38")
 const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
-## Rows of the options window; the first two can be switched on and off.
-const OPTIONS := ["hide_helmet", "gore", "resume", "leave"]
+## Rows of the options window; those in SWITCHES are turned on and off.
+const OPTIONS := ["hide_helmet", "gore", "show_numbers", "show_fps", "keys", "resume", "leave", "quit"]
+const SWITCHES := ["hide_helmet", "gore", "show_numbers", "show_fps"]
 ## Slot -> position and size in cells within the equipment area.
 const DOLL := {
-	"weapon": Rect2(0, 1, 2, 4), "offhand": Rect2(8, 1, 2, 4),
-	"head": Rect2(4, 0, 2, 2), "body": Rect2(4, 2.15, 2, 3), "legs": Rect2(4, 5.3, 2, 3),
-	"hands": Rect2(0, 5.3, 2, 2), "feet": Rect2(8, 5.3, 2, 2),
-	"amulet": Rect2(6.6, 0.6, 1, 1), "ring": Rect2(2.6, 5.3, 1, 1), "ring2": Rect2(6.4, 5.3, 1, 1),
+	"weapon": Rect2(1.8, 0.8, 2, 3.8), "offhand": Rect2(6.2, 0.8, 2, 3.8),
+	"head": Rect2(4, 0, 2, 2), "body": Rect2(4, 2.1, 2, 2.5), "legs": Rect2(4, 4.7, 2, 2.3),
+	"hands": Rect2(1.8, 4.7, 2, 2), "feet": Rect2(6.2, 4.7, 2, 2),
+	"amulet": Rect2(8.4, 0.8, 1, 1), "ring": Rect2(0.6, 4.7, 1, 1), "ring2": Rect2(8.4, 4.7, 1, 1),
 }
 
 var world: World
@@ -33,6 +37,7 @@ var inventory_open := false
 var stash_open := false
 var sheet_open := false
 var options_open := false
+var keys_open := false
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
 
@@ -42,7 +47,11 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "keys"]
+## Binding that waits for a key: [action, index], [] for none.
+var _capturing: Array = []
+## The pressed key must not act in the game right after it was bound.
+var _capture_pause := 0.0
 var _page := "start"
 var _page_values: Dictionary = {}
 var _dragged := ""
@@ -71,11 +80,11 @@ func _ready() -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or options_open or not partner.is_empty()
+	return inventory_open or stash_open or sheet_open or options_open or keys_open or not partner.is_empty()
 
 
 func is_typing() -> bool:
-	return _search.has_focus()
+	return _search.has_focus() or not _capturing.is_empty() or _capture_pause > 0.0
 
 
 ## True when a click belongs to the windows and not to the game world.
@@ -95,7 +104,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "keys": keys_open}[window]
 
 
 func _raise(window: String) -> void:
@@ -149,6 +158,8 @@ func _choose(option: Dictionary) -> void:
 func close_all() -> void:
 	sheet_open = false
 	options_open = false
+	keys_open = false
+	_capturing = []
 	partner = {}
 	close()
 
@@ -179,6 +190,49 @@ func close() -> void:
 	_update_visibility()
 
 
+func _close_window(window: String) -> void:
+	match window:
+		"inventory": close()
+		"stash":
+			stash_open = false
+			_update_visibility()
+		"sheet": sheet_open = false
+		"options": options_open = false
+		"keys":
+			keys_open = false
+			_capturing = []
+		"dialog": partner = {}
+
+
+## The next key or mouse button becomes the binding. Esc cancels, Delete clears.
+func _input(event: InputEvent) -> void:
+	if _capturing.is_empty():
+		return
+	var key := event as InputEventKey
+	var button := event as InputEventMouseButton
+	if key == null and button == null:
+		return
+	get_viewport().set_input_as_handled()
+	if event.is_echo():
+		return
+	var binding := Settings.encode(event)
+	if key:
+		# A modifier may start a combination, so alone it counts when released.
+		var is_modifier := key.physical_keycode in Settings.MODIFIER_KEYS
+		if key.pressed == is_modifier:
+			return
+		if key.physical_keycode == KEY_ESCAPE:
+			binding = Settings.keys[_capturing[0]][_capturing[1]]
+		elif key.physical_keycode in [KEY_DELETE, KEY_BACKSPACE]:
+			binding = ""
+	elif not button.pressed or binding.is_empty():
+		return
+	if binding != Settings.keys[_capturing[0]][_capturing[1]]:
+		Settings.bind(_capturing[0], _capturing[1], binding)
+	_capturing = []
+	_capture_pause = 0.25
+
+
 func show_message(text: String) -> void:
 	_message = text
 	_message_left = 3.0
@@ -186,6 +240,7 @@ func show_message(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_message_left -= delta
+	_capture_pause = maxf(_capture_pause - delta, 0.0)
 	var player := world.local_player()
 	if not partner.is_empty() and (player == null or player.downed or player.global_position.distance_to(partner.pos) > DIALOG_REACH):
 		partner = {}
@@ -236,6 +291,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not window.is_empty():
 		_raise(window)
 		var area := _rect(window)
+		if button.button_index == MOUSE_BUTTON_LEFT and _close_rect(area).has_point(mouse):
+			_close_window(window)
+			return
 		if button.button_index == MOUSE_BUTTON_LEFT and Save.inventory.held.is_empty() \
 				and mouse.y < area.position.y + TITLE_HEIGHT:
 			_dragged = window
@@ -256,6 +314,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _options_row(i).has_point(mouse):
 				_change_option(OPTIONS[i])
 				break
+	elif window == "keys" and button.button_index == MOUSE_BUTTON_LEFT:
+		if _reset_rect().has_point(mouse):
+			Settings.reset_keys()
+		for row in Settings.DEFAULT_KEYS.size():
+			for i in 2:
+				if _key_rect(row, i).has_point(mouse):
+					_capturing = [Settings.DEFAULT_KEYS.keys()[row], i]
 	elif window.is_empty() and button.button_index == MOUSE_BUTTON_LEFT and not Save.inventory.held.is_empty():
 		# Outside the windows: throw it on the ground.
 		var item := Save.inventory.held
@@ -357,7 +422,7 @@ func _refresh_stash() -> void:
 # --- Layout ------------------------------------------------------------------------
 
 func _inventory_rect() -> Rect2:
-	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, 8.4 * CELL + Inventory.ROWS * CELL + 128)
+	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, (DOLL_ROWS + Inventory.ROWS) * CELL + 132)
 	return _placed("inventory", panel, Vector2(size.x - panel.x - 24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
@@ -388,7 +453,7 @@ func _option_rect(index: int, count: int) -> Rect2:
 
 
 func _options_rect() -> Rect2:
-	var panel := Vector2(OPTIONS_WIDTH, 70 + OPTIONS.size() * 46 + _controls().size() * 22 + 44)
+	var panel := Vector2(OPTIONS_WIDTH, 70 + OPTIONS.size() * 46 + (36 if Net.online and Net.is_host() else 8))
 	return _placed("options", panel, (size - panel) / 2.0 - Vector2(0, 50))
 
 
@@ -397,8 +462,22 @@ func _options_row(index: int) -> Rect2:
 	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + index * 46, area.size.x - PAD * 2 - 12, 38)
 
 
-func _controls() -> PackedStringArray:
-	return Lang.t("options.controls").split("\n")
+func _keys_rect() -> Rect2:
+	return _placed("keys", KEYS_SIZE, (size - KEYS_SIZE) / 2.0 - Vector2(0, 40))
+
+
+func _key_rect(row: int, index: int) -> Rect2:
+	var area := _keys_rect()
+	return Rect2(area.position.x + 270 + index * 158, area.position.y + 76 + row * KEY_ROW, 150, KEY_ROW - 4)
+
+
+func _reset_rect() -> Rect2:
+	var area := _keys_rect()
+	return Rect2(area.get_center().x - 130, area.end.y - 50, 260, 32)
+
+
+func _close_rect(area: Rect2) -> Rect2:
+	return Rect2(area.end.x - 34, area.position.y + 12, 22, 22)
 
 
 func _change_option(option: String) -> void:
@@ -407,9 +486,19 @@ func _change_option(option: String) -> void:
 			Settings.hide_helmet = not Settings.hide_helmet
 			world.send_gear()
 		"gore": Settings.gore = not Settings.gore
+		"show_numbers": Settings.show_numbers = not Settings.show_numbers
+		"show_fps": Settings.show_fps = not Settings.show_fps
+		"keys":
+			keys_open = true
+			_raise("keys")
 		"resume": options_open = false
 		"leave":
 			Net.leave()
+			return
+		"quit":
+			# Leaving the session also writes the character and the stash.
+			Net.leave()
+			get_tree().quit()
 			return
 	Settings.save()
 
@@ -420,6 +509,7 @@ func _rect(window: String) -> Rect2:
 		"stash": return _stash_rect()
 		"dialog": return _dialog_rect()
 		"options": return _options_rect()
+		"keys": return _keys_rect()
 	return _sheet_rect()
 
 
@@ -436,7 +526,7 @@ func _slot_rect(slot: String) -> Rect2:
 
 func _grid_rect() -> Rect2:
 	var area := _inventory_rect()
-	return Rect2(area.position + Vector2(PAD, 54 + 8.5 * CELL), Vector2(Inventory.COLUMNS, Inventory.ROWS) * CELL)
+	return Rect2(area.position + Vector2(PAD, 62 + DOLL_ROWS * CELL), Vector2(Inventory.COLUMNS, Inventory.ROWS) * CELL)
 
 
 ## Grid cell of the top left corner of the held item.
@@ -477,6 +567,8 @@ func _draw() -> void:
 			"sheet": _draw_sheet()
 			"dialog": _draw_dialog(pointer)
 			"options": _draw_options(pointer)
+			"keys": _draw_keys(pointer)
+		_draw_close(_rect(window), pointer)
 		if not found.is_empty():
 			hovered = found
 	if _message_left > 0.0:
@@ -520,7 +612,7 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 			if place.has_point(mouse):
 				hovered = inventory.equipment[slot]
 		elif place.size.x > CELL:
-			_text(place.get_center() + Vector2(0, 5), Lang.t("slot." + slot), Color(1, 1, 1, 0.28), 15, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(place.get_center() + Vector2(0, 5), Lang.t("slot." + slot), Color(1, 1, 1, 0.28), 14, HORIZONTAL_ALIGNMENT_CENTER)
 		if not inventory.held.is_empty() and slot in Items.slots_for(inventory.held):
 			draw_rect(place, Color(0.3, 0.9, 0.3, 0.12) if Items.can_wear(inventory.held, inventory.hero) else Color(0.9, 0.2, 0.2, 0.15))
 	var grid := _grid_rect()
@@ -541,11 +633,10 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 					Color(0.3, 0.9, 0.3, 0.2) if allowed else Color(0.9, 0.2, 0.2, 0.25))
 	var supplies := [
 		[Lang.t("stats.gold", {"value": Save.character.gold}), Color("e3c04f")],
-		[Lang.t("stats.potions", {"count": Save.character.potions, "max": Items.max_potions(world.local_player().totals)}), Color("d98a80")],
 		[Lang.t("stats.scrolls", {"count": Save.character.scrolls, "max": Data.SCROLL_LIMIT}), Color("d8cfa8")],
 	]
 	for i in supplies.size():
-		_text(Vector2(grid.position.x + grid.size.x * (i + 0.5) / 3.0, grid.end.y + 26), supplies[i][0], supplies[i][1], 18, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(grid.position.x + grid.size.x * (i + 0.5) / supplies.size(), grid.end.y + 26), supplies[i][0], supplies[i][1], 18, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(Vector2(grid.get_center().x, grid.end.y + 52), Lang.t("inventory.hint"), HINT, 15, HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
 
@@ -578,16 +669,43 @@ func _draw_options(mouse: Vector2) -> void:
 		draw_style_box(UiStyle.box(Color(0.17, 0.135, 0.1, 0.95) if hovered else Color(0.1, 0.085, 0.075, 0.9),
 				UiStyle.GOLD if hovered else UiStyle.GOLD_DIM, 7, 1), place)
 		var text := Lang.t("options." + OPTIONS[i])
-		if OPTIONS[i] in ["hide_helmet", "gore"]:
+		if OPTIONS[i] in SWITCHES:
 			text += ": " + Lang.t("options.on" if Settings.get(OPTIONS[i]) else "options.off")
 		_text(Vector2(place.get_center().x, place.position.y + 25), text, Color("f3e2b5") if hovered else TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
 	var y := _options_row(OPTIONS.size() - 1).end.y + 26
 	if Net.online and Net.is_host():
 		_text(Vector2(area.get_center().x, y), Lang.t("pause.host_warning"), Color("d08a60"), 16, HORIZONTAL_ALIGNMENT_CENTER)
-	y += 26
-	for line in _controls():
-		_text(Vector2(area.get_center().x, y), line, HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
-		y += 22
+
+
+func _draw_keys(mouse: Vector2) -> void:
+	var area := _keys_rect()
+	_panel(area, Lang.t("options.keys"))
+	for i in 2:
+		_text(Vector2(_key_rect(0, i).get_center().x, area.position.y + 68), Lang.t("keys.main" if i == 0 else "keys.alternative"), HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	var actions := Settings.DEFAULT_KEYS.keys()
+	for row in actions.size():
+		var action: String = actions[row]
+		_text(Vector2(area.position.x + PAD + 6, _key_rect(row, 0).end.y - 6), Lang.t("action." + action), TEXT, 17)
+		for i in 2:
+			var place := _key_rect(row, i)
+			var waiting := _capturing == [action, i]
+			UiStyle.draw_slot(self, place, UiStyle.GOLD if waiting or place.has_point(mouse) else Color(UiStyle.GOLD_DIM, 0.7))
+			var text := Lang.t("keys.press") if waiting else Settings.binding_label(Settings.keys[action][i])
+			_text(Vector2(place.get_center().x, place.end.y - 6), text if not text.is_empty() else "-", Color("f0d890") if waiting else TEXT, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	var reset := _reset_rect()
+	UiStyle.draw_slot(self, reset, UiStyle.GOLD if reset.has_point(mouse) else UiStyle.GOLD_DIM)
+	_text(Vector2(reset.get_center().x, reset.end.y - 10), Lang.t("keys.reset"), TEXT, 17, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Small cross in the corner of a window.
+func _draw_close(area: Rect2, mouse: Vector2) -> void:
+	var place := _close_rect(area)
+	var hovered := place.has_point(mouse)
+	if hovered:
+		draw_style_box(UiStyle.box(Color(0.35, 0.1, 0.07, 0.8), Color(UiStyle.GOLD, 0.6), 11, 1), place)
+	var color := Color("f3e2b5") if hovered else Color(UiStyle.GOLD, 0.65)
+	for side: float in [-1.0, 1.0]:
+		draw_line(place.get_center() + Vector2(-4.5 * side, -4.5), place.get_center() + Vector2(4.5 * side, 4.5), color, 1.6, true)
 
 
 func _draw_sheet() -> void:
@@ -611,7 +729,10 @@ func _draw_sheet() -> void:
 		["crit", "%d%%" % roundi(Data.BASE_CRIT + sum.crit)],
 		["crit_damage", "+%d%%" % roundi(Data.BASE_CRIT_DAMAGE + sum.crit_damage)],
 		["life_on_hit", "%d" % roundi(sum.life_on_hit)],
-		["life_regen", "%d" % roundi(sum.life_regen)],
+		["life_leech", "%d%%" % roundi(sum.life_leech)],
+		["life_regen", "%.1f" % (sum.max_life * Data.LIFE_REGEN + sum.life_regen)],
+		["resource_on_hit", "%d" % roundi(sum.resource_on_hit)],
+		["resource_regen", "%d" % roundi(sum.resource_regen + (Data.FOCUS_REGEN if player.stats.resource == "focus" else 0.0))],
 		["speed", "+%d%%" % roundi(sum.speed)],
 		["potion", "+%d%%" % roundi(sum.potion)],
 		["gold_find", "+%d%%" % roundi(sum.gold)],

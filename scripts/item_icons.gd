@@ -16,7 +16,7 @@ static func get_icon(base: String) -> Texture2D:
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for base: String in Items.BASES.keys() + ["@potion", "@scroll"]:
+	for base: String in Items.BASES.keys() + ["@scroll"]:
 		if not _icons.has(base):
 			await _render(base)
 			if not is_inside_tree():

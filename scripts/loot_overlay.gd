@@ -53,6 +53,8 @@ func interact() -> void:
 func _use(target: Dictionary) -> void:
 	if target.kind == "stash":
 		windows.open_stash()
+	elif target.kind == "portal":
+		world.portals.use(target.owner, target.in_camp)
 	else:
 		windows.talk_to(target)
 
@@ -127,7 +129,8 @@ func _draw() -> void:
 	if player == null or player.downed or windows.is_open():
 		return
 	var target := world.nearest_interactable(player.global_position)
-	if not target.is_empty() and not world.camera.is_position_behind(target.pos):
+	# Portals already carry the name of their owner.
+	if not target.is_empty() and target.kind != "portal" and not world.camera.is_position_behind(target.pos):
 		var text := Lang.t("interact." + target.kind)
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		var pos := world.camera.unproject_position(target.pos + Vector3.UP * target.height) - Vector2(width / 2.0, 0)

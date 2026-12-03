@@ -53,7 +53,7 @@ func add_player(id: int) -> void:
 	var totals: Dictionary = world.players[id].totals
 	_vitals[id] = {
 		"totals": totals, "dressed": false, "life": totals.max_life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
-		"downed": false, "ready_at": 0.0, "hit_at": -10.0, "fury_hold": 0.0, "potion": 0.0,
+		"downed": false, "ready_at": 0.0, "hit_at": -10.0, "fury_hold": 0.0, "potion": 0.0, "tonic": 0.0,
 		"healing": 0.0,
 	}
 	if id != Net.my_id():
@@ -69,6 +69,10 @@ func add_player(id: int) -> void:
 ## Enemies and loot get stronger with every wave and NG+ level.
 func area_level() -> int:
 	return 1 + wave / 2 + ng_level * 15
+
+
+func was_hit_recently(id: int) -> bool:
+	return _now() - _vitals[id].hit_at < 1.0
 
 
 func totals_of(id: int) -> Dictionary:
@@ -103,18 +107,20 @@ func _update_vitals(delta: float) -> void:
 		var v: Dictionary = _vitals[id]
 		var hero: Dictionary = Data.HEROES[Net.players[id].hero]
 		v.potion = maxf(v.potion - delta, 0.0)
+		v.tonic = maxf(v.tonic - delta, 0.0)
 		if v.downed:
 			continue
 		if v.healing > 0.0:
 			v.healing -= delta
 			v.life += v.totals.max_life * Data.POTION_HEAL * (1.0 + v.totals.potion / 100.0) / Data.POTION_TIME * delta
-		v.life = minf(v.life + v.totals.life_regen * delta, v.totals.max_life)
+		v.life = minf(v.life + (v.totals.max_life * Data.LIFE_REGEN + v.totals.life_regen) * delta, v.totals.max_life)
 		if hero.resource == "focus":
 			v.resource = minf(v.resource + Data.FOCUS_REGEN * delta, v.totals.max_resource)
 		else:
 			v.fury_hold -= delta
 			if v.fury_hold <= 0.0:
 				v.resource = maxf(v.resource - Data.FURY_DECAY * delta, 0.0)
+		v.resource = minf(v.resource + v.totals.resource_regen * delta, v.totals.max_resource)
 	_vitals_timer -= delta
 	if _vitals_timer <= 0.0:
 		_vitals_timer = VITALS_INTERVAL
@@ -132,7 +138,7 @@ func _stand_up(id: int, life_part: float) -> void:
 
 func _send_vitals(id: int) -> void:
 	var v: Dictionary = _vitals[id]
-	Net.send_event("vitals", [id, v.life, v.resource, v.downed, v.potion], false)
+	Net.send_event("vitals", [id, v.life, v.resource, v.downed, v.potion, v.tonic], false)
 
 
 func _send_enemy_states() -> void:
@@ -210,7 +216,9 @@ func _player_hits(enemy: Enemy, amount: float, direction: Vector3, knockback: fl
 		if critical:
 			amount *= 1.0 + (Data.BASE_CRIT_DAMAGE + v.totals.crit_damage) / 100.0
 		if not v.downed:
-			v.life = minf(v.life + v.totals.life_on_hit, v.totals.max_life)
+			var leeched: float = minf(amount, enemy.life) * v.totals.life_leech / 100.0
+			v.life = minf(v.life + v.totals.life_on_hit + leeched, v.totals.max_life)
+			v.resource = minf(v.resource + v.totals.resource_on_hit, v.totals.max_resource)
 	_damage_enemy(enemy, amount, direction, knockback, attacker, critical)
 
 
@@ -365,9 +373,11 @@ func _on_request(id: int, request: String, args: Array) -> void:
 		"gear":
 			if args.size() == 2:
 				_change_gear(id, v, Items.sanitize_equipment(args[0], Net.players[id].hero), args[1] is bool and args[1])
-		"town":
-			if not v.downed and _now() - v.hit_at > 1.0:
-				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
+		"tonic":
+			if not v.downed and v.tonic <= 0.0:
+				v.tonic = Data.POTION_COOLDOWN
+				v.resource = minf(v.resource + v.totals.max_resource * Data.TONIC_POWER, v.totals.max_resource)
+				v.fury_hold = Data.FURY_HOLD
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
@@ -417,7 +427,7 @@ func _on_event(event: String, args: Array) -> void:
 		"player_hit": _show_player_hit(args[0], args[1])
 		"vitals":
 			if world.players.has(args[0]):
-				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4])
+				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4], args[5])
 		"gear":
 			if world.players.has(args[0]):
 				world.players[args[0]].wear(args[1], args[2])
