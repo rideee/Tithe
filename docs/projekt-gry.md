@@ -50,7 +50,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 
 ## 4. Klasy
 
-Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają długie włosy. Nie ma kreatora. W drużynie klasy mogą się powtarzać, więc graczy odróżniają kolor płaszcza, imię nad głową i okrąg pod postacią (P).
+Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają długie włosy. Nie ma kreatora. W drużynie klasy mogą się powtarzać. Graczy odróżnia kolorowe imię nad głową, bez kółka pod postacią. Własnego imienia gracz nie widzi.
 
 ### Wojownik (mężczyzna)
 
@@ -103,6 +103,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 - Na jakość wpływają poziom lokacji, rodzaj wroga i poziom NG+ (P).
 - W co-opie każdy gracz ma własny łup. Przedmioty można wymieniać lub wyrzucić dla kolegi.
 - Rzadkości: zwykłe, magiczne, rzadkie i unikaty, z losowymi cechami.
+- Dwa miejsca na pierścienie. `Ctrl` + lewy przycisk wyrzuca przedmiot na ziemię, gdzie widzą go wszyscy gracze.
+- Porównanie: założony przedmiot jest wyraźnie oznaczony i leży dalej od kursora.
 - Plecak to siatka jak w D2: przedmioty zajmują różną liczbę pól.
 - Przedmioty magiczne i lepsze wypadają niezidentyfikowane (P).
 - Mocne przedmioty mają wymagany poziom postaci (P).
@@ -122,7 +124,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 - Skrzynka.
 - Portal do obozu i z powrotem, także dla drużyny, otwierany zwojem.
 - Hazard: kupowanie niezidentyfikowanych przedmiotów w ciemno.
-- Mnich: wskazówki, zadania i jedyna darmowa identyfikacja. Handlarz identyfikuje za złoto (P).
+- **Rozmowy:** każda ważna postać otwiera okno dialogu po kliknięciu lub pod `F`. W nim są powitanie, tematy rozmów, akcje i zadania.
+- Mnich: wskazówki, zadania i jedyna darmowa identyfikacja, wybierana w rozmowie. Handlarz identyfikuje za złoto (P).
 
 **Śmierć postaci:** powrót do obozu i utrata części noszonego złota. Zwykły sojusznik nie może podnieść poległego. Będzie to umiejętność przyszłej klasy wspierającej.
 
@@ -200,7 +203,8 @@ Do tego wersje elitarne, 2 minibossowie (poborca i dowódca straży) oraz 2 boss
 - Wyjście hosta kończy sesję (P).
 - Świat ma postęp hosta. Ukończone zadania zaliczają się gościom na tym samym etapie.
 - Los mnicha wybiera host. Gość może przyjąć wynik albo rozegrać finał u siebie (P).
-- Obowiązuje poziom NG+ hosta. Gość musi mieć go odblokowany (P).
+- **Bez limitów dla postaci:** dołączyć można każdą postacią, o dowolnym poziomie i postępie. Wszyscy grają na etapie kampanii i NG+ hosta.
+- Ta sama postać i skrzynka nie mogą być użyte w dwóch uruchomionych grach naraz, bo groziłoby to utratą lub powieleniem przedmiotów (P).
 - Trudność i doświadczenie rosną z liczbą graczy. Brak PvP i ognia sojuszniczego.
 - Postacie są zapisywane u gracza. Da się oszukiwać, co akceptujemy.
 

@@ -38,6 +38,8 @@ func _ready() -> void:
 		"look": await _look(args[1])
 		"models": await _models(args[1])
 		"crowd": await _crowd(args[1])
+		"shimmer": await _shimmer(args[1])
+		"fireside": await _fireside(args[1])
 		"twist": await _twist(args[1])
 		"neck": await _neck(args[1])
 		"zoom": await _zoom(args[1])
@@ -500,6 +502,92 @@ func _twist(folder: String) -> void:
 			model.queue_free()
 
 
+## A hero standing still by the fire. Apart from the brightness of the flames, the
+## picture must not change: spots that jump on their own are shadow errors.
+func _fireside(folder: String) -> void:
+	Net.start_solo()
+	await _wait(1.0)
+	var player := world.local_player()
+	player.global_position = Vector3(1.7, 0.1, 1.7)
+	player.aim_override = GameCamera.YAW
+	world.camera.distance = 6.0
+	await _wait(1.5)
+	player._model._tree.active = false
+	var images: Array[Image] = []
+	for i in 16:
+		await _wait(0.07)
+		await RenderingServer.frame_post_draw
+		images.append(get_viewport().get_texture().get_image())
+	images[0].save_png(folder.path_join("fireside.png"))
+	player._model._tree.active = true
+	player.aim_override = GameCamera.YAW + PI - 0.3
+	world.camera.distance = GameCamera.MIN_DISTANCE
+	await _wait(1.2)
+	var closeup := get_viewport().get_texture().get_image().get_region(Rect2i(620, 170, 360, 400))
+	closeup.resize(1080, 1200, Image.INTERPOLATE_NEAREST)
+	closeup.save_png(folder.path_join("fireside_back.png"))
+	var center := Vector2i(world.camera.unproject_position(player.visual_position() + Vector3.UP * 1.1))
+	var jumps := 0.0
+	var count := 0
+	for x in range(center.x - 60, center.x + 60, 2):
+		for y in range(center.y - 90, center.y + 110, 2):
+			count += 1
+			for i in range(1, images.size()):
+				# Contrast against a neighbour a few pixels away cancels the flicker of the fire.
+				var now := images[i].get_pixel(x, y).get_luminance() - images[i].get_pixel(x + 3, y + 3).get_luminance()
+				var before := images[i - 1].get_pixel(x, y).get_luminance() - images[i - 1].get_pixel(x + 3, y + 3).get_luminance()
+				jumps += absf(now - before)
+	print("local light jumps %.5f" % (jumps / count / (images.size() - 1)))
+
+
+## How much clothes flicker while the camera glides by fractions of a pixel.
+## Smooth surfaces change little between frames, badly filtered ones a lot.
+func _shimmer(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color.BLACK
+	stage.add_child(holder)
+	var light := OmniLight3D.new()
+	light.position = Vector3(2, 1.3, -2)
+	light.light_energy = 8.0
+	light.omni_range = 12.0
+	stage.add_child(light)
+	var model := CharacterModel.new()
+	stage.add_child(model)
+	model.build(Data.ENEMIES.crossbowman.look)
+	model._tree.active = false
+	var camera := Camera3D.new()
+	camera.fov = 45.0
+	stage.add_child(camera)
+	camera.make_current()
+	var images: Array[Image] = []
+	for i in 14:
+		# About a third of a pixel per step at the usual game distance.
+		camera.look_at_from_position(Vector3(i * 0.004, 10, -11), Vector3(i * 0.004, 1, 0))
+		await _wait(0.06)
+		await RenderingServer.frame_post_draw
+		images.append(get_viewport().get_texture().get_image())
+	images[0].save_png(folder.path_join("shimmer.png"))
+	var change := 0.0
+	var count := 0
+	var center := Vector2i(camera.unproject_position(Vector3(0, 1, 0)))
+	for x in range(center.x - 40, center.x + 40):
+		for y in range(center.y - 70, center.y + 70):
+			if images[0].get_pixel(x, y).get_luminance() < 0.02:
+				continue
+			count += 1
+			for i in range(1, images.size() - 1):
+				# Second difference: steady gliding gives little, flicker a lot.
+				change += absf(images[i - 1].get_pixel(x, y).get_luminance() - 2.0 * images[i].get_pixel(x, y).get_luminance()
+						+ images[i + 1].get_pixel(x, y).get_luminance())
+	print("flicker %.4f over %d pixels" % [change / maxf(count, 1) / 12.0, count])
+	stage.queue_free()
+
+
 ## Close-ups of every character in difficult poses.
 func _models(folder: String) -> void:
 	var stage := Node3D.new()
@@ -700,11 +788,31 @@ func _items() -> void:
 	await _wait(0.2)
 	_press("interact")
 	await _wait(0.4)
-	_check(entry.item.known, "monk identifies for free")
+	_check(hud.windows.partner.get("kind", "") == "monk" and not entry.item.known, "F opens a conversation")
+	for page: String in Dialogs.PEOPLE.monk:
+		_check(Lang.languages.en.has(Dialogs.PEOPLE.monk[page].text), "text of page " + page)
+		for option: Dictionary in Dialogs.PEOPLE.monk[page].options:
+			_check(Lang.languages.en.has(option.text), "text of option " + option.text)
+			_check(not option.has("goto") or Dialogs.PEOPLE.monk.has(option.goto), "option leads somewhere")
+	hud.windows._choose({"action": "identify"})
+	_check(entry.item.known and hud.windows._page == "identified", "monk identifies for free")
+	hud.windows._choose({"action": "identify"})
+	_check(hud.windows._page == "nothing", "nothing left to identify")
+	var spot := player.global_position
+	player.global_position += Vector3(0, 0, 7)
+	await _wait(0.2)
+	_check(hud.windows.partner.is_empty(), "walking away ends the conversation")
+	player.global_position = spot
 	var life: float = player.totals.max_life
 	Save.inventory.quick_wear(entry)
 	await _wait(0.3)
 	_check(player.totals.max_life > life, "ring adds life")
+	var second_ring := Items.create("silver_ring")
+	Save.inventory.add(second_ring)
+	Save.inventory.quick_wear(Save.inventory.bag[-1])
+	_check(Save.inventory.equipment.has("ring") and Save.inventory.equipment.has("ring2"), "two rings are worn")
+	await _wait(0.2)
+	_check(world.local_player().equipment.has("ring2"), "host accepts the second ring")
 	Save.inventory.take(Save.inventory.bag[0])
 	var thrown: Dictionary = Save.inventory.held
 	Save.inventory.held = {}
@@ -725,7 +833,7 @@ func _items() -> void:
 	_check(player.totals.max_life > 0.0, "junk requests do no harm")
 
 
-func _click(pos: Vector2, button: MouseButton) -> void:
+func _click(pos: Vector2, button: MouseButton, with_ctrl := false) -> void:
 	get_viewport().warp_mouse(pos)
 	await _wait(0.1)
 	for pressed: bool in [true, false]:
@@ -733,6 +841,7 @@ func _click(pos: Vector2, button: MouseButton) -> void:
 		event.position = pos
 		event.global_position = pos
 		event.button_index = button
+		event.ctrl_pressed = with_ctrl
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await _wait(0.08)
@@ -809,18 +918,41 @@ func _windows(folder: String) -> void:
 	_check(Save.stash.size() == stored, "click takes it from the stash")
 	await _click(slot.get_center(), MOUSE_BUTTON_LEFT)
 	var lying := world.loot.visible_items.size()
-	await _click(Vector2(760, 730), MOUSE_BUTTON_LEFT)
+	await _click(Vector2(990, 700), MOUSE_BUTTON_LEFT)
 	_check(inventory.held.is_empty() and world.loot.visible_items.size() == lying + 1, "click outside throws the item away")
 	_check(player._attack_cooldown == 0.0, "clicks in windows do not attack")
+	var thrown: Dictionary = inventory.bag[0]
+	var thrown_at := hud.windows._grid_rect().position + (Vector2(thrown.x, thrown.y) + Vector2(0.5, 0.5)) * ItemWindows.CELL
+	await _click(thrown_at, MOUSE_BUTTON_LEFT, true)
+	_check(not thrown in inventory.bag and world.loot.visible_items.size() == lying + 2, "ctrl click drops a bag item")
+	var dropped_ids := world.loot._ground.keys()
+	_check(world.loot._ground[dropped_ids[-1]].owner == 0, "dropped item belongs to everyone")
+	# Comparison with worn items, near the right edge of the screen.
+	for i in 2:
+		var ring := Items.roll(6, rng)
+		while ring.base != "silver_ring":
+			ring = Items.roll(6, rng)
+		ring.known = true
+		inventory.equipment["ring2" if i else "ring"] = ring
+	var shown_ring := Items.roll(6, rng)
+	while shown_ring.base != "copper_ring":
+		shown_ring = Items.roll(6, rng)
+	inventory.add(shown_ring)
+	for entry_shown: Dictionary in inventory.bag:
+		if entry_shown.item.base.ends_with("ring"):
+			entry_shown.item.known = true
+			get_viewport().warp_mouse(hud.windows._grid_rect().position + (Vector2(entry_shown.x, entry_shown.y) + Vector2(0.5, 0.5)) * ItemWindows.CELL)
+	await _wait(0.3)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_compare.png"))
 	# Dragging by the title, staying on the screen and remembering the place.
 	hud.windows.toggle_sheet()
 	await _wait(0.1)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_sheet.png"))
 	for window: String in ["sheet", "inventory", "stash"]:
 		var from: Vector2 = hud.windows._rect(window).position
-		await _drag(from + Vector2(60, 15), from + Vector2(60, 15) + Vector2(-70 if window != "stash" else 90, 35))
+		await _drag(from + Vector2(60, 15), from + Vector2(60, 15) + Vector2(-70 if window == "inventory" else 90, 35))
 		var moved: Vector2 = hud.windows._rect(window).position - from
-		_check(moved.distance_to(Vector2(-70 if window != "stash" else 90, 35)) < 12.0, "%s moves with the mouse: %s" % [window, moved])
+		_check(moved.distance_to(Vector2(-70 if window == "inventory" else 90, 35)) < 12.0, "%s moves with the mouse: %s" % [window, moved])
 	var place: Vector2 = hud.windows._rect("sheet").position
 	await _drag(place + Vector2(60, 15), Vector2(5, 890))
 	var corner: Rect2 = hud.windows._rect("sheet")
@@ -836,6 +968,22 @@ func _windows(folder: String) -> void:
 	inventory.bag.clear()
 	await _click(hud.loot_labels._labels[label_id].get_center(), MOUSE_BUTTON_LEFT)
 	_check(inventory.bag.size() == 1, "click on a name picks the item up")
+	# Clicking a person starts a conversation; clicking an option answers.
+	for target in world.interactables:
+		if target.kind == "monk":
+			player.global_position = target.pos + Vector3(0.3, 0.1, 2.2)
+	await _wait(0.5)
+	for target in world.interactables:
+		if target.kind == "monk":
+			await _click(world.camera.unproject_position(target.pos + Vector3.UP), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.partner.get("kind", "") == "monk", "click on the monk opens the dialog")
+	_check(player._attack_cooldown == 0.0, "click on the monk does not attack")
+	await _wait(0.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dialog.png"))
+	await _click(hud.windows._option_rect(2, 5).get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows._page == "order", "option opens its page")
+	await _click(hud.windows._option_rect(1, 2).get_center(), MOUSE_BUTTON_LEFT)
+	_check(hud.windows.partner.is_empty(), "farewell closes the dialog")
 	Net.leave()
 	await _wait(0.3)
 	menu._character_option.select(0)

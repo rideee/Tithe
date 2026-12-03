@@ -94,7 +94,7 @@ item.armor = Armor: {value}
 item.unidentified = Unidentified. The monk can help.
 item.only_for = Only for: {hero}
 item.level = Item level: {value}
-item.worn = Currently worn
+item.worn = WORN NOW
 item.cannot_wear = This hero cannot wear it.
 item.identify_first = It must be identified first.
 
@@ -164,13 +164,11 @@ stats.primary = LMB damage
 stats.secondary = RMB damage
 
 inventory.title = Inventory
-inventory.hint = Right click: wear, or move to the stash when it is open
+inventory.hint = Right click: wear or store   Ctrl + click: drop
 
 interact.stash = F: stash
-interact.monk = F: monk, identify items
+interact.monk = F: talk to the monk
 
-monk.identified = Monk: I know these things. Identified: {count}.
-monk.nothing = Monk: Come back when you find something strange.
 
 rare.1 = Grim Tiding
 rare.2 = Ash Vow
@@ -184,3 +182,18 @@ rare.9 = Black Psalm
 rare.10 = Orphan's Curse
 rare.11 = Last Harvest
 rare.12 = Thorn Crown
+
+slot.ring2 = Ring
+person.monk = Monk
+dialog.back = Let us talk about something else.
+dialog.bye = Farewell.
+dialog.monk.hello = Peace be with you, wanderer. Sit by the fire. I own little, but my eyes have read many old books, and they are at your service.
+dialog.monk.ask_identify = Look at my finds.
+dialog.monk.ask_who = Who are you?
+dialog.monk.ask_order = Tell me about the Order.
+dialog.monk.ask_missing = People from my village have disappeared.
+dialog.monk.who = A monk without a monastery. I left those walls at night, with what I had on me. Do not ask for my name. Names travel faster than feet.
+dialog.monk.order = Once we fed the hungry. Then came the tithe: grain, then silver, then land. There are men in the Order who grew fat on it. The world would be lighter without them.
+dialog.monk.missing = I know. I have heard carts at night, going towards the monastery. Full on the way there, empty on the way back. Grow strong first. Then we will speak of it again.
+dialog.monk.identified = Let me see... Yes, I know these things. Now you know them too. Identified items: {count}.
+dialog.monk.nothing = You carry nothing that would puzzle me. Come back when you find something strange.

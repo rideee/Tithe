@@ -94,7 +94,7 @@ item.armor = Pancerz: {value}
 item.unidentified = Niezidentyfikowane. Mnich może pomóc.
 item.only_for = Tylko dla: {hero}
 item.level = Poziom przedmiotu: {value}
-item.worn = Obecnie założone
+item.worn = ZAŁOŻONE
 item.cannot_wear = Ta postać nie może tego założyć.
 item.identify_first = Najpierw trzeba to zidentyfikować.
 
@@ -164,13 +164,11 @@ stats.primary = Obrażenia LPM
 stats.secondary = Obrażenia PPM
 
 inventory.title = Ekwipunek
-inventory.hint = PPM: załóż albo odłóż do otwartej skrzynki
+inventory.hint = PPM: załóż lub odłóż   Ctrl + klik: wyrzuć
 
 interact.stash = F: skrzynka
-interact.monk = F: mnich, identyfikacja
+interact.monk = F: rozmowa z mnichem
 
-monk.identified = Mnich: Znam te rzeczy. Zidentyfikowano: {count}.
-monk.nothing = Mnich: Wróć, gdy znajdziesz coś niezwykłego.
 
 rare.1 = Ponura Wieść
 rare.2 = Popielne Śluby
@@ -184,3 +182,18 @@ rare.9 = Czarny Psalm
 rare.10 = Klątwa Sierot
 rare.11 = Ostatnie Żniwo
 rare.12 = Cierniowa Korona
+
+slot.ring2 = Pierścień
+person.monk = Mnich
+dialog.back = Porozmawiajmy o czymś innym.
+dialog.bye = Bywaj.
+dialog.monk.hello = Pokój z tobą. Usiądź przy ogniu. Niewiele mam, lecz moje oczy przeczytały wiele starych ksiąg i są na twoje usługi.
+dialog.monk.ask_identify = Obejrzyj moje znaleziska.
+dialog.monk.ask_who = Kim jesteś?
+dialog.monk.ask_order = Opowiedz mi o zakonie.
+dialog.monk.ask_missing = Z mojej wsi znikają ludzie.
+dialog.monk.who = Mnich bez klasztoru. Opuściłem tamte mury nocą, z tym, co miałem na sobie. Nie pytaj o imię. Imiona podróżują szybciej niż nogi.
+dialog.monk.order = Kiedyś karmiliśmy głodnych. Potem przyszła dziesięcina: ziarno, srebro, w końcu ziemia. Są w zakonie ludzie, którzy na niej utyli. Świat byłby bez nich lżejszy.
+dialog.monk.missing = Wiem. Słyszałem nocą wozy jadące ku klasztorowi. Tam pełne, z powrotem puste. Najpierw nabierz sił. Potem do tego wrócimy.
+dialog.monk.identified = Pokaż... Tak, znam te rzeczy. Teraz znasz je i ty. Zidentyfikowane przedmioty: {count}.
+dialog.monk.nothing = Nie masz przy sobie nic, co by mnie zdziwiło. Wróć, gdy znajdziesz coś niezwykłego.

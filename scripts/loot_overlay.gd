@@ -3,6 +3,7 @@ extends Control
 ## Clickable names of items on the ground, and the hint for the F key.
 
 const FONT_SIZE := 15
+const CLICK_REACH := 4.5
 
 var world: World
 var windows: ItemWindows
@@ -19,7 +20,8 @@ func _process(_delta: float) -> void:
 
 
 func owns_mouse() -> bool:
-	return _label_at(get_global_mouse_position()) != 0
+	var mouse := get_global_mouse_position()
+	return _label_at(mouse) != 0 or not _target_at(mouse).is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -29,6 +31,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if id != 0:
 			get_viewport().set_input_as_handled()
 			_take(id)
+			return
+		var target := _target_at(button.position)
+		if not target.is_empty():
+			get_viewport().set_input_as_handled()
+			_use(target)
 
 
 ## F: pick up the nearest item, or use the nearest person or object.
@@ -39,13 +46,30 @@ func interact() -> void:
 		_take(id)
 		return
 	var target := world.nearest_interactable(player.global_position)
-	if target.is_empty():
-		return
-	match target.kind:
-		"stash": windows.open_stash()
-		"monk":
-			var count := Save.inventory.identify_all()
-			windows.show_message(Lang.t("monk.identified", {"count": count}) if count > 0 else Lang.t("monk.nothing"))
+	if not target.is_empty():
+		_use(target)
+
+
+func _use(target: Dictionary) -> void:
+	if target.kind == "stash":
+		windows.open_stash()
+	else:
+		windows.talk_to(target)
+
+
+## Person or object under the mouse that is close enough to be used, or {}.
+func _target_at(mouse: Vector2) -> Dictionary:
+	var player := world.local_player()
+	if player == null or player.downed:
+		return {}
+	for target in world.interactables:
+		if target.pos.distance_to(player.global_position) > CLICK_REACH or world.camera.is_position_behind(target.pos):
+			continue
+		var feet := world.camera.unproject_position(target.pos)
+		var top := world.camera.unproject_position(target.pos + Vector3.UP * target.height * 0.85)
+		if Geometry2D.get_closest_point_to_segment(mouse, feet, top).distance_to(mouse) < feet.distance_to(top) * 0.3 + 6.0:
+			return target
+	return {}
 
 
 func _take(id: int) -> void:

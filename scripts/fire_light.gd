@@ -35,6 +35,8 @@ func _light(color: Color, reach: float, attenuation: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.omni_range = reach
+	# Light from behind makes single glittering pixels on the edges of clothes.
+	light.light_specular = 0.0
 	light.omni_attenuation = attenuation
 	light.position.y = 0.9
 	add_child(light)

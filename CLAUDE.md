@@ -39,7 +39,7 @@ Działa: menu, solo, host i dołączanie po IP, wojownik i łotrzyca (po 2 ataki
 ### Znane niedoróbki
 
 - Fale wrogów i polana są testowe, docelowo losowe mapy z modułów (krok 5).
-- Wyposażenie obozu to dekoracje, poza skrzynką. Mnich tylko identyfikuje, nie ma jeszcze dialogów.
+- Wyposażenie obozu to dekoracje, poza skrzynką. Mnich ma okno rozmowy z identyfikacją i trzema tematami, zadań jeszcze nie ma.
 - Złoto zbiera się i traci po śmierci (10%), ale nie ma go na co wydać. Wspólnego depozytu złota nie ma.
 - Nie ma usuwania postaci, filtra nazw na ziemi ani handlarza.
 - Długie włosy wystają przez tył hełmu.
@@ -67,7 +67,8 @@ Sceny powstają głównie w kodzie, `scenes/main.tscn` tylko uruchamia `main.gd`
 | `scripts/inventory.gd`, `save.gd` (autoload) | Plecak i założone rzeczy; zapis postaci i skrzynki, kopie, blokady |
 | `scripts/loot.gd` | Przedmioty na ziemi: host losuje i przydziela, każdy gracz ma swoje |
 | `scripts/item_windows.gd`, `loot_overlay.gd`, `item_icons.gd`, `item_model.gd` | Okna, nazwy na ziemi, ikony z modeli 3D |
-| `scripts/fire_light.gd` | Światło ogniska |
+| `scripts/dialogs.gd` | Treść rozmów: strony, opcje i akcje. Tu dojdą zadania |
+| `scripts/fire_light.gd` | Światło ogniska, celowo bez odblasku (powodował świecące kropki na ubraniach) |
 | `scripts/character_model.gd`, `pose_modifier.gd`, `weapon_mesh.gd` | Postać z części, korekty pozy, bronie |
 | `scripts/interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Płynny ruch i kamera |
 | `scripts/fx.gd`, `shaders/` | Efekty, podłoże i ubrania |
@@ -82,6 +83,7 @@ Ważne założenia:
 - **Nowy przedmiot lub cecha** to wpis w `items.gd` i teksty w obu plikach językowych. Testy sprawdzają, czy teksty istnieją.
 - **Zmiana protokołu** wymaga podniesienia `config/version` w `project.godot`.
 - **Każdy tekst** idzie do `lang/en.txt` i `lang/pl.txt`, nigdy do kodu.
+- **Tekstury 3D muszą mieć mipmapy** (ustawione domyślnie w `project.godot`), inaczej migoczą.
 - Widoczny model porusza się niezależnie od ciała fizycznego. Bez tego obraz drga.
 - Rozmieszczenie mapy musi korzystać z przekazanego generatora losowego, inaczej gracze zobaczą różne mapy.
 
@@ -103,6 +105,7 @@ godot_console --path . res://tests/net_test.tscn -- <rola> <folder na zrzuty>
 |---|---|
 | `smooth` | Drganie obrazu podczas biegu |
 | `crowd` | Wydajność przy 30 wrogach |
+| `shimmer`, `fireside` | Migotanie ubrań, postać przy ognisku |
 | `twist` | Skręt ciała w 8 kierunkach biegu, z atakiem i bez |
 | `feet` | Czy stopy dotykają ziemi |
 | `windows` | Okna ekwipunku i skrzynki, prawdziwe kliknięcia, wygląd strojów |

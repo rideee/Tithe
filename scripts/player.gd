@@ -250,13 +250,12 @@ func _aim() -> void:
 		_model.rotation.y = atan2(-offset.x, -offset.z)
 
 
-## Up close the name would cover the view and the face needs light from the front.
+## Up close the face needs light from the front.
 func _adapt_to_zoom() -> void:
 	var camera := get_viewport().get_camera_3d() as GameCamera
 	if camera == null:
 		return
 	var near := camera.closeness()
-	_label.visible = near < 0.5
 	_light.position = Vector3(0, 3.5, 0).lerp(Vector3(0, 2.2, 2.6).rotated(Vector3.UP, GameCamera.YAW - 0.5), near)
 
 
@@ -278,22 +277,6 @@ func _build(display_name: String, color: Color) -> void:
 	_visual.add_child(_model)
 	_model.build(Items.look(hero, equipment))
 
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.56
-	torus.outer_radius = 0.62
-	ring.mesh = torus
-	ring.scale.y = 0.2
-	ring.position.y = 0.04
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = color
-	glow.emission_enabled = true
-	glow.emission = color
-	glow.emission_energy_multiplier = 0.8
-	ring.material_override = glow
-	_visual.add_child(ring)
-
 	if is_local:
 		# Light radius around the hero, so nearby enemies stay readable.
 		_light = OmniLight3D.new()
@@ -306,6 +289,8 @@ func _build(display_name: String, color: Color) -> void:
 
 	_label = Label3D.new()
 	_label.text = display_name
+	# Nobody needs to read their own name.
+	_label.visible = not is_local
 	_label.position.y = 2.25
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 48

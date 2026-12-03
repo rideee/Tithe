@@ -5,7 +5,7 @@ class_name Items
 
 enum Rarity { NORMAL, MAGIC, RARE, UNIQUE }
 
-const SLOTS: Array[String] = ["weapon", "offhand", "head", "body", "hands", "legs", "feet", "amulet", "ring"]
+const SLOTS: Array[String] = ["weapon", "offhand", "head", "body", "hands", "legs", "feet", "amulet", "ring", "ring2"]
 const RARITY_COLORS: Array[Color] = [Color("c9c5ba"), Color("6f8fe0"), Color("e0cf5a"), Color("c88a3c")]
 const RARITY_WEIGHTS: Array[float] = [58.0, 31.0, 9.0, 2.0]
 const FISTS := [3, 5]
@@ -174,12 +174,21 @@ static func sanitize(raw: Variant) -> Dictionary:
 	return item
 
 
+## Equipment slots that accept this item. Rings fit on either hand.
+static func slots_for(item: Dictionary) -> Array[String]:
+	var slot: String = BASES[item.base].slot
+	var result: Array[String] = [slot]
+	if slot == "ring":
+		result.append("ring2")
+	return result
+
+
 static func sanitize_equipment(raw: Variant, hero: String) -> Dictionary:
 	var result := {}
 	if raw is Dictionary:
 		for slot in SLOTS:
 			var item := sanitize(raw.get(slot))
-			if not item.is_empty() and can_wear(item, hero) and BASES[item.base].slot == slot:
+			if not item.is_empty() and can_wear(item, hero) and slot in slots_for(item):
 				result[slot] = item
 	return result
 

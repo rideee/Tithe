@@ -241,8 +241,8 @@ func _add_part(part: String, tint: Color, head_only: bool) -> void:
 				instance.free()
 				continue
 			instance.mesh = head
-		if part == "Hair_Long":
-			instance.mesh = _longer_hair(instance.mesh)
+		if part.begins_with("Hair"):
+			instance.mesh = _smooth_hair(instance.mesh, part == "Hair_Long")
 		_skeleton.add_child(instance)
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
@@ -252,10 +252,7 @@ func _add_part(part: String, tint: Color, head_only: bool) -> void:
 
 ## The longest hair in the pack only reaches the shoulders, so its back is drawn
 ## down between the shoulder blades.
-static func _longer_hair(original: Mesh) -> Mesh:
-	if _cut_cache.has(original):
-		return _cut_cache[original]
-	var arrays := original.surface_get_arrays(0)
+static func _longer_hair(arrays: Array) -> Array:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	for i in vertices.size():
 		var v := vertices[i]
@@ -269,16 +266,67 @@ static func _longer_hair(original: Mesh) -> Mesh:
 		v.x *= 1.0 - clampf(below * 1.6, 0.0, 0.35) * behind
 		vertices[i] = v
 	arrays[Mesh.ARRAY_VERTEX] = vertices
-	for channel in range(Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3 + 1):
-		arrays[channel] = null
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return arrays
+
+
+## Hair mesh with rounder shapes: every triangle becomes four curved ones.
+static func _smooth_hair(original: Mesh, stretch: bool) -> Mesh:
+	if _cut_cache.has(original):
+		return _cut_cache[original]
+	var arrays := original.surface_get_arrays(0)
+	if stretch:
+		arrays = _longer_hair(arrays)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var per_vertex := bones.size() / points.size()
+	# Shared normals keep the surface closed where the texture has seams.
+	var normals := {}
+	for i in range(0, indices.size(), 3):
+		var face := (points[indices[i + 2]] - points[indices[i]]).cross(points[indices[i + 1]] - points[indices[i]])
+		for j in 3:
+			var key := points[indices[i + j]].snappedf(0.0001)
+			normals[key] = normals.get(key, Vector3.ZERO) + face
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if per_vertex == 8:
+		tool.set_skin_weight_count(SurfaceTool.SKIN_8_WEIGHTS)
+	for i in range(0, indices.size(), 3):
+		var corner: Array[Vector3] = []
+		var normal: Array[Vector3] = []
+		var uv: Array[Vector2] = []
+		for j in 3:
+			var index := indices[i + j]
+			corner.append(points[index])
+			normal.append((normals[points[index].snappedf(0.0001)] as Vector3).normalized())
+			uv.append(uvs[index])
+		for j in 3:
+			var k := (j + 1) % 3
+			var middle := (corner[j] + corner[k]) / 2.0
+			var on_first := middle - normal[j] * (middle - corner[j]).dot(normal[j])
+			var on_second := middle - normal[k] * (middle - corner[k]).dot(normal[k])
+			corner.append(middle.lerp((on_first + on_second) / 2.0, 0.75))
+			normal.append((normal[j] + normal[k]).normalized())
+			uv.append((uv[j] + uv[k]) / 2.0)
+		var first := indices[i] * per_vertex
+		for v: int in [0, 3, 5, 3, 1, 4, 5, 4, 2, 3, 4, 5]:
+			tool.set_normal(normal[v])
+			tool.set_uv(uv[v])
+			# The whole hair follows the head, so one set of weights is enough.
+			tool.set_bones(bones.slice(first, first + per_vertex))
+			tool.set_weights(weights.slice(first, first + per_vertex))
+			tool.add_vertex(corner[v])
+	tool.index()
+	tool.generate_tangents()
+	var result := tool.commit()
 	result.surface_set_material(0, original.surface_get_material(0))
 	_cut_cache[original] = result
 	return result
 
 
-## Clothes get the cloth shader, hair only a colour.
+## Clothes and hair get their own shaders.
 static func dress(instance: MeshInstance3D, tint: Color) -> void:
 	for surface in instance.mesh.get_surface_count():
 		var material := instance.mesh.surface_get_material(surface) as BaseMaterial3D
@@ -299,9 +347,11 @@ static func dress(instance: MeshInstance3D, tint: Color) -> void:
 				cloth.set_shader_parameter("tint", tint)
 				_tint_cache[key] = cloth
 			else:
-				var copy: BaseMaterial3D = material.duplicate()
-				copy.albedo_color = tint
-				_tint_cache[key] = copy
+				var hair := ShaderMaterial.new()
+				hair.shader = load("res://shaders/hair.gdshader")
+				hair.set_shader_parameter("base_color", material.albedo_texture)
+				hair.set_shader_parameter("tint", tint)
+				_tint_cache[key] = hair
 		instance.set_surface_override_material(surface, _tint_cache[key])
 
 

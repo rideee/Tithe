@@ -8,6 +8,9 @@ const CELL := 46
 const PAD := 18
 const TITLE_HEIGHT := 40.0
 const SHEET_SIZE := Vector2(330, 420)
+const DIALOG_SIZE := Vector2(560, 330)
+const DIALOG_REACH := 5.5
+const WORN_COLOR := Color("69b06a")
 const STASH_CELL := 62
 const STASH_COLUMNS := 8
 const STASH_ROWS := 9
@@ -20,13 +23,15 @@ const DOLL := {
 	"weapon": Rect2(0, 1, 2, 4), "offhand": Rect2(8, 1, 2, 4),
 	"head": Rect2(4, 0, 2, 2), "body": Rect2(4, 2.15, 2, 3), "legs": Rect2(4, 5.3, 2, 3),
 	"hands": Rect2(0, 5.3, 2, 2), "feet": Rect2(8, 5.3, 2, 2),
-	"amulet": Rect2(6.6, 0.6, 1, 1), "ring": Rect2(2.5, 5.3, 1, 1),
+	"amulet": Rect2(6.6, 0.6, 1, 1), "ring": Rect2(2.6, 5.3, 1, 1), "ring2": Rect2(6.4, 5.3, 1, 1),
 }
 
 var world: World
 var inventory_open := false
 var stash_open := false
 var sheet_open := false
+## The person being talked to: an entry of World.interactables, {} for nobody.
+var partner: Dictionary = {}
 
 var _search: LineEdit
 var _sort: OptionButton
@@ -34,7 +39,9 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog"]
+var _page := "start"
+var _page_values: Dictionary = {}
 var _dragged := ""
 var _drag_offset := Vector2.ZERO
 var _message := ""
@@ -60,7 +67,7 @@ func _ready() -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open
+	return inventory_open or stash_open or sheet_open or not partner.is_empty()
 
 
 func is_typing() -> bool:
@@ -84,7 +91,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty()}[window]
 
 
 func _raise(window: String) -> void:
@@ -106,8 +113,29 @@ func toggle_sheet() -> void:
 	_raise("sheet")
 
 
+## Starts a conversation.
+func talk_to(person: Dictionary) -> void:
+	partner = person
+	_page = "start"
+	_page_values = {}
+	_raise("dialog")
+
+
+func _choose(option: Dictionary) -> void:
+	if option.has("action"):
+		var result := Dialogs.run(option.action)
+		_page = result[0]
+		_page_values = result[1]
+	elif option.has("goto"):
+		_page = option.goto
+		_page_values = {}
+	else:
+		partner = {}
+
+
 func close_all() -> void:
 	sheet_open = false
+	partner = {}
 	close()
 
 
@@ -144,6 +172,9 @@ func show_message(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_message_left -= delta
+	var player := world.local_player()
+	if not partner.is_empty() and (player == null or player.downed or player.global_position.distance_to(partner.pos) > DIALOG_REACH):
+		partner = {}
 	if not _dragged.is_empty():
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			Settings.windows[_dragged] = get_local_mouse_position() - _drag_offset
@@ -199,7 +230,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if window == "stash":
 		_click_stash(mouse, button.button_index)
 	elif window == "inventory":
-		_click_inventory(mouse, button.button_index)
+		_click_inventory(mouse, button.button_index, button.ctrl_pressed)
+	elif window == "dialog" and button.button_index == MOUSE_BUTTON_LEFT:
+		var options: Array = Dialogs.PEOPLE[partner.kind][_page].options
+		for i in options.size():
+			if _option_rect(i, options.size()).has_point(mouse):
+				_choose(options[i])
+				break
 	elif window.is_empty() and button.button_index == MOUSE_BUTTON_LEFT and not Save.inventory.held.is_empty():
 		# Outside the windows: throw it on the ground.
 		var item := Save.inventory.held
@@ -208,11 +245,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		world.loot.drop(item)
 
 
-func _click_inventory(mouse: Vector2, button: MouseButton) -> void:
+## Takes an item out of the bag or off the hero and throws it on the ground,
+## where every player in the session can see and take it.
+func _throw_away(slot: String, entry: Dictionary) -> void:
+	var inventory := Save.inventory
+	if slot.is_empty():
+		inventory.take(entry)
+	else:
+		inventory.take_worn(slot)
+	var item := inventory.held
+	inventory.held = {}
+	inventory.changed.emit()
+	if not item.is_empty():
+		world.loot.drop(item)
+
+
+func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> void:
 	var inventory := Save.inventory
 	for slot: String in DOLL:
 		if _slot_rect(slot).has_point(mouse):
-			if button == MOUSE_BUTTON_RIGHT:
+			if button == MOUSE_BUTTON_LEFT and with_ctrl and inventory.held.is_empty():
+				_throw_away(slot, {})
+			elif button == MOUSE_BUTTON_RIGHT:
 				inventory.quick_remove(slot)
 			elif button == MOUSE_BUTTON_LEFT:
 				if inventory.held.is_empty():
@@ -225,7 +279,9 @@ func _click_inventory(mouse: Vector2, button: MouseButton) -> void:
 		return
 	var cell := Vector2i((mouse - grid.position) / CELL)
 	var entry := inventory.entry_at(cell.x, cell.y)
-	if button == MOUSE_BUTTON_LEFT:
+	if button == MOUSE_BUTTON_LEFT and with_ctrl and inventory.held.is_empty() and not entry.is_empty():
+		_throw_away("", entry)
+	elif button == MOUSE_BUTTON_LEFT:
 		if not inventory.held.is_empty():
 			var corner := _held_cell(mouse)
 			inventory.place_held(corner.x, corner.y)
@@ -282,17 +338,27 @@ func _inventory_rect() -> Rect2:
 
 func _stash_rect() -> Rect2:
 	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + 120)
-	return _placed("stash", panel, Vector2(24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+	return _placed("stash", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
 func _sheet_rect() -> Rect2:
-	return _placed("sheet", SHEET_SIZE, Vector2(size.x - SHEET_SIZE.x - Inventory.COLUMNS * CELL - PAD * 2 - 40, 60))
+	return _placed("sheet", SHEET_SIZE, Vector2(24, maxf((size.y - SHEET_SIZE.y) / 2.0 - 60, 8)))
+
+
+func _dialog_rect() -> Rect2:
+	return _placed("dialog", DIALOG_SIZE, Vector2(size.x - DIALOG_SIZE.x - 24, size.y - DIALOG_SIZE.y - 130))
+
+
+func _option_rect(index: int, count: int) -> Rect2:
+	var area := _dialog_rect()
+	return Rect2(area.position.x + PAD, area.end.y - 14 - (count - index) * 27, area.size.x - PAD * 2, 26)
 
 
 func _rect(window: String) -> Rect2:
 	match window:
 		"inventory": return _inventory_rect()
 		"stash": return _stash_rect()
+		"dialog": return _dialog_rect()
 	return _sheet_rect()
 
 
@@ -348,6 +414,7 @@ func _draw() -> void:
 			"inventory": found = _draw_inventory(pointer)
 			"stash": found = _draw_stash(pointer)
 			"sheet": _draw_sheet()
+			"dialog": _draw_dialog(pointer)
 		if not found.is_empty():
 			hovered = found
 	if _message_left > 0.0:
@@ -393,7 +460,7 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 				hovered = inventory.equipment[slot]
 		elif place.size.x > CELL:
 			_text(place.get_center() + Vector2(0, 5), Lang.t("slot." + slot), Color(1, 1, 1, 0.22), 12, HORIZONTAL_ALIGNMENT_CENTER)
-		if not inventory.held.is_empty() and Items.BASES[inventory.held.base].slot == slot:
+		if not inventory.held.is_empty() and slot in Items.slots_for(inventory.held):
 			draw_rect(place, Color(0.3, 0.9, 0.3, 0.12) if Items.can_wear(inventory.held, inventory.hero) else Color(0.9, 0.2, 0.2, 0.15))
 	var grid := _grid_rect()
 	for x in Inventory.COLUMNS:
@@ -414,6 +481,20 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 	_text(Vector2(grid.position.x, grid.end.y + 24), Lang.t("stats.gold", {"value": Save.character.gold}), Color("e3c04f"), 15)
 	_text(Vector2(grid.get_center().x, grid.end.y + 48), Lang.t("inventory.hint"), EDGE.lightened(0.3), 13, HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
+
+
+func _draw_dialog(mouse: Vector2) -> void:
+	var area := _dialog_rect()
+	var page: Dictionary = Dialogs.PEOPLE[partner.kind][_page]
+	_panel(area, Lang.t("person." + partner.kind))
+	draw_multiline_string(get_theme_default_font(), area.position + Vector2(PAD, 62), Lang.t(page.text, _page_values),
+			HORIZONTAL_ALIGNMENT_LEFT, area.size.x - PAD * 2, 17, 5, TEXT)
+	for i: int in page.options.size():
+		var place := _option_rect(i, page.options.size())
+		var hovered := place.has_point(mouse)
+		if hovered:
+			draw_rect(place, Color(1, 0.85, 0.5, 0.1))
+		_text(place.position + Vector2(8, 19), "- " + Lang.t(page.options[i].text), Color("f0d890") if hovered else Color("c9a968"), 16)
 
 
 func _draw_sheet() -> void:
@@ -462,32 +543,43 @@ func _draw_item(item: Dictionary, place: Rect2) -> void:
 		_text(place.position + Vector2(5, 18), "?", Color("e06050"), 17)
 
 
+## Description of the item under the mouse. What is worn now is shown next to it,
+## further from the cursor and clearly marked.
 func _draw_tooltip(item: Dictionary, mouse: Vector2) -> void:
-	var columns: Array = [Items.describe(item, Save.inventory.hero)]
-	var worn: Dictionary = Save.inventory.equipment.get(Items.BASES[item.base].slot, {})
-	if not worn.is_empty() and worn.uid != item.uid:
-		var other := Items.describe(worn, Save.inventory.hero)
-		other.push_front([Lang.t("item.worn"), EDGE.lightened(0.4)])
-		columns.append(other)
+	var hero := Save.inventory.hero
+	var equipment := Save.inventory.equipment
+	var is_worn := equipment.values().any(func(worn: Dictionary) -> bool: return worn.uid == item.uid)
+	var cards: Array[Dictionary] = [{"lines": Items.describe(item, hero), "worn": is_worn}]
+	if not is_worn:
+		for slot in Items.slots_for(item):
+			if equipment.has(slot):
+				cards.append({"lines": Items.describe(equipment[slot], hero), "worn": true})
 	var font := get_theme_default_font()
-	var sizes: Array[Vector2] = []
 	var total := Vector2.ZERO
-	for lines: Array in columns:
-		var width := 0.0
-		for line: Array in lines:
+	for card in cards:
+		var width := font.get_string_size(Lang.t("item.worn"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		for line: Array in card.lines:
 			width = maxf(width, font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
-		sizes.append(Vector2(width + 24, lines.size() * 21 + 16))
-		total = Vector2(total.x + width + 30, maxf(total.y, lines.size() * 21 + 16))
+		card.size = Vector2(width + 28, card.lines.size() * 21 + (42 if card.worn else 16))
+		total = Vector2(total.x + card.size.x + 8, maxf(total.y, card.size.y))
 	var pos := mouse + Vector2(20, 12)
 	if pos.x + total.x > size.x:
+		# On the left side of the cursor the order is reversed, so the hovered item stays closest.
 		pos.x = maxf(mouse.x - total.x - 12, 4)
+		cards.reverse()
 	pos.y = clampf(pos.y, 4, maxf(size.y - total.y - 4, 4))
-	for i in columns.size():
-		draw_rect(Rect2(pos, sizes[i]), Color(0.02, 0.02, 0.02, 0.95))
-		draw_rect(Rect2(pos, sizes[i]), EDGE, false, 1.0)
-		for j: int in columns[i].size():
-			_text(pos + Vector2(sizes[i].x / 2.0, 24 + j * 21), columns[i][j][0], columns[i][j][1], 16, HORIZONTAL_ALIGNMENT_CENTER)
-		pos.x += sizes[i].x + 6
+	for card in cards:
+		var area := Rect2(pos, card.size)
+		draw_rect(area, Color(0.03, 0.07, 0.035) if card.worn else Color(0.03, 0.028, 0.025))
+		var top := 24.0
+		if card.worn:
+			draw_rect(Rect2(pos, Vector2(card.size.x, 27)), WORN_COLOR.darkened(0.55))
+			_text(pos + Vector2(card.size.x / 2.0, 19), Lang.t("item.worn"), WORN_COLOR.lightened(0.5), 15, HORIZONTAL_ALIGNMENT_CENTER)
+			top = 48.0
+		draw_rect(area, WORN_COLOR if card.worn else Color("b09a70"), false, 2.0)
+		for i: int in card.lines.size():
+			_text(pos + Vector2(card.size.x / 2.0, top + i * 21), card.lines[i][0], card.lines[i][1], 16, HORIZONTAL_ALIGNMENT_CENTER)
+		pos.x += card.size.x + 8
 
 
 func _panel(area: Rect2, title: String) -> void:

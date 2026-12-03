@@ -125,7 +125,7 @@ func take(entry: Dictionary) -> void:
 
 ## Wears the held item; what was worn there goes to the mouse.
 func wear_held(slot: String) -> bool:
-	if held.is_empty() or Items.BASES[held.base].slot != slot or not Items.can_wear(held, hero):
+	if held.is_empty() or slot not in Items.slots_for(held) or not Items.can_wear(held, hero):
 		return false
 	var old: Dictionary = equipment.get(slot, {})
 	equipment[slot] = held
@@ -146,7 +146,12 @@ func quick_wear(entry: Dictionary) -> bool:
 	var item: Dictionary = entry.item
 	if not Items.can_wear(item, hero):
 		return false
-	var slot: String = Items.BASES[item.base].slot
+	var slots := Items.slots_for(item)
+	var slot := slots[0]
+	for candidate in slots:
+		if not equipment.has(candidate):
+			slot = candidate
+			break
 	var old: Dictionary = equipment.get(slot, {})
 	bag.erase(entry)
 	if not old.is_empty() and not fits(old, entry.x, entry.y) and not has_space(old):
