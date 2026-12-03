@@ -130,7 +130,7 @@ static func burst(parent: Node3D, pos: Vector3, color: Color, size: float) -> vo
 
 static func poison(parent: Node3D, pos: Vector3, radius: float, time: float) -> void:
 	var particles := CPUParticles3D.new()
-	particles.position = Vector3(pos.x, 0.4, pos.z)
+	particles.position = Vector3(pos.x, 0.7, pos.z)
 	particles.amount = 45
 	particles.lifetime = 1.6
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
@@ -160,6 +160,9 @@ static func poison(parent: Node3D, pos: Vector3, radius: float, time: float) -> 
 		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		# Otherwise particles waiting at scale zero show up as a black spot.
 		material.billboard_keep_scale = true
+		# Soft instead of straight edges where the smoke meets the ground.
+		material.proximity_fade_enabled = true
+		material.proximity_fade_distance = 0.6
 		_smoke_mesh = QuadMesh.new()
 		_smoke_mesh.size = Vector2(1.5, 1.5)
 		_smoke_mesh.material = material
