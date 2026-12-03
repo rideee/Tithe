@@ -13,10 +13,8 @@ const TREE_FADE := 0.8
 var players: Dictionary = {}
 var camera: GameCamera
 var combat: Combat
+var scenery: Scenery
 
-var _obstacles: Array[Vector3] = []
-## { base, top, radius, meshes, faded, amount }
-var _trees: Array[Dictionary] = []
 var _tree_timer := 0.0
 
 
@@ -44,7 +42,7 @@ func _process(delta: float) -> void:
 	if _tree_timer <= 0.0:
 		_tree_timer = TREE_CHECK_INTERVAL
 		_find_hiding_trees()
-	for tree in _trees:
+	for tree in scenery.trees:
 		var goal := TREE_FADE if tree.faded else 0.0
 		if tree.amount != goal:
 			tree.amount = move_toward(tree.amount, goal, delta * 4.0)
@@ -64,7 +62,7 @@ func _find_hiding_trees() -> void:
 	for enemy: Enemy in combat.enemies.values():
 		if enemy.visual_position().distance_to(center) < TREE_CHECK_RANGE:
 			people.append(enemy.visual_position() + Vector3.UP)
-	for tree in _trees:
+	for tree in scenery.trees:
 		tree.faded = false
 		if center.distance_to(tree.base) > TREE_CHECK_RANGE:
 			continue
@@ -89,7 +87,7 @@ func random_open_spot(min_radius: float, max_radius: float) -> Vector3:
 	var spot := Vector3.ZERO
 	for attempt in 20:
 		spot = Vector3(0, 0, randf_range(min_radius, max_radius)).rotated(Vector3.UP, randf() * TAU)
-		if _obstacles.all(func(o: Vector3) -> bool: return o.distance_to(spot) > 2.5):
+		if scenery.obstacles.all(func(o: Vector3) -> bool: return o.distance_to(spot) > 2.5):
 			break
 	return spot
 
@@ -150,124 +148,6 @@ func _build_environment() -> void:
 func _build_map() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Net.world_seed
-	var size := HALF_SIZE * 2.0
-	_solid_box(Vector3(size + 8, 1, size + 8), Vector3(0, -0.5, 0), Color("2c3327"))
-	for side: float in [-1.0, 1.0]:
-		_solid_box(Vector3(size + 4, 4, 2), Vector3(0, 1, side * (HALF_SIZE + 1)), Color("34363b"))
-		_solid_box(Vector3(2, 4, size + 4), Vector3(side * (HALF_SIZE + 1), 1, 0), Color("34363b"))
-	_campfire()
-	for i in 70:
-		var spot := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * (HALF_SIZE - 1.0)
-		var scale_factor := rng.randf_range(0.8, 1.4)
-		var is_tree := rng.randf() < 0.75
-		if spot.length() < 8.0:
-			continue
-		_obstacles.append(spot)
-		if is_tree:
-			_tree(spot, scale_factor)
-		else:
-			_rock(spot, scale_factor)
-
-
-func _campfire() -> void:
-	var stones := _solid_box(Vector3(1.2, 0.3, 1.2), Vector3(0, 0.15, 0), Color("3c3a38"))
-	var flame := CylinderMesh.new()
-	flame.top_radius = 0.0
-	flame.bottom_radius = 0.35
-	flame.height = 0.9
-	flame.radial_segments = 6
-	var material := _material(Color("ff8a2b"))
-	material.emission_enabled = true
-	material.emission = Color("ff6a14")
-	material.emission_energy_multiplier = 3.0
-	_mesh(stones, flame, Vector3(0, 0.6, 0), material)
-	var light := OmniLight3D.new()
-	light.position.y = 1.8
-	light.light_color = Color("ff9a4a")
-	light.light_energy = 5.0
-	light.omni_range = 14.0
-	light.shadow_enabled = true
-	stones.add_child(light)
-
-
-func _tree(pos: Vector3, scale_factor: float) -> void:
-	var body := StaticBody3D.new()
-	body.position = pos
-	add_child(body)
-	var shape := CollisionShape3D.new()
-	var cylinder := CylinderShape3D.new()
-	cylinder.radius = 0.3 * scale_factor
-	cylinder.height = 3.0
-	shape.shape = cylinder
-	shape.position.y = 1.5
-	body.add_child(shape)
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.16 * scale_factor
-	trunk.bottom_radius = 0.28 * scale_factor
-	trunk.height = 2.0 * scale_factor
-	trunk.radial_segments = 6
-	var meshes: Array[MeshInstance3D] = []
-	meshes.append(_mesh(body, trunk, Vector3(0, scale_factor, 0), _material(Color("35281f"))))
-	for i in 3:
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = (1.4 - i * 0.35) * scale_factor
-		cone.height = 1.6 * scale_factor
-		cone.radial_segments = 7
-		meshes.append(_mesh(body, cone, Vector3(0, (2.0 + i * 0.9) * scale_factor, 0), _material(Color("24382b"))))
-	_trees.append({
-		"base": pos + Vector3.UP * 0.5, "top": pos + Vector3.UP * 4.2 * scale_factor,
-		"radius": 1.4 * scale_factor + 0.4, "meshes": meshes, "faded": false, "amount": 0.0,
-	})
-
-
-func _rock(pos: Vector3, scale_factor: float) -> void:
-	var body := StaticBody3D.new()
-	body.position = pos
-	body.rotation.y = scale_factor * 9.0
-	add_child(body)
-	var shape := CollisionShape3D.new()
-	var cylinder := CylinderShape3D.new()
-	cylinder.radius = 0.75 * scale_factor
-	cylinder.height = 2.0
-	shape.shape = cylinder
-	shape.position.y = 1.0
-	body.add_child(shape)
-	for part: Array in [[0.85, Vector3.ZERO], [0.5, Vector3(0.5, 0, 0.35)], [0.4, Vector3(-0.5, 0, 0.4)]]:
-		var mesh := SphereMesh.new()
-		mesh.radius = part[0] * scale_factor
-		mesh.height = mesh.radius * 1.7
-		mesh.radial_segments = 7
-		mesh.rings = 3
-		_mesh(body, mesh, part[1] * scale_factor + Vector3.UP * 0.1, _material(Color("4a4c50")))
-
-
-func _solid_box(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.position = pos
-	add_child(body)
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	_mesh(body, mesh, Vector3.ZERO, _material(color))
-	return body
-
-
-func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = pos
-	parent.add_child(instance)
-	return instance
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.95
-	return material
+	scenery = Scenery.new()
+	add_child(scenery)
+	scenery.build(rng, HALF_SIZE, CAMP_RADIUS)

@@ -1,41 +1,77 @@
 class_name WeaponMesh
-## Placeholder weapons made of simple shapes. The grip is at the origin and the
-## weapon points along +Y.
+## Creates weapon models. The grip is at the origin and the weapon points
+## along +Y. Bows and crossbows are modelled here, because the pack has none.
 
 const STEEL := Color("a9afb8")
 const WOOD := Color("4b3524")
+const STRING := Color("cfc6b0")
+## Pack model, scale and offset that puts the grip at the origin.
+const MODELS := {
+	"sword": ["Sword_Bronze", 1.0, Vector3.ZERO],
+	"dagger": ["Sword_Bronze", 0.48, Vector3.ZERO],
+	"axe": ["Axe_Bronze", 1.05, Vector3(0, 0.22, 0)],
+}
+
+static var _blade: BaseMaterial3D
 
 
 static func create(kind: String) -> Node3D:
 	var root := Node3D.new()
-	match kind:
-		"sword":
-			_cone(root, 0.005, 0.04, 0.95, Vector3(0, 0.58, 0), STEEL, 0.3)
-			_cone(root, 0.13, 0.13, 0.035, Vector3(0, 0.1, 0), WOOD, 0.3)
-			_cone(root, 0.02, 0.02, 0.24, Vector3(0, -0.02, 0), WOOD)
-		"club":
-			_cone(root, 0.075, 0.025, 0.8, Vector3(0, 0.3, 0), WOOD)
-		"dagger":
-			_cone(root, 0.003, 0.028, 0.34, Vector3(0, 0.22, 0), STEEL, 0.35)
-			_cone(root, 0.05, 0.05, 0.02, Vector3(0, 0.06, 0), WOOD, 0.4)
-			_cone(root, 0.016, 0.016, 0.14, Vector3.ZERO, WOOD)
-		"bow":
-			for side: float in [-1.0, 1.0]:
-				var limb := _cone(root, 0.01, 0.022, 0.6, Vector3(0, side * 0.28, -0.05), WOOD)
-				limb.rotation.x = -0.35 if side > 0.0 else PI + 0.35
-		"crossbow":
-			_cone(root, 0.028, 0.035, 0.6, Vector3(0, 0.12, 0), WOOD)
-			_cone(root, 0.018, 0.018, 0.65, Vector3(0, 0.38, 0), STEEL).rotation.z = PI / 2
+	if MODELS.has(kind):
+		var entry: Array = MODELS[kind]
+		var model: Node3D = (load("res://assets/props/%s.gltf" % entry[0]) as PackedScene).instantiate()
+		model.scale = Vector3.ONE * float(entry[1])
+		model.position = entry[2]
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_override = _blade_material(mesh.mesh.surface_get_material(0))
+		root.add_child(model)
+	elif kind == "bow":
+		_bow(root, 0.62, 0.16)
+		_rod(root, Vector3(0, -0.08, 0), Vector3(0, 0.08, 0), 0.024, Color("2a1c12"))
+	elif kind == "crossbow":
+		_rod(root, Vector3(0, -0.2, 0), Vector3(0, 0.42, 0), 0.028, WOOD)
+		_rod(root, Vector3(0, -0.2, 0), Vector3(0, -0.32, -0.05), 0.04, WOOD)
+		var limbs := Node3D.new()
+		limbs.position.y = 0.38
+		# Turn the bow sideways: its limbs spread along X and bend back.
+		limbs.basis = Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP)
+		limbs.rotation = Vector3(0, 0, -PI / 2)
+		root.add_child(limbs)
+		_bow(limbs, 0.36, 0.12, true)
+		_rod(root, Vector3(0, 0.02, -0.04), Vector3(0, 0.4, -0.04), 0.008, STEEL)
 	return root
 
 
-static func _cone(parent: Node3D, top: float, bottom: float, height: float, pos: Vector3,
-		color: Color, flatten := 1.0) -> MeshInstance3D:
+## Fully metallic surfaces turn black, because the night sky has nothing to reflect.
+static func _blade_material(original: BaseMaterial3D) -> BaseMaterial3D:
+	if _blade == null:
+		_blade = original.duplicate()
+		_blade.metallic = 0.35
+	return _blade
+
+
+## A curved bow along Y, bending towards the archer.
+static func _bow(root: Node3D, half_length: float, bend: float, sideways := false) -> void:
+	# On a crossbow the limbs bend within the flat plane of the stock.
+	var back := Vector3(-1, 0, 0) if sideways else Vector3(0, -1, 0).cross(Vector3.RIGHT)
+	var tips: Array[Vector3] = []
+	for side: float in [-1.0, 1.0]:
+		var last := Vector3.ZERO
+		for i in range(1, 6):
+			var part := i / 5.0
+			var point := Vector3(0, side * half_length * part, 0) + back * bend * part * part
+			_rod(root, last, point, lerpf(0.022, 0.01, part), WOOD)
+			last = point
+		tips.append(last)
+	_rod(root, tips[0], tips[1], 0.004, STRING)
+
+
+static func _rod(parent: Node3D, from: Vector3, to: Vector3, radius: float, color: Color) -> void:
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = top
-	mesh.bottom_radius = bottom
-	mesh.height = height
-	mesh.radial_segments = 8
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = from.distance_to(to) + radius
+	mesh.radial_segments = 7
 	mesh.rings = 0
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
@@ -44,7 +80,6 @@ static func _cone(parent: Node3D, top: float, bottom: float, height: float, pos:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
-	instance.position = pos
-	instance.scale.z = flatten
+	instance.position = (from + to) / 2.0
+	instance.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
 	parent.add_child(instance)
-	return instance

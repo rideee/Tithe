@@ -1,0 +1,329 @@
+class_name Scenery
+extends Node3D
+## Builds the look of an outdoor area: ground, trees, rocks, plants and the camp.
+## Everything comes from the given random generator, so all players see the same.
+
+const NATURE := "res://assets/nature/"
+const PROPS := "res://assets/props/"
+## Names, scale range and chance of each tree kind.
+const TREES := [
+	{"names": ["Pine_1", "Pine_2", "Pine_3", "Pine_4", "Pine_5"], "scale": [0.6, 0.85], "chance": 0.6, "crown": 1.9},
+	{"names": ["DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_4", "DeadTree_5"], "scale": [0.38, 0.52], "chance": 0.32, "crown": 2.2},
+	{"names": ["TwistedTree_1", "TwistedTree_2", "TwistedTree_3"], "scale": [0.36, 0.44], "chance": 0.08, "crown": 3.6},
+]
+const ROCKS := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+## Plant, amount, scale range.
+const PLANTS := [
+	["Grass_Common_Short", 900, [0.25, 0.45]],
+	["Grass_Common_Tall", 350, [0.25, 0.4]],
+	["Grass_Wispy_Tall", 250, [0.3, 0.45]],
+	["Fern_1", 90, [0.3, 0.55]],
+	["Plant_7", 80, [0.6, 1.0]],
+	["Mushroom_Common", 45, [0.4, 0.8]],
+	["Pebble_Round_1", 120, [0.6, 1.5]],
+	["Pebble_Round_2", 120, [0.6, 1.5]],
+	["Bush_Common", 30, [0.45, 0.7]],
+]
+## Prop, position around the campfire, rotation in degrees.
+const CAMP := [
+	["Stall_Cart_Empty", Vector3(-4.6, 0, -4.2), 45.0],
+	["Workbench", Vector3(4.9, 0, -3.9), -50.0],
+	["Anvil_Log", Vector3(5.4, 0, -1.9), 20.0],
+	["WeaponStand", Vector3(3.2, 0, -5.4), -20.0],
+	["Chest_Wood", Vector3(-5.8, 0, 1.4), 80.0],
+	["Crate_Wooden", Vector3(-5.6, 0, -1.6), 15.0],
+	["Barrel", Vector3(-6.1, 0, -0.6), 0.0],
+	["Barrel", Vector3(6.1, 0, -3.0), 0.0],
+	["Bench", Vector3(-1.5, 0, 4.7), 12.0],
+	["Stool", Vector3(2.6, 0, 4.2), 0.0],
+	["Cauldron", Vector3(4.6, 0, 2.9), 0.0],
+	["Bag", Vector3(-4.7, 0, 3.2), 30.0],
+]
+## Dark tints: the originals are made for sunny scenes.
+const LEAF_TINT := Color(0.36, 0.42, 0.36)
+const GRASS_TINT := Color(0.34, 0.37, 0.27)
+const BARK_TINT := Color(0.55, 0.52, 0.52)
+const STONE_TINT := Color(0.5, 0.52, 0.56)
+const PROP_TINT := Color(0.46, 0.5, 0.52)
+
+## { base, top, radius, meshes, faded, amount }
+var trees: Array[Dictionary] = []
+## Places blocked by trees and rocks.
+var obstacles: Array[Vector3] = []
+
+static var _materials: Dictionary = {}
+
+
+func build(rng: RandomNumberGenerator, half_size: float, camp_radius: float) -> void:
+	_ground(rng, half_size)
+	_border(rng, half_size)
+	_camp()
+	for i in 75:
+		var spot := _random_spot(rng, half_size - 1.0)
+		var is_tree := rng.randf() < 0.75
+		var size := rng.randf()
+		var turn := rng.randf() * TAU
+		var kind := rng.randf()
+		var variant := rng.randi()
+		if spot.length() < camp_radius + 1.5:
+			continue
+		if is_tree:
+			_tree(spot, kind, variant, size, turn)
+		else:
+			_rock(spot, variant, lerpf(0.5, 0.85, size), turn)
+		obstacles.append(spot)
+	for plant: Array in PLANTS:
+		_plants(rng, plant[0], plant[1], plant[2], half_size)
+
+
+func _random_spot(rng: RandomNumberGenerator, reach: float) -> Vector3:
+	return Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * reach
+
+
+func _ground(rng: RandomNumberGenerator, half_size: float) -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi() & 0x7fffffff
+	noise.frequency = 0.012
+	noise.fractal_octaves = 5
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.25, 0.45, 0.6, 0.8])
+	ramp.colors = PackedColorArray([Color("241d17"), Color("2f291e"), Color("2c3121"), Color("363a27")])
+	var texture := NoiseTexture2D.new()
+	texture.width = 512
+	texture.height = 512
+	texture.seamless = true
+	texture.generate_mipmaps = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.roughness = 1.0
+	material.uv1_scale = Vector3.ONE * (half_size * 2.0 / 14.0)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * (half_size * 2.0 + 60.0)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = plane
+	mesh.material_override = material
+	add_child(mesh)
+	_solid_box(Vector3(plane.size.x, 1, plane.size.y), Vector3(0, -0.5, 0))
+
+
+## Boulders and dense forest hide the invisible edge of the map.
+func _border(rng: RandomNumberGenerator, half_size: float) -> void:
+	for side in 4:
+		var turn := Basis(Vector3.UP, side * PI / 2.0)
+		var wall := _solid_box(Vector3(half_size * 2.0 + 4.0, 6, 2), turn * Vector3(0, 3, -half_size - 1.0))
+		wall.basis = turn
+		var x := -half_size
+		while x < half_size:
+			var rock := _model(NATURE, ROCKS[rng.randi() % ROCKS.size()])
+			rock.position = turn * Vector3(x, 0, -half_size - rng.randf_range(1.2, 2.2))
+			rock.rotation.y = rng.randf() * TAU
+			rock.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
+			add_child(rock)
+			var tree := _model(NATURE, TREES[0].names[rng.randi() % 5])
+			tree.position = turn * Vector3(x + 1.5, 0, -half_size - rng.randf_range(4.5, 9.0))
+			tree.rotation.y = rng.randf() * TAU
+			tree.scale = Vector3.ONE * rng.randf_range(0.7, 1.0)
+			add_child(tree)
+			x += 2.8
+
+
+func _camp() -> void:
+	for item: Array in CAMP:
+		var prop := _model(PROPS, item[0])
+		prop.position = item[1]
+		prop.rotation_degrees.y = item[2]
+		add_child(prop)
+		var bounds := _bounds(prop)
+		var body := _solid_box(Vector3(bounds.size.x, 2.0, bounds.size.z), Vector3.ZERO)
+		body.transform = prop.transform * Transform3D(Basis.IDENTITY,
+				Vector3(bounds.get_center().x, 1.0, bounds.get_center().z))
+	_campfire()
+
+
+func _campfire() -> void:
+	for i in 9:
+		var stone := _model(NATURE, ROCKS[i % 3])
+		stone.position = Vector3(0.75, 0, 0).rotated(Vector3.UP, i * TAU / 9.0)
+		stone.rotation.y = i * 2.1
+		stone.scale = Vector3.ONE * 0.11
+		add_child(stone)
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color("241811")
+	for i in 5:
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.06
+		log_mesh.bottom_radius = 0.08
+		log_mesh.height = 0.9
+		log_mesh.radial_segments = 7
+		var piece := MeshInstance3D.new()
+		piece.mesh = log_mesh
+		piece.material_override = bark
+		piece.rotation = Vector3(0.85, i * TAU / 5.0, 0)
+		piece.position = Vector3(0, 0.28, 0) + Basis(Vector3.UP, i * TAU / 5.0) * Vector3(0, 0, -0.22)
+		add_child(piece)
+	var flames := CPUParticles3D.new()
+	flames.position.y = 0.25
+	flames.amount = 40
+	flames.lifetime = 0.8
+	flames.preprocess = 1.0
+	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	flames.emission_sphere_radius = 0.25
+	flames.direction = Vector3.UP
+	flames.spread = 8.0
+	flames.gravity = Vector3(0, 1.2, 0)
+	flames.initial_velocity_min = 0.6
+	flames.initial_velocity_max = 1.3
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(1, 0))
+	flames.scale_amount_curve = shrink
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color("ffd27a"), Color("d8380a")])
+	flames.color_ramp = fade
+	var drop := SphereMesh.new()
+	drop.radius = 0.13
+	drop.height = 0.34
+	drop.radial_segments = 6
+	drop.rings = 4
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	glow.albedo_color = Color(2.2, 1.7, 1.4)
+	drop.material = glow
+	flames.mesh = drop
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flames)
+	var light := OmniLight3D.new()
+	light.position.y = 1.6
+	light.light_color = Color("ff9a4a")
+	light.light_energy = 5.0
+	light.omni_range = 14.0
+	light.shadow_enabled = true
+	add_child(light)
+	var flicker := light.create_tween().set_loops()
+	flicker.tween_property(light, "light_energy", 4.3, 0.35)
+	flicker.tween_property(light, "light_energy", 5.2, 0.25)
+	flicker.tween_property(light, "light_energy", 4.7, 0.3)
+	_solid_cylinder(Vector3.ZERO, 0.85)
+
+
+func _tree(pos: Vector3, kind: float, variant: int, size: float, turn: float) -> void:
+	var entry: Dictionary = TREES[TREES.size() - 1]
+	for candidate: Dictionary in TREES:
+		if kind < candidate.chance:
+			entry = candidate
+			break
+		kind -= candidate.chance
+	var tree := _model(NATURE, entry.names[variant % entry.names.size()])
+	tree.position = pos
+	tree.rotation.y = turn
+	tree.scale = Vector3.ONE * lerpf(entry.scale[0], entry.scale[1], size)
+	add_child(tree)
+	_solid_cylinder(pos, 0.32)
+	var bounds := _bounds(tree)
+	var meshes: Array[MeshInstance3D] = []
+	meshes.assign(tree.find_children("*", "MeshInstance3D", true, false))
+	trees.append({
+		"base": pos + Vector3.UP * 0.5,
+		"top": pos + Vector3.UP * bounds.end.y * tree.scale.y * 0.95,
+		"radius": float(entry.crown), "meshes": meshes, "faded": false, "amount": 0.0,
+	})
+
+
+func _rock(pos: Vector3, variant: int, size: float, turn: float) -> void:
+	var rock := _model(NATURE, ROCKS[variant % ROCKS.size()])
+	rock.position = pos
+	rock.rotation.y = turn
+	rock.scale = Vector3.ONE * size
+	add_child(rock)
+	var center := rock.transform * _bounds(rock).get_center()
+	_solid_cylinder(Vector3(center.x, 0, center.z), 1.35 * size)
+
+
+func _plants(rng: RandomNumberGenerator, plant: String, amount: int, sizes: Array, half_size: float) -> void:
+	var source := _model(NATURE, plant)
+	var instance: MeshInstance3D = source.find_children("*", "MeshInstance3D", true, false)[0]
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = instance.mesh
+	multi.instance_count = amount
+	for i in amount:
+		var spot := _random_spot(rng, half_size)
+		# Keep the trampled camp ground mostly bare.
+		if spot.length() < 5.5:
+			spot = spot.normalized() * (half_size - rng.randf() * 10.0)
+		var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(sizes[0], sizes[1]))
+		multi.set_instance_transform(i, Transform3D(place, spot))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = multi
+	node.material_override = instance.get_surface_override_material(0)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	source.free()
+
+
+## Loads a model and darkens its materials to fit the night.
+static func _model(folder: String, model_name: String) -> Node3D:
+	var root: Node3D = (load(folder + model_name + ".gltf") as PackedScene).instantiate()
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for surface in mesh.mesh.get_surface_count():
+			var original := mesh.mesh.surface_get_material(surface) as BaseMaterial3D
+			if not _materials.has(original):
+				var copy: BaseMaterial3D = original.duplicate()
+				copy.albedo_color = _tint_for(original.resource_name)
+				copy.roughness = 1.0
+				copy.metallic *= 0.4
+				_materials[original] = copy
+			mesh.set_surface_override_material(surface, _materials[original])
+	return root
+
+
+static func _tint_for(material: String) -> Color:
+	if material.begins_with("MI_"):
+		return PROP_TINT
+	if material.begins_with("Leaves"):
+		return LEAF_TINT
+	if material.begins_with("Grass"):
+		return GRASS_TINT
+	if material.begins_with("Bark"):
+		return BARK_TINT
+	return STONE_TINT
+
+
+## Bounds of all meshes in the model's own space, before its scale.
+static func _bounds(model: Node3D) -> AABB:
+	var result := AABB()
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var to_model := Transform3D.IDENTITY
+		var node: Node3D = mesh
+		while node != model:
+			to_model = node.transform * to_model
+			node = node.get_parent()
+		var box := to_model * mesh.mesh.get_aabb()
+		result = box if result.size == Vector3.ZERO else result.merge(box)
+	return result
+
+
+func _solid_cylinder(pos: Vector3, radius: float) -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = 3.0
+	_solid(shape, pos + Vector3.UP * 1.5)
+
+
+func _solid_box(size: Vector3, pos: Vector3) -> StaticBody3D:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	return _solid(shape, pos)
+
+
+func _solid(shape: Shape3D, pos: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = pos
+	var holder := CollisionShape3D.new()
+	holder.shape = shape
+	body.add_child(holder)
+	add_child(body)
+	return body

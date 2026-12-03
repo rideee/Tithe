@@ -44,6 +44,8 @@ var _last_position := Vector3.ZERO
 var _visual: Node3D
 var _steps := StepSmoother.new()
 var _model: CharacterModel
+var _label: Label3D
+var _light: OmniLight3D
 
 
 func setup(player_id: int, info: Dictionary, local: bool) -> void:
@@ -97,7 +99,7 @@ func play_attack(slot: String, yaw: float) -> void:
 
 
 func show_hit() -> void:
-	_model.flash(Color(1, 0.2, 0.1, 0.7))
+	_model.flash(Color(1, 0.2, 0.1, 0.35))
 
 
 func visual_position() -> Vector3:
@@ -137,6 +139,7 @@ func _process(delta: float) -> void:
 		if input_enabled and not downed:
 			_aim()
 		_visual.global_position = _steps.sample()
+		_adapt_to_zoom()
 	var moved := _visual.global_position - _last_position
 	_last_position = _visual.global_position
 	_model.animate(moved, delta, dodging)
@@ -204,6 +207,13 @@ func _aim() -> void:
 	if camera == null:
 		return
 	var mouse := get_viewport().get_mouse_position()
+	var game_camera := camera as GameCamera
+	if game_camera and game_camera.closeness() > 0.1:
+		# Close to eye level the ground is nearly edge-on, so aim by screen direction.
+		var direction := mouse - camera.unproject_position(_visual.global_position + Vector3.UP)
+		if direction.length() > 20.0:
+			_model.rotation.y = GameCamera.YAW + atan2(-direction.x, -direction.y)
+		return
 	# Aim at chest height, where weapons and arrows travel.
 	var hit: Variant = Plane(Vector3.UP, _visual.global_position.y + 1.0).intersects_ray(
 			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
@@ -212,6 +222,16 @@ func _aim() -> void:
 	var offset: Vector3 = hit - _visual.global_position
 	if Vector2(offset.x, offset.z).length() > 0.2:
 		_model.rotation.y = atan2(-offset.x, -offset.z)
+
+
+## Up close the name would cover the view and the face needs light from the front.
+func _adapt_to_zoom() -> void:
+	var camera := get_viewport().get_camera_3d() as GameCamera
+	if camera == null:
+		return
+	var near := camera.closeness()
+	_label.visible = near < 0.5
+	_light.position = Vector3(0, 3.5, 0).lerp(Vector3(0, 2.2, 2.6).rotated(Vector3.UP, GameCamera.YAW - 0.5), near)
 
 
 func _build(display_name: String, color: Color) -> void:
@@ -250,21 +270,21 @@ func _build(display_name: String, color: Color) -> void:
 
 	if is_local:
 		# Light radius around the hero, so nearby enemies stay readable.
-		var light := OmniLight3D.new()
-		light.position.y = 3.5
-		light.light_color = Color("e8d3b0")
-		light.light_energy = 2.2
-		light.omni_range = 12.0
-		light.omni_attenuation = 0.8
-		_visual.add_child(light)
+		_light = OmniLight3D.new()
+		_light.position.y = 3.5
+		_light.light_color = Color("e8d3b0")
+		_light.light_energy = 2.2
+		_light.omni_range = 12.0
+		_light.omni_attenuation = 0.8
+		_visual.add_child(_light)
 
-	var label := Label3D.new()
-	label.text = display_name
-	label.position.y = 2.25
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 48
-	label.pixel_size = 0.006
-	label.outline_size = 12
-	label.modulate = color.lightened(0.5)
-	label.no_depth_test = true
-	_visual.add_child(label)
+	_label = Label3D.new()
+	_label.text = display_name
+	_label.position.y = 2.25
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.font_size = 48
+	_label.pixel_size = 0.006
+	_label.outline_size = 12
+	_label.modulate = color.lightened(0.5)
+	_label.no_depth_test = true
+	_visual.add_child(_label)

@@ -1,13 +1,23 @@
 class_name GameCamera
 extends Camera3D
-## Fixed-angle camera that follows the local player.
+## Fixed-angle camera that follows the local player. Zooming in all the way
+## lowers it to eye level, to admire the hero and the worn equipment.
 
 const YAW := PI / 4.0
 const PITCH := deg_to_rad(52.0)
+const CLOSE_PITCH := deg_to_rad(8.0)
+const MAX_DISTANCE := 20.0
+## Below this distance the camera starts to drop.
+const DROP_DISTANCE := 9.0
+const MIN_DISTANCE := 4.2
+const HEIGHT := 1.0
+const CLOSE_HEIGHT := 0.78
 
 var target: Player
+## Wanted distance; the camera glides towards it.
 var distance := 15.0
 
+var _current := 15.0
 var _shake := 0.0
 
 
@@ -22,11 +32,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(target):
 		return
+	_current = lerpf(_current, distance, 1.0 - exp(-10.0 * delta))
+	var near := closeness()
+	rotation.x = -lerpf(PITCH, CLOSE_PITCH, near)
 	# Locked to the hero: any lag would make the hero shake on screen.
-	global_position = target.visual_position() + Vector3.UP + global_basis.z * distance
+	global_position = target.visual_position() + Vector3.UP * lerpf(HEIGHT, CLOSE_HEIGHT, near) \
+			+ global_basis.z * _current
 	_shake = maxf(_shake - delta, 0.0)
 	h_offset = randf_range(-1, 1) * _shake * 0.5
 	v_offset = randf_range(-1, 1) * _shake * 0.5
+
+
+## 0 in the normal view, 1 when the camera stands right in front of the hero.
+func closeness() -> float:
+	return smoothstep(DROP_DISTANCE, MIN_DISTANCE, _current)
 
 
 func shake(strength: float) -> void:
@@ -38,6 +57,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if button == null or not button.pressed:
 		return
 	if button.button_index == MOUSE_BUTTON_WHEEL_UP:
-		distance = maxf(distance - 1.0, 9.0)
+		distance = maxf(distance - 1.2, MIN_DISTANCE)
 	elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		distance = minf(distance + 1.0, 20.0)
+		distance = minf(distance + 1.2, MAX_DISTANCE)

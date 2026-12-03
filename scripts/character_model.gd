@@ -12,6 +12,9 @@ const FAST_ATTACKS := [["Sword_Regular_A", 0.25], ["Sword_Regular_B", 0.27]]
 const SLOW_ATTACK := ["Sword_Attack", 0.38]
 const SLOW_WINDUP := 0.25
 const MAX_CLIP_SPEED := 2.5
+## Skin kept around the neck, so that its edge hides under the collar.
+const NECK_RADIUS := 0.15
+const NECK_DEPTH := 0.13
 const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
 
 ## Meshes cut out of larger ones, shared by all characters.
@@ -122,7 +125,7 @@ func attack(type: String, windup: float) -> void:
 	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
 
 
-func flash(color := Color(1, 0.9, 0.8, 0.8), time := 0.12) -> void:
+func flash(color := Color(1, 0.9, 0.8, 0.35), time := 0.12) -> void:
 	_flash_material.albedo_color = color
 	for mesh in _meshes:
 		mesh.material_overlay = _flash_material
@@ -328,14 +331,18 @@ static func _cut(instance: MeshInstance3D, bones: Array, local_to: String) -> Ar
 	var skin := instance.skin
 	var keep := PackedByteArray()
 	var to_bone := Transform3D.IDENTITY
+	var neck := Vector3.INF
 	for bind in skin.get_bind_count():
 		keep.append(1 if String(skin.get_bind_name(bind)) in bones else 0)
+		if local_to.is_empty() and skin.get_bind_name(bind) == "neck_01":
+			neck = skin.get_bind_pose(bind).affine_inverse().origin
 		if skin.get_bind_name(bind) == local_to:
 			to_bone = skin.get_bind_pose(bind)
 	var result := ArrayMesh.new()
 	for surface in instance.mesh.get_surface_count():
 		var arrays := instance.mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var per_vertex := joints.size() / vertices.size()
@@ -347,6 +354,11 @@ static func _cut(instance: MeshInstance3D, bones: Array, local_to: String) -> Ar
 				if weights[i] > weights[best]:
 					best = i
 			kept[v] = keep[joints[best]]
+			if neck.is_finite() and not kept[v]:
+				var offset := vertices[v] - neck
+				kept[v] = int(offset.y > -NECK_DEPTH and Vector2(offset.x, offset.z).length() < NECK_RADIUS)
+				# Sink it below the clothes, deeper towards the edge.
+				vertices[v] -= normals[v] * 0.045 * clampf((0.03 - offset.y) / 0.07, 0.0, 1.0)
 		var indices := PackedInt32Array()
 		var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for i in range(0, old.size(), 3):
@@ -360,6 +372,7 @@ static func _cut(instance: MeshInstance3D, bones: Array, local_to: String) -> Ar
 			arrays[channel] = null
 		var flags := 0
 		if local_to.is_empty():
+			arrays[Mesh.ARRAY_VERTEX] = vertices
 			flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per_vertex == 8 else 0
 		else:
 			arrays[Mesh.ARRAY_VERTEX] = to_bone * vertices

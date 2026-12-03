@@ -31,6 +31,8 @@ func _ready() -> void:
 		"look": await _look(args[1])
 		"models": await _models(args[1])
 		"crowd": await _crowd(args[1])
+		"neck": await _neck(args[1])
+		"zoom": await _zoom(args[1])
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
@@ -154,6 +156,13 @@ func _solo() -> void:
 func _combat() -> void:
 	Net.start_solo()
 	await _wait(0.3)
+	# The scripted fights need a strip of open ground.
+	while world.scenery.obstacles.any(func(o: Vector3) -> bool:
+			return absf(o.x) < 4.0 and o.z < -3.0 and o.z > -23.0):
+		Net.leave()
+		await _wait(0.1)
+		Net.start_solo()
+		await _wait(0.3)
 	var combat := world.combat
 	var player := world.local_player()
 	player.global_position = Vector3(0, 0.1, -12)
@@ -190,6 +199,25 @@ func _combat() -> void:
 	combat.spawn_enemy("crossbowman", Vector3(0, 0.1, -20))
 	life = player.life
 	await _until(func() -> bool: return player.life < life, 12.0, "crossbow bolt hits a standing player")
+	# A shooter must find a clear line when a tree stands in the way.
+	for enemy: Enemy in combat.enemies.values():
+		combat._damage_enemy(enemy, 999.0, Vector3.FORWARD, 0.0, 1)
+	# Away from the safe camp and the map edge, with open ground around the tree.
+	var candidates := world.scenery.trees.filter(func(entry: Dictionary) -> bool:
+		var spot: Vector3 = entry.base
+		var near := world.scenery.obstacles.filter(func(o: Vector3) -> bool: return Vector2(o.x - spot.x, o.z - spot.z).length() < 4.0)
+		return spot.length() > 11.0 and maxf(absf(spot.x), absf(spot.z)) < 23.0 and near.size() == 1)
+	if candidates.is_empty():
+		print("  no lone tree on this map, skipped")
+		candidates = [{"base": Vector3(0, 0, -14)}]
+	var tree: Vector3 = candidates[0].base
+	var outward := Vector3(tree.x, 0, tree.z).normalized()
+	outward = outward.rotated(Vector3.UP, PI / 2.0)
+	player.global_position = Vector3(tree.x, 0.1, tree.z) - outward * 1.5
+	await _wait(0.2)
+	combat._vitals[1].life = 90.0
+	combat.spawn_enemy("crossbowman", Vector3(tree.x, 0.1, tree.z) - outward * 1.5 + outward.rotated(Vector3.UP, 0.02) * 5.0)
+	await _until(func() -> bool: return combat._vitals[1].life < 90.0, 15.0, "crossbowman walks around a tree to shoot")
 	combat.damage_player(1, 999.0)
 	_check(player.downed, "player falls")
 	for bad: Array in [[], ["primary"], ["life", 0.0], ["primary", NAN], [1, 2], ["primary", "x"]]:
@@ -224,7 +252,7 @@ func _look(folder: String) -> void:
 	Net.start_solo()
 	await _wait(0.5)
 	var player := world.local_player()
-	var tree: Dictionary = world._trees[0]
+	var tree: Dictionary = world.scenery.trees[0]
 	# Straight behind the tree as seen from the camera.
 	var away := -Vector3(world.camera.global_basis.z.x, 0, world.camera.global_basis.z.z).normalized()
 	player.global_position = Vector3(tree.base.x, 0.1, tree.base.z) + away * 1.8
@@ -276,6 +304,57 @@ func _crowd(folder: String) -> void:
 			# Ignore the time spent on saving the screenshot.
 			slowest = 0.0
 	print("average fps %d, slowest frame %.1f ms" % [frames / 4, slowest * 1000.0])
+
+
+## The same hero at several zoom levels, facing the camera.
+func _zoom(folder: String) -> void:
+	for hero: String in Data.HEROES:
+		Settings.hero = hero
+		Net.start_solo()
+		await _wait(0.5)
+		var player := world.local_player()
+		player.global_position = Vector3(2.5, 0.1, 2.5)
+		player.aim_override = GameCamera.YAW + PI - 0.3
+		for zoom: float in [9.0, 6.5, GameCamera.MIN_DISTANCE]:
+			world.camera.distance = zoom
+			await _wait(1.2)
+			get_viewport().get_texture().get_image().save_png(folder.path_join("z_%s_%d.png" % [hero, zoom]))
+		Net.leave()
+
+
+## Necks of all characters from the front and from above, as seen in the game.
+func _neck(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 200, 0)
+	sun.light_energy = 1.5
+	stage.add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("ff00ff")
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color.WHITE
+	holder.environment.ambient_light_energy = 0.7
+	stage.add_child(holder)
+	var camera := Camera3D.new()
+	camera.fov = 22.0
+	stage.add_child(camera)
+	camera.make_current()
+	var looks: Array = [Data.HEROES.warrior.look, Data.HEROES.rogue.look, Data.ENEMIES.thug.look,
+			Data.ENEMIES.knifer.look, Data.ENEMIES.crossbowman.look]
+	for i in looks.size():
+		var model := CharacterModel.new()
+		model.position.x = 1.4 - i * 0.7
+		stage.add_child(model)
+		model.build(looks[i])
+	for view: Array in [["front", Vector3(0, 1.9, -5)], ["above", Vector3(0, 5, -4)], ["back", Vector3(0, 4, 4.5)]]:
+		camera.position = view[1]
+		camera.look_at(Vector3(0, 1.5, 0))
+		await _wait(0.4)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("n_%s.png" % view[0]))
 
 
 ## Close-ups of every character in difficult poses.

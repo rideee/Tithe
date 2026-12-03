@@ -34,7 +34,7 @@ const ENEMIES := {
 	"thug": {
 		"life": 45.0, "damage": 9.0, "speed": 3.4, "type": "melee",
 		"range": 1.9, "windup": 0.55, "cooldown": 1.6,
-		"look": {"female": false, "weapon": "club", "idle": "Sword_Idle", "scale": 1.08, "hair": Color("2a1d17"), "tint": Color(0.62, 0.4, 0.34),
+		"look": {"female": false, "weapon": "axe", "idle": "Sword_Idle", "scale": 1.08, "hair": Color("2a1d17"), "tint": Color(0.62, 0.4, 0.34),
 			"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Peasant_Arms", "Male_Peasant_Feet", "Hair_Beard"]},
 	},
 	"knifer": {

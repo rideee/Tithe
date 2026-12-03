@@ -1,9 +1,11 @@
 extends SceneTree
-## Copies the needed Quaternius files into assets/characters: shrinks textures,
+## Copies the needed Quaternius files into assets: shrinks textures,
 ## fixes broken texture names and builds one animation library.
-## Usage: godot --headless --path . -s tools/prepare_characters.gd -- <folder with unpacked packs>
+## Usage: godot --headless --path . -s tools/prepare_assets.gd -- <folder with unpacked packs>
 
-const OUT := "res://assets/characters"
+const CHARACTERS := "res://assets/characters"
+const NATURE := "res://assets/nature"
+const PROPS := "res://assets/props"
 const TEXTURE_SIZE := 1024
 const PARTS: Array[String] = [
 	"Superhero_Male_FullBody", "Superhero_Female_FullBody",
@@ -13,6 +15,19 @@ const PARTS: Array[String] = [
 	"Male_Ranger_Feet_Boots", "Male_Ranger_Head_Hood", "Male_Ranger_Legs",
 	"Female_Ranger_Arms", "Female_Ranger_Body",
 	"Female_Ranger_Feet", "Female_Ranger_Head_Hood", "Female_Ranger_Legs",
+]
+const NATURE_PARTS: Array[String] = [
+	"Pine_1", "Pine_2", "Pine_3", "Pine_4", "Pine_5",
+	"DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_4", "DeadTree_5",
+	"TwistedTree_1", "TwistedTree_2", "TwistedTree_3",
+	"Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3",
+	"Pebble_Round_1", "Pebble_Round_2", "Pebble_Round_3",
+	"Bush_Common", "Fern_1", "Plant_7", "Mushroom_Common",
+	"Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Tall",
+]
+const PROP_PARTS: Array[String] = [
+	"Sword_Bronze", "Axe_Bronze", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
+	"Anvil_Log", "WeaponStand", "Stall_Cart_Empty", "Cauldron", "Torch_Metal", "Bag", "Workbench",
 ]
 const CLIPS := {
 	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack"],
@@ -29,20 +44,23 @@ var _done: Dictionary = {}
 func _init() -> void:
 	var source: String = OS.get_cmdline_user_args()[0]
 	_source = source
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	for part in PARTS:
-		_copy_part(_find(source, part + ".gltf"))
+	var groups := {CHARACTERS: PARTS, NATURE: NATURE_PARTS, PROPS: PROP_PARTS}
+	for out: String in groups:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+		_done.clear()
+		for part: String in groups[out]:
+			_copy_part(_find(source, part + ".gltf"), out)
 	_build_animations(source)
 	quit()
 
 
-func _copy_part(path: String) -> void:
+func _copy_part(path: String, out: String) -> void:
 	var folder := path.get_base_dir()
 	var text := FileAccess.get_file_as_string(path)
 	var data: Dictionary = JSON.parse_string(text)
 	for buffer: Dictionary in data.buffers:
 		var file: String = str(buffer.uri).uri_decode()
-		DirAccess.copy_absolute(folder.path_join(file), OUT.path_join(file))
+		DirAccess.copy_absolute(folder.path_join(file), out.path_join(file))
 	for image: Dictionary in data.get("images", []):
 		# The pack refers to some textures as "name_png.png", which do not exist.
 		var wanted: String = str(image.uri).uri_decode().replace("_png.png", ".png")
@@ -53,10 +71,10 @@ func _copy_part(path: String) -> void:
 		var picture := Image.load_from_file(
 				_find(_source, REPLACED_TEXTURES[wanted]) if REPLACED_TEXTURES.has(wanted) else folder.path_join(wanted))
 		if picture.get_width() > TEXTURE_SIZE:
-			picture.resize(TEXTURE_SIZE, TEXTURE_SIZE, Image.INTERPOLATE_LANCZOS)
-		picture.save_png(OUT.path_join(wanted))
-	var out := FileAccess.open(OUT.path_join(path.get_file()), FileAccess.WRITE)
-	out.store_string(text)
+			picture.resize(TEXTURE_SIZE, TEXTURE_SIZE * picture.get_height() / picture.get_width(), Image.INTERPOLATE_LANCZOS)
+		picture.save_png(out.path_join(wanted))
+	var target := FileAccess.open(out.path_join(path.get_file()), FileAccess.WRITE)
+	target.store_string(text)
 	print("copied ", path.get_file())
 
 
@@ -77,7 +95,7 @@ func _build_animations(source: String) -> void:
 					else Animation.LOOP_NONE
 			library.add_animation(clip, animation)
 		scene.free()
-	ResourceSaver.save(library, OUT.path_join("animations.res"), ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(library, CHARACTERS.path_join("animations.res"), ResourceSaver.FLAG_COMPRESS)
 	print("animations: ", library.get_animation_list())
 
 

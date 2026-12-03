@@ -39,6 +39,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 - Unik z czasem odnowienia 0,8 s.
 - Przed ciosem wroga ostrzega wyłącznie animacja, bez kolorowej poświaty na postaci.
 - Drzewa zasłaniające bohaterów lub wrogów stają się przezroczyste.
+- Przy największym zbliżeniu kamera schodzi na wysokość bohatera, żeby było widać całą postać i założony ekwipunek.
 - Postać i jej imię nie mogą drgać na ekranie podczas ruchu.
 - Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
 - Domyślne klawisze: `1` mikstura, `F` interakcja, spacja unik. Lewy i prawy przycisk myszy oraz `Q`, `E`, `R`, `Z`, `X`, `C` są przeznaczone na umiejętności.
@@ -277,7 +278,7 @@ Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze
 
 - **Zakres:** dwie klasy i dwa finały to dużo animacji i balansu. Przed rozbudową wersja 0.1 musi dawać frajdę.
 - **Opóźnienia sieci** w walce zręcznościowej. Testować od pierwszego etapu.
-- **Wygląd:** gra nie może przypominać Minecrafta. Modele mają mieć ludzkie proporcje. Postacie: paczki Quaternius (CC0), broń i otoczenie są jeszcze tymczasowe.
+- **Wygląd:** gra nie może przypominać Minecrafta. Modele mają mieć ludzkie proporcje. Styl paczek Quaternius (CC0) jest zatwierdzony dla postaci, używamy ich też w lesie i obozie.
 - **Spójność darmowych assetów,** szczególnie animacji łuku i sztyletów.
 - **Losowy łup:** musi wypadać go na tyle dużo, by nietrafione przedmioty nie frustrowały.
 - **Darmowa identyfikacja przez inną postać** dzięki wspólnej skrzynce osłabia karę za zabicie mnicha. Akceptujemy to (P).

@@ -6,6 +6,9 @@ const AGGRO_RANGE := 13.0
 const LOSE_RANGE := 22.0
 const PROVOKED_TIME := 6.0
 const MELEE_ARC := 100.0
+## How far ahead enemies look for trees, rocks and camp equipment.
+const LOOK_AHEAD := 1.8
+const DETOUR_TIME := 0.5
 
 var id := 0
 var kind := ""
@@ -26,6 +29,8 @@ var _provoked := 0.0
 var _cooldown := 0.0
 var _windup := 0.0
 var _strafe := 1.0
+var _detour := Vector3.ZERO
+var _detour_left := 0.0
 
 
 func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maximum: float) -> void:
@@ -127,7 +132,8 @@ func _physics_process(delta: float) -> void:
 		if _windup <= 0.0:
 			_strike()
 	else:
-		wish = _think()
+		_detour_left -= delta
+		wish = _avoid_obstacles(_think())
 	var flat := wish * float(_stats.speed) + _knockback
 	if _windup <= 0.0:
 		flat += combat.separation(self) * 2.5
@@ -150,8 +156,9 @@ func _think() -> Vector3:
 	var direction := offset.normalized()
 	_turn(direction)
 	var in_reach: bool = distance <= float(_stats.range) * (0.85 if _stats.type == "melee" else 1.0)
-	if in_reach and _stats.type != "melee":
-		in_reach = combat.has_line_of_sight(global_position, target.sim_position)
+	if _stats.type != "melee" and not combat.has_line_of_sight(global_position, target.sim_position):
+		# Circle around whatever hides the target, coming closer only from afar.
+		return direction.rotated(Vector3.UP, deg_to_rad(80.0 if distance < 8.0 else 35.0) * _strafe)
 	if in_reach and _cooldown <= 0.0:
 		_windup = _stats.windup
 		_cooldown = float(_stats.cooldown) + randf_range(0.0, 0.4)
@@ -164,6 +171,34 @@ func _think() -> Vector3:
 			return direction.rotated(Vector3.UP, PI / 2 * _strafe) * 0.4
 		return direction
 	return Vector3.ZERO if in_reach else direction
+
+
+## Bends the path around obstacles. A chosen detour is kept for a moment, so the
+## enemy does not hesitate between left and right.
+func _avoid_obstacles(wish: Vector3) -> Vector3:
+	if wish.length() < 0.1:
+		return wish
+	if _detour_left > 0.0 and _is_free(_detour):
+		return _detour * wish.length()
+	var direction := wish.normalized()
+	if _is_free(direction):
+		return wish
+	for angle: float in [40.0, -40.0, 75.0, -75.0, 110.0, -110.0]:
+		var option := direction.rotated(Vector3.UP, deg_to_rad(angle) * _strafe)
+		if _is_free(option):
+			_detour = option
+			_detour_left = DETOUR_TIME
+			return option * wish.length()
+	return wish
+
+
+func _is_free(direction: Vector3) -> bool:
+	var side := direction.cross(Vector3.UP) * 0.35
+	for offset: Vector3 in [side, -side]:
+		var from := global_position + offset
+		if not combat.has_line_of_sight(from, from + direction * LOOK_AHEAD):
+			return false
+	return true
 
 
 func _pick_target() -> Player:
