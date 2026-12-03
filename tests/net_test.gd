@@ -29,6 +29,8 @@ func _ready() -> void:
 		"waves": await _waves()
 		"smooth": await _smooth()
 		"look": await _look(args[1])
+		"models": await _models(args[1])
+		"crowd": await _crowd(args[1])
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
@@ -243,6 +245,97 @@ func _look(folder: String) -> void:
 		enemy.play_attack(PI)
 	await _wait(0.3)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("windup.png"))
+
+
+## Frame rate with a full screen of fighting enemies. Needs a real window.
+func _crowd(folder: String) -> void:
+	var began := Time.get_ticks_msec()
+	Net.start_solo()
+	print("world loads in %d ms" % (Time.get_ticks_msec() - began))
+	await _wait(1.0)
+	var player := world.local_player()
+	player.global_position = Vector3(0, 0.1, -10)
+	began = Time.get_ticks_msec()
+	for i in 30:
+		var pos := Vector3(4 + (i % 3), 0.1, 0).rotated(Vector3.UP, i * TAU / 30) + player.global_position
+		world.combat.spawn_enemy(["thug", "knifer", "crossbowman"][i % 3], pos)
+	print("30 enemies appear in %d ms" % (Time.get_ticks_msec() - began))
+	Input.action_press("attack_primary")
+	var slowest := 0.0
+	await _wait(0.3)
+	var frames := 0
+	began = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - began < 4000:
+		await get_tree().process_frame
+		slowest = maxf(slowest, get_process_delta_time())
+		frames += 1
+		world.combat._vitals[1].life = 140.0
+		if frames == 200:
+			get_viewport().get_texture().get_image().save_png(folder.path_join("crowd.png"))
+		elif frames == 205:
+			# Ignore the time spent on saving the screenshot.
+			slowest = 0.0
+	print("average fps %d, slowest frame %.1f ms" % [frames / 4, slowest * 1000.0])
+
+
+## Close-ups of every character in difficult poses.
+func _models(folder: String) -> void:
+	var stage := Node3D.new()
+	add_child(stage)
+	menu.hide()
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 25, 0)
+	stage.add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("4a4f57")
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color.WHITE
+	holder.environment.ambient_light_energy = 0.6
+	stage.add_child(holder)
+	var camera := Camera3D.new()
+	camera.fov = 32.0
+	camera.position = Vector3(0, 2.2, -9)
+	camera.rotation = Vector3(-0.13, PI, 0)
+	stage.add_child(camera)
+	camera.make_current()
+	var looks: Array = [Data.HEROES.warrior.look, Data.HEROES.rogue.look, Data.ENEMIES.thug.look,
+			Data.ENEMIES.knifer.look, Data.ENEMIES.crossbowman.look]
+	for shot: String in ["stand", "run", "strafe", "roll", "attack", "shoot", "dead"]:
+		var models: Array[CharacterModel] = []
+		for i in looks.size():
+			var model := CharacterModel.new()
+			model.position.x = 3.2 - i * 1.6
+			stage.add_child(model)
+			model.build(looks[i])
+			models.append(model)
+		if shot == "dead":
+			for model in models:
+				model.set_fallen(true)
+				var limb := model.sever()
+				limb.freeze = true
+				limb.position.y += 0.6
+				model.add_child(limb)
+		for frame in 60:
+			var delta := get_process_delta_time()
+			for model in models:
+				var step := Vector3.ZERO
+				if shot == "run":
+					step = Vector3(0, 0, -6) * delta
+				elif shot == "strafe" or shot == "roll":
+					step = Vector3(6, 0, 0) * delta
+				model.animate(step, delta, shot == "roll" and frame == 25)
+				if frame == 25 and shot == "attack":
+					model.attack("melee", 0.4)
+				elif frame == 25 and shot == "shoot":
+					model.attack("arrow", 0.2)
+			await get_tree().process_frame
+		if shot == "dead":
+			await _wait(1.5)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("m_%s.png" % shot))
+		for model in models:
+			model.queue_free()
 
 
 ## Measures how much the hero shakes on screen while running. Needs a real window.

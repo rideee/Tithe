@@ -230,8 +230,9 @@ npc.mnich.powitanie = Pokój z tobą, {gracz}.
 - **Zapis postaci** rozdziela bieżące przejście (zadania, los mnicha, reakcje) od trwałej historii (najwyższy NG+, poszlaki, pokonani bossowie).
 - **Skrzynka** to osobny plik z kopiami zapasowymi i blokadą przed użyciem w dwóch uruchomionych grach. Przeniesienie przedmiotu zapisuje skrzynkę i postać razem.
 - **Skalowanie NG+** jest we wzorach wrogów i przedmiotów od wersji 0.1.
-- **Rozczłonkowanie:** ukrycie kończyny w modelu i wyrzucenie osobnego kawałka. Sprawdzić na jednym modelu przed wyborem paczki.
-- **Licencje:** lista assetów ze źródłem i licencją od pierwszego dnia.
+- **Rozczłonkowanie:** ukrycie kończyny w modelu i wyrzucenie osobnego kawałka. Sprawdzone, działa na modelach Quaternius (głowa i ręce).
+- **Postacie z części:** głowa, włosy, tułów, ręce, nogi, buty i dodatki mają wspólny szkielet. Założona zbroja będzie podmieniać część modelu, a broń podczepia się do dłoni.
+- **Licencje:** lista w `ASSETS.md`, assety ze źródłem i licencją od pierwszego dnia.
 
 ## 14. Ilość treści w akcie pierwszym (szacunki, P)
 
@@ -276,7 +277,7 @@ Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze
 
 - **Zakres:** dwie klasy i dwa finały to dużo animacji i balansu. Przed rozbudową wersja 0.1 musi dawać frajdę.
 - **Opóźnienia sieci** w walce zręcznościowej. Testować od pierwszego etapu.
-- **Wygląd:** gra nie może przypominać Minecrafta. Modele mają mieć ludzkie proporcje. Obecne sylwetki są tymczasowe.
+- **Wygląd:** gra nie może przypominać Minecrafta. Modele mają mieć ludzkie proporcje. Postacie: paczki Quaternius (CC0), broń i otoczenie są jeszcze tymczasowe.
 - **Spójność darmowych assetów,** szczególnie animacji łuku i sztyletów.
 - **Losowy łup:** musi wypadać go na tyle dużo, by nietrafione przedmioty nie frustrowały.
 - **Darmowa identyfikacja przez inną postać** dzięki wspólnej skrzynce osłabia karę za zabicie mnicha. Akceptujemy to (P).

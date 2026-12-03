@@ -43,7 +43,7 @@ var _last_position := Vector3.ZERO
 ## Everything visible. Moves every frame, independently of the physics body.
 var _visual: Node3D
 var _steps := StepSmoother.new()
-var _model: Humanoid
+var _model: CharacterModel
 
 
 func setup(player_id: int, info: Dictionary, local: bool) -> void:
@@ -139,8 +139,7 @@ func _process(delta: float) -> void:
 		_visual.global_position = _steps.sample()
 	var moved := _visual.global_position - _last_position
 	_last_position = _visual.global_position
-	moved.y = 0.0
-	_model.walk(moved.length(), delta, dodging)
+	_model.animate(moved, delta, dodging)
 
 
 func _handle_actions() -> void:
@@ -229,9 +228,9 @@ func _build(display_name: String, color: Color) -> void:
 	_visual = Node3D.new()
 	_visual.top_level = true
 	add_child(_visual)
-	_model = Humanoid.new()
+	_model = CharacterModel.new()
 	_visual.add_child(_model)
-	_model.build(stats.look, color)
+	_model.build(stats.look)
 
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()

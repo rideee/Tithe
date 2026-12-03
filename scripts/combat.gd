@@ -29,11 +29,20 @@ var _next_id := 1
 var _state_timer := 0.0
 var _vitals_timer := 0.0
 var _wave_timer := 1.5
+## Enemies of the current wave that have not appeared yet: [kind, position].
+var _spawn_queue: Array[Array] = []
 
 
 func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.request_received.connect(_on_request)
+	# Load enemy models now instead of during the first fight.
+	for kind: String in Data.ENEMIES:
+		var model := CharacterModel.new()
+		add_child(model)
+		model.build(Data.ENEMIES[kind].look)
+		model.warm_up()
+		model.queue_free()
 
 
 # --- Called by World --------------------------------------------------------
@@ -125,6 +134,11 @@ func _send_enemy_states() -> void:
 
 
 func _update_waves(delta: float) -> void:
+	# One per step: building a character takes several milliseconds.
+	if not _spawn_queue.is_empty():
+		var next: Array = _spawn_queue.pop_back()
+		spawn_enemy(next[0], next[1])
+		return
 	if not waves_enabled or not enemies.is_empty():
 		return
 	_wave_timer -= delta
@@ -137,7 +151,7 @@ func _update_waves(delta: float) -> void:
 		var center := world.random_open_spot(15.0, World.HALF_SIZE - 4.0)
 		for i in mini(count, randi_range(3, 5)):
 			var kind: String = ["thug", "thug", "knifer", "crossbowman"].pick_random()
-			spawn_enemy(kind, center + Vector3(randf_range(-2, 2), 0.1, randf_range(-2, 2)))
+			_spawn_queue.append([kind, center + Vector3(randf_range(-2, 2), 0.1, randf_range(-2, 2))])
 			count -= 1
 
 

@@ -2,7 +2,7 @@
 
 Mroczny hack and slash 3D w Godot 4, do gry solo i w co-opie do 4 osób.
 
-**Status:** wczesna wersja 0.1 w budowie. Działają: ruch, unik, walka wojownikiem i łotrzycą, trzy typy wrogów oraz tworzenie serwera i dołączanie po IP. Grafika jest zastępcza.
+**Status:** wczesna wersja 0.1 w budowie. Działają: ruch, unik, walka wojownikiem i łotrzycą, trzy typy wrogów oraz tworzenie serwera i dołączanie po IP. Postacie są już docelowego typu, a broń i otoczenie tymczasowe.
 
 Projekt gry: [docs/projekt-gry.md](docs/projekt-gry.md). **Uwaga: zdradza fabułę i oba finały.**
 
@@ -17,6 +17,10 @@ Host wybiera „Utwórz serwer”, a reszta wpisuje jego adres IP. Domyślny por
 ## Tłumaczenia
 
 Skopiuj `lang/en.txt`, zmień nazwę (np. `de.txt`) i przetłumacz prawą stronę. Język sam pojawi się w menu.
+
+## Assety
+
+Źródła i licencje: [ASSETS.md](ASSETS.md).
 
 ## Testy
 

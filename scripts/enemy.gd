@@ -14,7 +14,7 @@ var max_life := 1.0
 var combat: Combat
 
 var _stats: Dictionary
-var _model: Humanoid
+var _model: CharacterModel
 var _smooth := Interpolator.new()
 var _steps := StepSmoother.new()
 var _last_position := Vector3.ZERO
@@ -47,7 +47,7 @@ func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maxi
 	shape.shape = capsule
 	shape.position.y = 0.9
 	add_child(shape)
-	_model = Humanoid.new()
+	_model = CharacterModel.new()
 	_model.top_level = true
 	add_child(_model)
 	_model.build(_stats.look)
@@ -112,8 +112,7 @@ func _process(delta: float) -> void:
 		_model.global_position = global_position
 	var moved := _model.global_position - _last_position
 	_last_position = _model.global_position
-	moved.y = 0.0
-	_model.walk(moved.length(), delta, false)
+	_model.animate(moved, delta, false)
 
 
 func _physics_process(delta: float) -> void:

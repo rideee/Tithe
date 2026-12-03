@@ -4,7 +4,8 @@ class_name Data
 const HEROES := {
 	"warrior": {
 		"life": 140.0, "speed": 6.0, "resource": "fury", "max_resource": 100.0,
-		"look": {"cloth": Color("4a3426"), "metal": Color("6b7078"), "weapon": "sword", "build": 1.1},
+		"look": {"female": false, "weapon": "sword", "idle": "Sword_Idle", "scale": 1.06,
+			"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted", "Hair_Beard"]},
 		"primary": {
 			"type": "melee", "damage": [14, 20], "range": 2.4, "arc": 120.0,
 			"windup": 0.12, "cooldown": 0.5, "cost": 0.0, "gain": 8.0, "knockback": 2.5,
@@ -16,7 +17,8 @@ const HEROES := {
 	},
 	"rogue": {
 		"life": 90.0, "speed": 6.4, "resource": "focus", "max_resource": 100.0,
-		"look": {"cloth": Color("2f3b30"), "metal": Color("4b4038"), "weapon": "daggers", "build": 0.88, "hood": true},
+		"look": {"female": true, "weapon": "daggers_bow", "tint": Color(0.8, 0.8, 0.8),
+			"parts": ["Female_Ranger_Body", "Female_Ranger_Legs", "Female_Ranger_Arms", "Female_Ranger_Feet", "Female_Ranger_Head_Hood"]},
 		"primary": {
 			"type": "melee", "damage": [8, 12], "range": 1.9, "arc": 100.0,
 			"windup": 0.06, "cooldown": 0.28, "cost": 0.0, "gain": 0.0, "knockback": 1.0,
@@ -32,17 +34,20 @@ const ENEMIES := {
 	"thug": {
 		"life": 45.0, "damage": 9.0, "speed": 3.4, "type": "melee",
 		"range": 1.9, "windup": 0.55, "cooldown": 1.6,
-		"look": {"cloth": Color("5a3a2c"), "metal": Color("4a4643"), "weapon": "club", "build": 1.15},
+		"look": {"female": false, "weapon": "club", "idle": "Sword_Idle", "scale": 1.08, "hair": Color("2a1d17"), "tint": Color(0.62, 0.4, 0.34),
+			"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Peasant_Arms", "Male_Peasant_Feet", "Hair_Beard"]},
 	},
 	"knifer": {
 		"life": 26.0, "damage": 6.0, "speed": 5.2, "type": "melee",
 		"range": 1.5, "windup": 0.42, "cooldown": 1.0,
-		"look": {"cloth": Color("3a3346"), "metal": Color("3a3346"), "weapon": "daggers", "build": 0.85, "hood": true},
+		"look": {"female": false, "weapon": "daggers", "scale": 0.96, "tint": Color(0.42, 0.36, 0.5),
+			"parts": ["Male_Ranger_Body", "Male_Ranger_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Head_Hood"]},
 	},
 	"crossbowman": {
 		"life": 30.0, "damage": 10.0, "speed": 3.0, "type": "bolt",
 		"range": 13.0, "keep_away": 6.0, "windup": 0.8, "cooldown": 2.4, "projectile_speed": 13.0,
-		"look": {"cloth": Color("6a5a35"), "metal": Color("55575c"), "weapon": "crossbow", "build": 0.95},
+		"look": {"female": false, "weapon": "crossbow", "hair": Color("6b4a2c"), "tint": Color(0.75, 0.62, 0.36),
+			"parts": ["Male_Ranger_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Peasant_Feet", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted"]},
 	},
 }
 

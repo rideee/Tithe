@@ -1,0 +1,378 @@
+class_name CharacterModel
+extends Node3D
+## A person assembled from interchangeable parts (head, hair, body, arms, legs,
+## boots...) that share one skeleton. Heroes and enemies use the same class.
+
+const FOLDER := "res://assets/characters/"
+const ANIMATIONS := preload("res://assets/characters/animations.res")
+const RUN_SPEED := 5.5
+const ROLL_TIME := 0.5
+## Attack clips and the moment when the blow lands, measured from the files.
+const FAST_ATTACKS := [["Sword_Regular_A", 0.25], ["Sword_Regular_B", 0.27]]
+const SLOW_ATTACK := ["Sword_Attack", 0.38]
+const SLOW_WINDUP := 0.25
+const MAX_CLIP_SPEED := 2.5
+const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
+
+## Meshes cut out of larger ones, shared by all characters.
+static var _cut_cache: Dictionary = {}
+static var _tint_cache: Dictionary = {}
+
+var _rig: Node3D
+var _skeleton: Skeleton3D
+var _pose: PoseModifier
+var _tree: AnimationTree
+var _action: AnimationNodeAnimation
+var _action_shot: AnimationNodeOneShot
+var _meshes: Array[MeshInstance3D] = []
+var _melee_weapons: Array[Node3D] = []
+var _ranged_weapon: Node3D
+var _flash_material: StandardMaterial3D
+var _aim_tween: Tween
+var _run := 0.0
+var _legs_yaw := 0.0
+var _rolling := 0.0
+var _combo := 0
+var _fallen := false
+
+
+func build(look: Dictionary) -> void:
+	_rig = Node3D.new()
+	# The files face +Z, the game uses -Z as forward.
+	_rig.rotation.y = PI
+	_rig.scale = Vector3.ONE * float(look.get("scale", 1.0))
+	add_child(_rig)
+	for part: String in look.parts:
+		var color: Color = look.get("hair", Color("4a3524")) if part.begins_with("Hair") 				else look.get("tint", Color.WHITE)
+		_add_part(part, color, false)
+	_add_part("Superhero_Female_FullBody" if look.female else "Superhero_Male_FullBody",
+			look.get("hair", Color("4a3524")), true)
+	_flash_material = StandardMaterial3D.new()
+	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pose = PoseModifier.new()
+	_skeleton.add_child(_pose)
+	_add_weapons(look.weapon)
+	_build_animation_tree(look.get("idle", "Idle_Loop"))
+
+
+## Prepares the limbs that may be cut off later, to avoid a hitch mid-fight.
+func warm_up() -> void:
+	for bone_name in SEVERABLE:
+		for instance in _meshes:
+			_cut(instance, _bone_family(bone_name), bone_name)
+
+
+## Call every frame with the distance moved in world space.
+func animate(moved: Vector3, delta: float, dodging: bool) -> void:
+	if _fallen:
+		return
+	moved.y = 0.0
+	var speed := moved.length() / maxf(delta, 0.001)
+	_run = lerpf(_run, clampf(speed / RUN_SPEED, 0.0, 1.0), minf(delta * 12.0, 1.0))
+	if dodging and _rolling <= 0.0:
+		_rolling = ROLL_TIME
+		_tree["parameters/roll_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+	_rolling = maxf(_rolling - delta, 0.0)
+
+	# Angle between where the hero looks and where the hero goes.
+	var angle := 0.0
+	var backwards := false
+	if speed > 0.5:
+		var local := moved.rotated(Vector3.UP, -global_rotation.y)
+		angle = atan2(-local.x, -local.z)
+		if _rolling <= 0.0 and absf(angle) > deg_to_rad(110.0):
+			backwards = true
+			angle = wrapf(angle + PI, -PI, PI)
+	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
+	_rig.rotation.y = PI + _legs_yaw
+	_pose.twist = 0.0 if _rolling > 0.0 else -clampf(wrapf(_legs_yaw, -PI, PI), -1.6, 1.6)
+	_tree["parameters/locomotion/blend_amount"] = _run
+	var pace := maxf(speed / RUN_SPEED, 0.4) * 1.15
+	_tree["parameters/jog_speed/scale"] = -pace if backwards else pace
+
+
+## Plays an attack whose blow lands after `windup` seconds.
+func attack(type: String, windup: float) -> void:
+	if _fallen:
+		return
+	var ranged := type != "melee"
+	if _ranged_weapon and not _melee_weapons.is_empty():
+		_ranged_weapon.visible = ranged
+		for weapon in _melee_weapons:
+			weapon.visible = not ranged
+	if _aim_tween:
+		_aim_tween.kill()
+	_aim_tween = create_tween()
+	if ranged:
+		_aim_tween.tween_property(_pose, "aim", 1.0, windup * 0.5)
+		_aim_tween.tween_interval(windup * 0.5 + 0.2)
+		_aim_tween.tween_property(_pose, "aim", 0.0, 0.25)
+		return
+	_aim_tween.tween_property(_pose, "aim", 0.0, 0.05)
+	_combo += 1
+	var clip: Array = SLOW_ATTACK if windup >= SLOW_WINDUP else FAST_ATTACKS[_combo % FAST_ATTACKS.size()]
+	var impact: float = clip[1]
+	var pace := minf(impact / windup, MAX_CLIP_SPEED)
+	_action.animation = clip[0]
+	# Legs keep running during an attack; standing attackers use the whole body.
+	_action_shot.filter_enabled = _run > 0.3
+	_tree["parameters/action_seek/seek_request"] = maxf(impact - windup * pace, 0.0)
+	_tree["parameters/action_speed/scale"] = pace
+	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+
+
+func flash(color := Color(1, 0.9, 0.8, 0.8), time := 0.12) -> void:
+	_flash_material.albedo_color = color
+	for mesh in _meshes:
+		mesh.material_overlay = _flash_material
+	var tween := create_tween()
+	tween.tween_property(_flash_material, "albedo_color:a", 0.0, time)
+	tween.tween_callback(func() -> void:
+		for mesh in _meshes:
+			mesh.material_overlay = null)
+
+
+func set_fallen(fallen: bool) -> void:
+	if fallen == _fallen:
+		return
+	_fallen = fallen
+	_rig.rotation.y = PI
+	_legs_yaw = 0.0
+	_pose.twist = 0.0
+	_pose.aim = 0.0
+	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
+	_tree["parameters/roll_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
+	_tree["parameters/death_seek/seek_request"] = 0.0
+	create_tween().tween_property(_tree, "parameters/death/blend_amount", 1.0 if fallen else 0.0, 0.12)
+
+
+## Detaches the head or an arm as a physics object and returns it.
+func sever() -> RigidBody3D:
+	var bone_name: String = SEVERABLE.pick_random()
+	var bone := _skeleton.find_bone(bone_name)
+	var body := RigidBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 1
+	body.angular_velocity = Vector3(randf(), randf(), randf()) * 10.0
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.11
+	shape.shape = sphere
+	body.add_child(shape)
+	for instance in _meshes:
+		var piece := _cut(instance, _bone_family(bone_name), bone_name)
+		if piece == null:
+			continue
+		var copy := MeshInstance3D.new()
+		copy.mesh = piece
+		copy.scale = _rig.scale
+		body.add_child(copy)
+	body.transform = (_skeleton.global_transform * _skeleton.get_bone_global_pose(bone)).orthonormalized()
+	_pose.hidden_bones.append(bone)
+	return body
+
+
+func _add_part(part: String, tint: Color, head_only: bool) -> void:
+	var scene: Node = (load(FOLDER + part + ".gltf") as PackedScene).instantiate()
+	var source: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var instances := source.find_children("*", "MeshInstance3D", true, false)
+	for instance: MeshInstance3D in instances:
+		instance.owner = null
+		instance.get_parent().remove_child(instance)
+	if _skeleton == null:
+		_skeleton = source
+		source.owner = null
+		source.get_parent().remove_child(source)
+		source.transform = Transform3D.IDENTITY
+		source.name = "Skeleton3D"
+		_rig.add_child(source)
+	for instance: MeshInstance3D in instances:
+		if head_only:
+			var head := _cut(instance, ["Head", "neck_01"], "")
+			if head == null:
+				instance.free()
+				continue
+			instance.mesh = head
+		_skeleton.add_child(instance)
+		instance.skeleton = NodePath("..")
+		_meshes.append(instance)
+		if tint != Color.WHITE:
+			_tint(instance, tint)
+	scene.free()
+
+
+func _tint(instance: MeshInstance3D, tint: Color) -> void:
+	for surface in instance.mesh.get_surface_count():
+		var material := instance.mesh.surface_get_material(surface) as BaseMaterial3D
+		# Skin and eyes keep their colour.
+		if material == null or ["Regular", "Superhero", "Eyes"].any(
+				func(word: String) -> bool: return word in material.resource_name):
+			continue
+		var key := [material, tint]
+		if not _tint_cache.has(key):
+			var copy: BaseMaterial3D = material.duplicate()
+			copy.albedo_color = tint
+			_tint_cache[key] = copy
+		instance.set_surface_override_material(surface, _tint_cache[key])
+
+
+func _add_weapons(weapon: String) -> void:
+	match weapon:
+		"daggers":
+			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
+		"daggers_bow":
+			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
+			_ranged_weapon = _hold("hand_l", "bow")
+			_ranged_weapon.hide()
+		"crossbow":
+			_ranged_weapon = _hold("hand_r", "crossbow")
+			# A crossbow points along the fingers instead of across the palm.
+			_ranged_weapon.rotation = Vector3.ZERO
+			_pose.aim_pose = PoseModifier.CROSSBOW_POSE
+			_pose.grip_hand = "hand_r"
+		_:
+			_melee_weapons = [_hold("hand_r", weapon)]
+
+
+func _hold(bone: String, kind: String) -> Node3D:
+	var attachment := BoneAttachment3D.new()
+	attachment.bone_name = bone
+	_skeleton.add_child(attachment)
+	var weapon := WeaponMesh.create(kind)
+	weapon.position = Vector3(0, 0.08, 0.0)
+	weapon.rotation.x = PI / 2
+	attachment.add_child(weapon)
+	return weapon
+
+
+func _build_animation_tree(idle: String) -> void:
+	var graph := AnimationNodeBlendTree.new()
+	graph.add_node("idle", _clip(idle))
+	graph.add_node("jog", _clip("Jog_Fwd_Loop"))
+	graph.add_node("jog_speed", AnimationNodeTimeScale.new())
+	graph.connect_node("jog_speed", 0, "jog")
+	graph.add_node("locomotion", AnimationNodeBlend2.new())
+	graph.connect_node("locomotion", 0, "idle")
+	graph.connect_node("locomotion", 1, "jog_speed")
+
+	_action = _clip("Sword_Regular_A")
+	graph.add_node("action", _action)
+	graph.add_node("action_seek", AnimationNodeTimeSeek.new())
+	graph.connect_node("action_seek", 0, "action")
+	graph.add_node("action_speed", AnimationNodeTimeScale.new())
+	graph.connect_node("action_speed", 0, "action_seek")
+	_action_shot = AnimationNodeOneShot.new()
+	_action_shot.fadein_time = 0.05
+	_action_shot.fadeout_time = 0.2
+	for bone_name in _bone_family("spine_01"):
+		_action_shot.set_filter_path(NodePath("Skeleton3D:" + bone_name), true)
+	graph.add_node("action_shot", _action_shot)
+	graph.connect_node("action_shot", 0, "locomotion")
+	graph.connect_node("action_shot", 1, "action_speed")
+
+	graph.add_node("roll", _clip("Roll"))
+	graph.add_node("roll_speed", AnimationNodeTimeScale.new())
+	graph.connect_node("roll_speed", 0, "roll")
+	var roll_shot := AnimationNodeOneShot.new()
+	roll_shot.fadein_time = 0.05
+	roll_shot.fadeout_time = 0.12
+	graph.add_node("roll_shot", roll_shot)
+	graph.connect_node("roll_shot", 0, "action_shot")
+	graph.connect_node("roll_shot", 1, "roll_speed")
+
+	graph.add_node("fall", _clip("Death01"))
+	graph.add_node("death_seek", AnimationNodeTimeSeek.new())
+	graph.connect_node("death_seek", 0, "fall")
+	graph.add_node("death_speed", AnimationNodeTimeScale.new())
+	graph.connect_node("death_speed", 0, "death_seek")
+	graph.add_node("death", AnimationNodeBlend2.new())
+	graph.connect_node("death", 0, "roll_shot")
+	graph.connect_node("death", 1, "death_speed")
+	graph.connect_node("output", 0, "death")
+
+	_tree = AnimationTree.new()
+	_tree.add_animation_library("", ANIMATIONS)
+	_tree.tree_root = graph
+	_rig.add_child(_tree)
+	_tree.root_node = NodePath("..")
+	_tree["parameters/roll_speed/scale"] = ANIMATIONS.get_animation("Roll").length / ROLL_TIME
+	_tree["parameters/death_speed/scale"] = 1.6
+	_tree.active = true
+
+
+func _clip(clip: String) -> AnimationNodeAnimation:
+	var node := AnimationNodeAnimation.new()
+	node.animation = clip
+	return node
+
+
+## The bone and everything attached below it.
+func _bone_family(bone_name: String) -> Array:
+	var family := [bone_name]
+	var queue := [_skeleton.find_bone(bone_name)]
+	while not queue.is_empty():
+		for child in _skeleton.get_bone_children(queue.pop_back()):
+			family.append(_skeleton.get_bone_name(child))
+			queue.append(child)
+	return family
+
+
+## Returns the part of a skinned mesh that belongs to the given bones, or null.
+## With `local_to` set, the result is a rigid mesh in that bone's own space.
+static func _cut(instance: MeshInstance3D, bones: Array, local_to: String) -> ArrayMesh:
+	# Tinted outfits need their own copies.
+	var key := [instance.mesh, local_to, instance.get_surface_override_material(0) if not local_to.is_empty() else null]
+	if _cut_cache.has(key):
+		return _cut_cache[key]
+	var skin := instance.skin
+	var keep := PackedByteArray()
+	var to_bone := Transform3D.IDENTITY
+	for bind in skin.get_bind_count():
+		keep.append(1 if String(skin.get_bind_name(bind)) in bones else 0)
+		if skin.get_bind_name(bind) == local_to:
+			to_bone = skin.get_bind_pose(bind)
+	var result := ArrayMesh.new()
+	for surface in instance.mesh.get_surface_count():
+		var arrays := instance.mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per_vertex := joints.size() / vertices.size()
+		var kept := PackedByteArray()
+		kept.resize(vertices.size())
+		for v in vertices.size():
+			var best := v * per_vertex
+			for i in range(best + 1, (v + 1) * per_vertex):
+				if weights[i] > weights[best]:
+					best = i
+			kept[v] = keep[joints[best]]
+		var indices := PackedInt32Array()
+		var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, old.size(), 3):
+			if kept[old[i]] and kept[old[i + 1]] and kept[old[i + 2]]:
+				indices.append_array([old[i], old[i + 1], old[i + 2]])
+		if indices.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = indices
+		# Extra channels from the source files are not used by the game.
+		for channel in range(Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3 + 1):
+			arrays[channel] = null
+		var flags := 0
+		if local_to.is_empty():
+			flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per_vertex == 8 else 0
+		else:
+			arrays[Mesh.ARRAY_VERTEX] = to_bone * vertices
+			arrays[Mesh.ARRAY_NORMAL] = Transform3D(to_bone.basis.orthonormalized(), Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			arrays[Mesh.ARRAY_TANGENT] = null
+			arrays[Mesh.ARRAY_BONES] = null
+			arrays[Mesh.ARRAY_WEIGHTS] = null
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		var material := instance.get_surface_override_material(surface)
+		if material == null:
+			material = instance.mesh.surface_get_material(surface)
+		result.surface_set_material(result.get_surface_count() - 1, material)
+	if result.get_surface_count() == 0:
+		result = null
+	_cut_cache[key] = result
+	return result
