@@ -21,10 +21,22 @@ var aim_pose: Dictionary = BOW_POSE
 ## Hand that keeps the aimed weapon level.
 var grip_hand := "hand_l"
 var hidden_bones: Array[int] = []
+## Lifts the body when the feet would sink: the animations were made for a
+## person with slightly different legs.
+var grounded := true
 
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
+	if grounded:
+		var lift := 0.0
+		for bone_name: String in ["ball_l", "ball_r", "foot_l", "foot_r"]:
+			var bone := skeleton.find_bone(bone_name)
+			lift = maxf(lift, skeleton.get_bone_global_rest(bone).origin.y - skeleton.get_bone_global_pose(bone).origin.y)
+		var pelvis := skeleton.find_bone("pelvis")
+		var pose := skeleton.get_bone_global_pose(pelvis)
+		pose.origin.y += lift
+		skeleton.set_bone_global_pose(pelvis, pose)
 	if absf(twist) > 0.01:
 		var spine := skeleton.find_bone("spine_01")
 		var pose := skeleton.get_bone_global_pose(spine)

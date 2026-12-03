@@ -3,13 +3,14 @@ extends SceneTree
 ## fixes broken texture names and builds one animation library.
 ## Usage: godot --headless --path . -s tools/prepare_assets.gd -- <folder with unpacked packs>
 
+const TEXTURES := "res://assets/textures"
 const CHARACTERS := "res://assets/characters"
 const NATURE := "res://assets/nature"
 const PROPS := "res://assets/props"
 const TEXTURE_SIZE := 1024
 const PARTS: Array[String] = [
 	"Superhero_Male_FullBody", "Superhero_Female_FullBody",
-	"Hair_Beard", "Hair_SimpleParted",
+	"Hair_Beard", "Hair_Long", "Hair_SimpleParted",
 	"Male_Peasant_Arms", "Male_Peasant_Body", "Male_Peasant_Feet", "Male_Peasant_Legs",
 	"Male_Ranger_Acc_Pauldron", "Male_Ranger_Arms", "Male_Ranger_Body",
 	"Male_Ranger_Feet_Boots", "Male_Ranger_Head_Hood", "Male_Ranger_Legs",
@@ -29,6 +30,10 @@ const PROP_PARTS: Array[String] = [
 	"Sword_Bronze", "Axe_Bronze", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
 	"Anvil_Log", "WeaponStand", "Stall_Cart_Empty", "Cauldron", "Torch_Metal", "Bag", "Workbench",
 ]
+## Photographed materials from ambientCG.
+const PHOTO_TEXTURES: Array[String] = ["Ground037", "Ground106", "Rock030", "Bark012", "Fabric045"]
+## Less saturated colours for a grim world.
+const SATURATION := {NATURE: 0.4, PROPS: 0.5, CHARACTERS: 0.65}
 const CLIPS := {
 	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack"],
 	"UAL2_Standard.glb": ["Sword_Regular_A", "Sword_Regular_B"],
@@ -50,6 +55,11 @@ func _init() -> void:
 		_done.clear()
 		for part: String in groups[out]:
 			_copy_part(_find(source, part + ".gltf"), out)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEXTURES))
+	for photo in PHOTO_TEXTURES:
+		for kind: String in ["Color", "NormalGL"]:
+			var file := "%s_1K-JPG_%s.jpg" % [photo, kind]
+			DirAccess.copy_absolute(_find(source, file), TEXTURES.path_join("%s_%s.jpg" % [photo, kind]))
 	_build_animations(source)
 	quit()
 
@@ -72,6 +82,8 @@ func _copy_part(path: String, out: String) -> void:
 				_find(_source, REPLACED_TEXTURES[wanted]) if REPLACED_TEXTURES.has(wanted) else folder.path_join(wanted))
 		if picture.get_width() > TEXTURE_SIZE:
 			picture.resize(TEXTURE_SIZE, TEXTURE_SIZE * picture.get_height() / picture.get_width(), Image.INTERPOLATE_LANCZOS)
+		if not ("Normal" in wanted or "ORM" in wanted or "Roughness" in wanted):
+			picture.adjust_bcs(1.0, 1.0, SATURATION[out])
 		picture.save_png(out.path_join(wanted))
 	var target := FileAccess.open(out.path_join(path.get_file()), FileAccess.WRITE)
 	target.store_string(text)

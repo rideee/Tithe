@@ -33,6 +33,8 @@ func _ready() -> void:
 		"crowd": await _crowd(args[1])
 		"neck": await _neck(args[1])
 		"zoom": await _zoom(args[1])
+		"feet": await _feet()
+		"trees": await _tree_fade(args[1])
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
@@ -304,6 +306,61 @@ func _crowd(folder: String) -> void:
 			# Ignore the time spent on saving the screenshot.
 			slowest = 0.0
 	print("average fps %d, slowest frame %.1f ms" % [frames / 4, slowest * 1000.0])
+
+
+## Height of the lowest boot point for every character, standing and running.
+func _feet() -> void:
+	menu.hide()
+	for entry: Dictionary in [Data.HEROES, Data.ENEMIES]:
+		for kind: String in entry:
+			var model := CharacterModel.new()
+			add_child(model)
+			model.build(entry[kind].look)
+			for running: bool in [false, true]:
+				var lowest := INF
+				for frame in 260:
+					model.animate(Vector3(0, 0, -5.5 if running else 0.0) * get_process_delta_time(), get_process_delta_time(), false)
+					await get_tree().process_frame
+					if frame < 160 or frame % 4 != 0:
+						continue
+					for mesh in model._meshes:
+						if "Feet" in mesh.name:
+							var baked := mesh.bake_mesh_from_current_skeleton_pose()
+							var box := mesh.global_transform * baked.get_aabb()
+							lowest = minf(lowest, box.position.y)
+				print("%s %s: lowest boot point %.3f m" % [kind, "running" if running else "standing", lowest])
+				_check(absf(lowest) < 0.03, "%s feet touch the ground" % kind)
+			model.queue_free()
+
+
+## Every kind of tree, solid (top row) and faded (bottom row).
+func _tree_fade(folder: String) -> void:
+	menu.hide()
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, -30, 0)
+	add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("8a939c")
+	add_child(holder)
+	var camera := Camera3D.new()
+	camera.fov = 40.0
+	camera.position = Vector3(19, 7, 48)
+	add_child(camera)
+	camera.make_current()
+	var scenery := Scenery.new()
+	add_child(scenery)
+	var column := 0
+	for entry: Dictionary in Scenery.TREES:
+		for variant in entry.names.size():
+			for row in 2:
+				var chance := 0.1 if entry == Scenery.TREES[0] else (0.7 if entry == Scenery.TREES[1] else 0.99)
+				scenery._tree(Vector3(column * 3.2, 9.0 - row * 9.0, 0), chance, variant, 0.5, 0.0)
+			scenery.fade_tree(scenery.trees[-1], World.TREE_FADE)
+			column += 1
+	await _wait(0.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("trees.png"))
 
 
 ## The same hero at several zoom levels, facing the camera.

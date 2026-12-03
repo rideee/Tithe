@@ -3,6 +3,7 @@ extends Node3D
 ## Builds the look of an outdoor area: ground, trees, rocks, plants and the camp.
 ## Everything comes from the given random generator, so all players see the same.
 
+const PHOTOS := "res://assets/textures/"
 const NATURE := "res://assets/nature/"
 const PROPS := "res://assets/props/"
 ## Names, scale range and chance of each tree kind.
@@ -52,6 +53,7 @@ var trees: Array[Dictionary] = []
 var obstacles: Array[Vector3] = []
 
 static var _materials: Dictionary = {}
+static var _faded_materials: Dictionary = {}
 
 
 func build(rng: RandomNumberGenerator, half_size: float, camp_radius: float) -> void:
@@ -76,6 +78,17 @@ func build(rng: RandomNumberGenerator, half_size: float, camp_radius: float) -> 
 		_plants(rng, plant[0], plant[1], plant[2], half_size)
 
 
+## 0 = solid, 1 = invisible.
+func fade_tree(tree: Dictionary, amount: float) -> void:
+	for mesh: MeshInstance3D in tree.meshes:
+		# Cut-out leaves would vanish at once, so faded trees use blended materials.
+		if (amount > 0.0) != (mesh.transparency > 0.0):
+			for surface in mesh.mesh.get_surface_count():
+				var solid: BaseMaterial3D = _materials[mesh.mesh.surface_get_material(surface)]
+				mesh.set_surface_override_material(surface, _faded(solid) if amount > 0.0 else solid)
+		mesh.transparency = amount
+
+
 func _random_spot(rng: RandomNumberGenerator, reach: float) -> Vector3:
 	return Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * reach
 
@@ -83,22 +96,20 @@ func _random_spot(rng: RandomNumberGenerator, reach: float) -> Vector3:
 func _ground(rng: RandomNumberGenerator, half_size: float) -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi() & 0x7fffffff
-	noise.frequency = 0.012
+	noise.frequency = 0.01
 	noise.fractal_octaves = 5
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.25, 0.45, 0.6, 0.8])
-	ramp.colors = PackedColorArray([Color("241d17"), Color("2f291e"), Color("2c3121"), Color("363a27")])
-	var texture := NoiseTexture2D.new()
-	texture.width = 512
-	texture.height = 512
-	texture.seamless = true
-	texture.generate_mipmaps = true
-	texture.noise = noise
-	texture.color_ramp = ramp
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = texture
-	material.roughness = 1.0
-	material.uv1_scale = Vector3.ONE * (half_size * 2.0 / 14.0)
+	var patches := NoiseTexture2D.new()
+	patches.width = 512
+	patches.height = 512
+	patches.seamless = true
+	patches.generate_mipmaps = true
+	patches.noise = noise
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/ground.gdshader")
+	material.set_shader_parameter("patches", patches)
+	for layer: Array in [["soil", "Ground106"], ["moss", "Ground037"]]:
+		material.set_shader_parameter(layer[0] + "_color", load(PHOTOS + layer[1] + "_Color.jpg"))
+		material.set_shader_parameter(layer[0] + "_normal", load(PHOTOS + layer[1] + "_NormalGL.jpg"))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * (half_size * 2.0 + 60.0)
 	var mesh := MeshInstance3D.new()
@@ -275,9 +286,33 @@ static func _model(folder: String, model_name: String) -> Node3D:
 				copy.albedo_color = _tint_for(original.resource_name)
 				copy.roughness = 1.0
 				copy.metallic *= 0.4
+				if original.resource_name.begins_with("Bark"):
+					_use_photo(copy, "Bark012", 0.45, Color(0.42, 0.38, 0.36))
+				elif original.resource_name == "Rocks" or original.resource_name == "PathRocks":
+					_use_photo(copy, "Rock030", 0.4 if original.resource_name == "Rocks" else 1.5, Color(0.62, 0.63, 0.65))
 				_materials[original] = copy
 			mesh.set_surface_override_material(surface, _materials[original])
 	return root
+
+
+static func _faded(solid: BaseMaterial3D) -> BaseMaterial3D:
+	if not _faded_materials.has(solid):
+		var copy: BaseMaterial3D = solid.duplicate()
+		copy.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_faded_materials[solid] = copy
+	return _faded_materials[solid]
+
+
+## Replaces a painted surface with a photographed one, projected from the sides.
+static func _use_photo(material: BaseMaterial3D, photo: String, texture_scale: float, tint: Color) -> void:
+	material.albedo_texture = load(PHOTOS + photo + "_Color.jpg")
+	material.albedo_color = tint
+	material.vertex_color_use_as_albedo = false
+	material.normal_enabled = true
+	material.normal_texture = load(PHOTOS + photo + "_NormalGL.jpg")
+	material.normal_scale = 1.2
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE * texture_scale
 
 
 static func _tint_for(material: String) -> Color:

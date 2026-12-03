@@ -46,8 +46,7 @@ func _process(delta: float) -> void:
 		var goal := TREE_FADE if tree.faded else 0.0
 		if tree.amount != goal:
 			tree.amount = move_toward(tree.amount, goal, delta * 4.0)
-			for mesh: MeshInstance3D in tree.meshes:
-				mesh.transparency = tree.amount
+			scenery.fade_tree(tree, tree.amount)
 
 
 ## Marks trees that stand between the camera and any hero or enemy.
@@ -129,6 +128,10 @@ func _build_environment() -> void:
 	env.tonemap_exposure = 1.2
 	env.ssao_enabled = true
 	env.glow_enabled = true
+	env.ssao_intensity = 3.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.88
+	env.adjustment_contrast = 1.06
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.018
 	env.volumetric_fog_albedo = Color("8794ab")

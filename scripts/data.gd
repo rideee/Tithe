@@ -17,8 +17,8 @@ const HEROES := {
 	},
 	"rogue": {
 		"life": 90.0, "speed": 6.4, "resource": "focus", "max_resource": 100.0,
-		"look": {"female": true, "weapon": "daggers_bow", "tint": Color(0.8, 0.8, 0.8),
-			"parts": ["Female_Ranger_Body", "Female_Ranger_Legs", "Female_Ranger_Arms", "Female_Ranger_Feet", "Female_Ranger_Head_Hood"]},
+		"look": {"female": true, "weapon": "daggers_bow", "hair": Color("5a2f1e"), "tint": Color(0.8, 0.8, 0.8),
+			"parts": ["Female_Ranger_Body", "Female_Ranger_Legs", "Female_Ranger_Arms", "Female_Ranger_Feet", "Hair_Long"]},
 		"primary": {
 			"type": "melee", "damage": [8, 12], "range": 1.9, "arc": 100.0,
 			"windup": 0.06, "cooldown": 0.28, "cost": 0.0, "gain": 0.0, "knockback": 1.0,

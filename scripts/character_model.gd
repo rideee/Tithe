@@ -15,6 +15,9 @@ const MAX_CLIP_SPEED := 2.5
 ## Skin kept around the neck, so that its edge hides under the collar.
 const NECK_RADIUS := 0.15
 const NECK_DEPTH := 0.13
+## Hair below this height (in the model file) is stretched into long hair.
+const HAIR_STRETCH_FROM := 1.62
+const HAIR_STRETCH := 2.6
 const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
 
 ## Meshes cut out of larger ones, shared by all characters.
@@ -89,6 +92,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 			angle = wrapf(angle + PI, -PI, PI)
 	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
 	_rig.rotation.y = PI + _legs_yaw
+	_pose.grounded = _rolling <= 0.0
 	_pose.twist = 0.0 if _rolling > 0.0 else -clampf(wrapf(_legs_yaw, -PI, PI), -1.6, 1.6)
 	_tree["parameters/locomotion/blend_amount"] = _run
 	var pace := maxf(speed / RUN_SPEED, 0.4) * 1.15
@@ -125,7 +129,7 @@ func attack(type: String, windup: float) -> void:
 	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
 
 
-func flash(color := Color(1, 0.9, 0.8, 0.35), time := 0.12) -> void:
+func flash(color := Color(1, 0.9, 0.8, 0.12), time := 0.12) -> void:
 	_flash_material.albedo_color = color
 	for mesh in _meshes:
 		mesh.material_overlay = _flash_material
@@ -140,6 +144,7 @@ func set_fallen(fallen: bool) -> void:
 	if fallen == _fallen:
 		return
 	_fallen = fallen
+	_pose.grounded = not fallen
 	_rig.rotation.y = PI
 	_legs_yaw = 0.0
 	_pose.twist = 0.0
@@ -197,15 +202,45 @@ func _add_part(part: String, tint: Color, head_only: bool) -> void:
 				instance.free()
 				continue
 			instance.mesh = head
+		if part == "Hair_Long":
+			instance.mesh = _longer_hair(instance.mesh)
 		_skeleton.add_child(instance)
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
-		if tint != Color.WHITE:
-			_tint(instance, tint)
+		_dress(instance, tint)
 	scene.free()
 
 
-func _tint(instance: MeshInstance3D, tint: Color) -> void:
+## The longest hair in the pack only reaches the shoulders, so its back is drawn
+## down between the shoulder blades.
+static func _longer_hair(original: Mesh) -> Mesh:
+	if _cut_cache.has(original):
+		return _cut_cache[original]
+	var arrays := original.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var v := vertices[i]
+		var below := HAIR_STRETCH_FROM - v.y
+		if below <= 0.0:
+			continue
+		var behind := smoothstep(0.03, -0.05, v.z)
+		v.y -= below * (HAIR_STRETCH - 1.0) * behind
+		# Follow the curve of the back and narrow towards the tips.
+		v.z -= below * 0.42 * behind
+		v.x *= 1.0 - clampf(below * 1.6, 0.0, 0.35) * behind
+		vertices[i] = v
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	for channel in range(Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3 + 1):
+		arrays[channel] = null
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.surface_set_material(0, original.surface_get_material(0))
+	_cut_cache[original] = result
+	return result
+
+
+## Clothes get the cloth shader, hair only a colour.
+func _dress(instance: MeshInstance3D, tint: Color) -> void:
 	for surface in instance.mesh.get_surface_count():
 		var material := instance.mesh.surface_get_material(surface) as BaseMaterial3D
 		# Skin and eyes keep their colour.
@@ -214,9 +249,20 @@ func _tint(instance: MeshInstance3D, tint: Color) -> void:
 			continue
 		var key := [material, tint]
 		if not _tint_cache.has(key):
-			var copy: BaseMaterial3D = material.duplicate()
-			copy.albedo_color = tint
-			_tint_cache[key] = copy
+			if "Peasant" in material.resource_name or "Ranger" in material.resource_name:
+				var cloth := ShaderMaterial.new()
+				cloth.shader = load("res://shaders/cloth.gdshader")
+				cloth.set_shader_parameter("base_color", material.albedo_texture)
+				cloth.set_shader_parameter("base_normal", material.normal_texture)
+				cloth.set_shader_parameter("base_orm", material.roughness_texture)
+				cloth.set_shader_parameter("weave_color", load("res://assets/textures/Fabric045_Color.jpg"))
+				cloth.set_shader_parameter("weave_normal", load("res://assets/textures/Fabric045_NormalGL.jpg"))
+				cloth.set_shader_parameter("tint", tint)
+				_tint_cache[key] = cloth
+			else:
+				var copy: BaseMaterial3D = material.duplicate()
+				copy.albedo_color = tint
+				_tint_cache[key] = copy
 		instance.set_surface_override_material(surface, _tint_cache[key])
 
 

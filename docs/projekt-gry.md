@@ -49,7 +49,7 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 
 ## 4. Klasy
 
-Każda klasa to konkretna, unikatowa postać o stałej płci. Nie ma kreatora. W drużynie klasy mogą się powtarzać, więc graczy odróżniają kolor płaszcza, imię nad głową i okrąg pod postacią (P).
+Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają długie włosy. Nie ma kreatora. W drużynie klasy mogą się powtarzać, więc graczy odróżniają kolor płaszcza, imię nad głową i okrąg pod postacią (P).
 
 ### Wojownik (mężczyzna)
 
@@ -278,7 +278,7 @@ Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze
 
 - **Zakres:** dwie klasy i dwa finały to dużo animacji i balansu. Przed rozbudową wersja 0.1 musi dawać frajdę.
 - **Opóźnienia sieci** w walce zręcznościowej. Testować od pierwszego etapu.
-- **Wygląd:** gra nie może przypominać Minecrafta. Modele mają mieć ludzkie proporcje. Styl paczek Quaternius (CC0) jest zatwierdzony dla postaci, używamy ich też w lesie i obozie.
+- **Wygląd:** gra nie może przypominać Minecrafta ani bajki. Podłoże, skały, kora i ubrania mają tekstury ze zdjęć, a kolory są przygaszone. Modele mają mieć ludzkie proporcje. Styl paczek Quaternius (CC0) jest zatwierdzony dla postaci, używamy ich też w lesie i obozie.
 - **Spójność darmowych assetów,** szczególnie animacji łuku i sztyletów.
 - **Losowy łup:** musi wypadać go na tyle dużo, by nietrafione przedmioty nie frustrowały.
 - **Darmowa identyfikacja przez inną postać** dzięki wspólnej skrzynce osłabia karę za zabicie mnicha. Akceptujemy to (P).

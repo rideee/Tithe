@@ -99,7 +99,7 @@ func play_attack(slot: String, yaw: float) -> void:
 
 
 func show_hit() -> void:
-	_model.flash(Color(1, 0.2, 0.1, 0.35))
+	_model.flash(Color(1, 0.2, 0.1, 0.18))
 
 
 func visual_position() -> Vector3:
