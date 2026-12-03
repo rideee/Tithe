@@ -1,0 +1,283 @@
+# Tithe: dokument projektowy
+
+Stan na 2026-12-03. Etap: projektowanie, gra nie jest jeszcze tworzona.
+
+**Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
+
+> Uwaga: dokument zdradza zwrot akcji i oba finały.
+
+## 1. Gra w skrócie
+
+Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do 4 osób. Mieszkańcy wsi walczą ze skorumpowanym zakonem. Dopiero w finale okazuje się, że za ludzką chciwością stoi piekło.
+
+| | |
+|---|---|
+| Tytuł | Tithe, nietłumaczony w żadnym języku |
+| Silnik | Godot 4 |
+| Grafika | Mroczne low-poly: światło, gęsta mgła, cienie |
+| Kamera | Z góry, pod kątem (P) |
+| Platforma | Windows (P), mocniejszy PC, klawiatura i mysz |
+| Wydanie | Darmowe, np. itch.io lub GitHub |
+| Języki na start | Polski i angielski |
+| Assety | Darmowe paczki, głównie CC0 |
+| Podział pracy | Claude pisze kod i sceny, autor decyduje i testuje |
+
+Świat, nazwy i postacie są własne. Nie używamy elementów należących do Blizzarda.
+
+## 2. Pętla gry
+
+1. Obóz: zadanie, handel, skrzynka.
+2. Wyprawa na losową mapę: walka, łup, doświadczenie.
+3. Portal do obozu, identyfikacja i rozwój postaci.
+4. Finał ostatniego dostępnego aktu.
+5. NG+ z silniejszymi wrogami i lepszym łupem, bez końca.
+
+## 3. Sterowanie i walka
+
+- Ruch WASD, celowanie myszą.
+- Trafienia są zręcznościowe: cios trafia wszystko w zasięgu zamachu, pocisk to, w co uderzy. Nie ma losowych pudeł.
+- Unik z czasem odnowienia.
+- Mikstura leczenia pod jednym przyciskiem, z czasem odnowienia.
+- Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
+
+## 4. Klasy
+
+Każda klasa to konkretna, unikatowa postać o stałej płci. Nie ma kreatora. W drużynie klasy mogą się powtarzać, więc graczy odróżniają kolor płaszcza, imię nad głową i okrąg pod postacią (P).
+
+### Wojownik (mężczyzna)
+
+- Mieszkaniec wsi, któremu zakon porwał bliskich.
+- Walka wręcz, wytrzymały.
+- **Furia** rośnie od zadawanych ciosów i spada poza walką.
+
+| Broń | Okrzyki | Ruch |
+|---|---|---|
+| Rozpłatanie | Wzmocnienie drużyny | Skok |
+| Wir | Osłabienie wrogów | Szarża |
+| Potężny cios | Ogłuszenie | Szybkość (pasywna) |
+
+### Łotrzyca (kobieta)
+
+- Kłusowniczka ze wsi. Zakon odebrał jej las i porwał brata. Jego los rozstrzyga się w kopalni (P).
+- Dystans i szybkie ciosy z bliska, krucha.
+- **Skupienie** szybko odnawia się samo, umiejętności je zużywają.
+
+| Łuk | Sztylety | Trucizny (P) |
+|---|---|---|
+| Wielostrzał | Seria ciosów | Zatrute ostrza i groty |
+| Strzała przebijająca | Doskok (P) | Trująca chmura |
+| Deszcz strzał | Cios w plecy | Zaraza (pasywna), przenosi truciznę po śmierci wroga |
+
+**Automatyczna zmiana broni.** Umiejętność sama wyciąga właściwą broń.
+
+- Łuk i para sztyletów są założone jednocześnie (P).
+- Lewy przycisk myszy to sztylety, prawy to łuk (P).
+- Obrażenia liczy się z użytej broni, pozostałe cechy działają z obu. Wymaga pilnowania balansu (P).
+- Dobycie broni nie może opóźniać ciosu.
+
+### Rozwój
+
+- Punkty statystyk i drzewko umiejętności, jak w Diablo 2. Na start 9 umiejętności na klasę.
+- Siła: wymagania sprzętu i obrażenia wręcz (P).
+- Zręczność: krytyk i szybkość ataku, bo nie ma celności (P).
+- Żywotność: życie.
+- Energia: limit zasobu oraz wolniejszy spadek furii lub szybsza odnowa skupienia (P).
+- Poziom bez limitu, każdy kolejny wolniejszy. Dalsze ulepszanie umiejętności daje malejący zysk (P).
+
+### Na przyszłość
+
+Czarodziejka (kobieta).
+
+## 5. Łup i przedmioty
+
+- **Całkowicie losowy.** Klasa gracza ani skład drużyny nie wpływają na to, co wypada.
+- Na jakość wpływają poziom lokacji, rodzaj wroga i poziom NG+ (P).
+- W co-opie każdy gracz ma własny łup. Przedmioty można wymieniać lub wyrzucić dla kolegi.
+- Rzadkości: zwykłe, magiczne, rzadkie i unikaty, z losowymi cechami.
+- Plecak to siatka jak w D2: przedmioty zajmują różną liczbę pól.
+- Przedmioty magiczne i lepsze wypadają niezidentyfikowane (P).
+- Mocne przedmioty mają wymagany poziom postaci (P).
+- Filtr ukrywa nazwy zwykłych przedmiotów na ziemi, nie zmienia losowania (P).
+
+### Skrzynka
+
+- Nieograniczona i wspólna dla wszystkich postaci gracza, solo i na każdym serwerze.
+- Skrzynki różnych graczy są osobne (P).
+- Przewijana lista z wyszukiwarką, sortowaniem i filtrami (P).
+- Przyjmuje też niezidentyfikowane przedmioty (P).
+- Wspólny depozyt złota (P).
+
+## 6. Obóz
+
+- Handlarz i kowal: kupno, sprzedaż, mikstury.
+- Skrzynka.
+- Portal do obozu i z powrotem, także dla drużyny, otwierany zwojem.
+- Hazard: kupowanie niezidentyfikowanych przedmiotów w ciemno.
+- Mnich: wskazówki, zadania i jedyna darmowa identyfikacja. Handlarz identyfikuje za złoto (P).
+
+**Śmierć postaci:** powrót do obozu i utrata części noszonego złota. Sojusznik może wcześniej podnieść poległego.
+
+## 7. Fabuła aktu pierwszego
+
+Skorumpowany zakon ściąga daniny, przejmuje ziemię i porywa ludzi do pracy w kopalni pod klasztorem. Wynajmuje bandytów i najemników.
+
+W obozie pomaga skromny mnich, rzekomy uciekinier z zakonu. Naprawdę jest opatem, który rękami gracza usuwa rywali.
+
+### Zadania (P)
+
+1. **Las:** zabij poborcę danin. Naprawdę okradał opata.
+2. **Klasztor:** zabij dowódcę straży. Naprawdę chciał zerwać pakt.
+3. **Kopalnia:** uwolnij porwanych i znajdź „opata”. Na miejscu czeka mnich.
+
+W każdym zadaniu jest ukryta poszlaka. Komplet trzech odblokowuje możliwość ocalenia mnicha, bez niego można tylko walczyć (P).
+
+### Dwa finały
+
+| | Zabicie mnicha | Ocalenie mnicha |
+|---|---|---|
+| Boss | Opat: faza ludzka, potem demon | Wierzyciel: demon, z którym opat zawarł pakt, przychodzi odebrać dług |
+| Identyfikacja | Tylko płatna | Nadal darmowa |
+| Ludzie | Wdzięczni, normalne ceny (P) | Boją się gracza: chłodne dialogi, ceny ok. +25%, część odmawia rozmowy (szczegóły P) |
+
+- Skutki wyboru trwają do rozpoczęcia następnego NG+.
+- Dialogi mnicha są dwuznaczne i dobrze brzmią także przy kolejnym przejściu (P).
+- Opisy gry, zrzuty ekranu i nazwy widoczne dla gracza nie zdradzają finału (P).
+- Akt drugi przejmie wybór z bieżącego przejścia (P).
+
+## 8. Wrogowie
+
+Do finału gracz walczy wyłącznie z ludźmi.
+
+| Wróg | Rola |
+|---|---|
+| Zbój | Podstawowa walka wręcz |
+| Nożownik | Szybki, zagraża postaciom dystansowym |
+| Kusznik | Atak z dystansu |
+| Tarczownik | Blokuje, wymusza obejście |
+| Kaznodzieja | Wzmacnia innych, cel priorytetowy |
+
+Do tego wersje elitarne, 2 minibossowie (poborca i dowódca straży) oraz 2 bossowie (P). Wrogowie mają wspólny szkielet i animacje.
+
+## 9. Mapy
+
+- Obóz stały.
+- Las, klasztor i kopalnia układane losowo z modułów. Host wysyła graczom ziarno mapy.
+- Areny finału stałe (P).
+- Nowa sesja losuje mapy od nowa (P).
+
+## 10. NG+
+
+- Uruchamia się po ostatnim dostępnym akcie. Teraz po akcie 1, po dodaniu aktu 2 dopiero po nim.
+- Skaluje się bez końca.
+- Los mnicha rozstrzyga się w każdym NG+ od nowa. Mnich wraca do obozu, a ludzie przestają się bać.
+- Po dodaniu nowego aktu postać zachowuje poziom NG+ i przechodzi na nim do tego aktu (P).
+
+| Element | Zasada (P) |
+|---|---|
+| Zostaje | Poziom, umiejętności, sprzęt, złoto, skrzynka, odkryte poszlaki |
+| Resetuje się | Zadania, los mnicha, reakcje ludzi, mapy |
+| Wrogowie | Na start +50% życia i +25% obrażeń na każdy NG+ |
+| Nagrody | Doświadczenie, złoto i wartości przedmiotów rosną bez końca |
+| Limity | Krytyk, odporności, szybkość i odnowienia |
+| Szybkość wrogów | Praktycznie stała, żeby uniki działały |
+| NG+1 do NG+5 | Więcej elit, cechy elit, nowe ataki bossów, osobne unikaty |
+| Wybór | Każdy odblokowany poziom można uruchomić ponownie |
+
+## 11. Multiplayer
+
+- Do 4 osób razem z hostem. Host tworzy serwer, inni dołączają przez IP lub LAN.
+- Przez internet host zwykle potrzebuje przekierowania portu lub VPN. Kod pokoju lub Steam można dodać później.
+- Dołączanie w trakcie gry, do obozu.
+- Wyjście hosta kończy sesję (P).
+- Świat ma postęp hosta. Ukończone zadania zaliczają się gościom na tym samym etapie.
+- Los mnicha wybiera host. Gość może przyjąć wynik albo rozegrać finał u siebie (P).
+- Obowiązuje poziom NG+ hosta. Gość musi mieć go odblokowany (P).
+- Trudność i doświadczenie rosną z liczbą graczy. Brak PvP i ognia sojuszniczego.
+- Postacie są zapisywane u gracza. Da się oszukiwać, co akceptujemy.
+
+## 12. Tłumaczenia
+
+Jeden język to jeden plik tekstowy w folderze `lang` obok gry. Gra sama wykrywa pliki i pokazuje języki w ustawieniach. Dodanie języka to skopiowanie `en.txt`, zmiana nazwy i przetłumaczenie prawej strony.
+
+Format (P), zapis UTF-8:
+
+```
+jezyk = Polski
+autor = ...
+
+menu.graj = Graj
+npc.mnich.powitanie = Pokój z tobą, {gracz}.
+```
+
+- Wszystkie teksty gry są w tym pliku, żaden nie jest wpisany w kod ani sceny.
+- Brakujący tekst pojawia się po angielsku, a błędna linia jest pomijana (P).
+- Host wysyła klucze, nie teksty, więc każdy gra w swoim języku (P).
+- Nazwy przedmiotów unikają odmiany: „Miecz Płomieni”, nie „Płonący Miecz” (P).
+- Czcionka obsługuje także inne alfabety, np. cyrylicę (P).
+
+## 13. Założenia techniczne (P)
+
+- **Jeden model gry.** Solo działa jak lokalny serwer z jednym graczem. Multiplayer jest od pierwszego etapu.
+- **Host decyduje** o trafieniach, wrogach, truciznach i łupie. Ruch i unik reagują u gracza natychmiast.
+- **Trucizny** kilku łotrzyc łączą się z limitem.
+- **Zapis postaci** rozdziela bieżące przejście (zadania, los mnicha, reakcje) od trwałej historii (najwyższy NG+, poszlaki, pokonani bossowie).
+- **Skrzynka** to osobny plik z kopiami zapasowymi i blokadą przed użyciem w dwóch uruchomionych grach. Przeniesienie przedmiotu zapisuje skrzynkę i postać razem.
+- **Skalowanie NG+** jest we wzorach wrogów i przedmiotów od wersji 0.1.
+- **Rozczłonkowanie:** ukrycie kończyny w modelu i wyrzucenie osobnego kawałka. Sprawdzić na jednym modelu przed wyborem paczki.
+- **Licencje:** lista assetów ze źródłem i licencją od pierwszego dnia.
+
+## 14. Ilość treści w akcie pierwszym (szacunki, P)
+
+| Element | Ilość |
+|---|---|
+| Lokacje | Obóz, las, klasztor, kopalnia, arena finału |
+| Moduły map | ok. 30–36 |
+| Zadania | 3 główne, 3 poszlaki, 2 finały |
+| Postacie w obozie | 4–5 |
+| Wrogowie | 5 typów i elity, 2 minibossowie, 2 bossowie |
+| Umiejętności | 18 |
+| Przedmioty | ok. 35–40 bazowych, 30 losowych cech, 12–14 unikatów |
+| Teksty | ok. 500–750 wpisów na język |
+| Poziom na koniec aktu | ok. 12–15 |
+| Pierwsze przejście | ok. 1,5–2,5 godziny |
+| Kolejne przejścia | ok. 30–60 minut |
+
+## 15. Etapy (P)
+
+### Wersja 0.1: sprawdzenie podstaw
+
+Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymczasowy boss. Łup, ekwipunek, wspólna skrzynka z prostym sortowaniem, zapis i co-op.
+
+1. Ruch, unik i dwóch graczy na jednej mapie
+2. Walka obu klas i pierwsi wrogowie
+3. Łup, ekwipunek, skrzynka i zapis
+4. Poziomy, statystyki i pierwsze umiejętności
+5. Losowe mapy, obóz i handlarz
+6. Poborca, dźwięk i testy w 4 osoby
+
+Tłumaczenia z plików działają od pierwszego ekranu z tekstem.
+
+### Wersja 1.0: pełny akt pierwszy
+
+Pełne drzewka, kopalnia, zdrada, finał z opatem, potem Wierzyciel, NG+, pełne filtry skrzynki i hazard.
+
+### Później
+
+Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze łączenie przez internet, ewentualnie pad.
+
+## 16. Ryzyka
+
+- **Zakres:** dwie klasy i dwa finały to dużo animacji i balansu. Przed rozbudową wersja 0.1 musi dawać frajdę.
+- **Opóźnienia sieci** w walce zręcznościowej. Testować od pierwszego etapu.
+- **Spójność darmowych assetów,** szczególnie animacji łuku i sztyletów.
+- **Losowy łup:** musi wypadać go na tyle dużo, by nietrafione przedmioty nie frustrowały.
+- **Darmowa identyfikacja przez inną postać** dzięki wspólnej skrzynce osłabia karę za zabicie mnicha. Akceptujemy to (P).
+
+## 17. Otwarte sprawy
+
+- Imiona postaci, dialogi i treść poszlak
+- Konkretne paczki modeli, muzyka i dźwięki
+- Balans: obrażenia, ceny, szanse na łup, skalowanie, czasy odnowienia
+- Przebieg walki z opatem i Wierzycielem
+- Dostępność nazwy Tithe, do sprawdzenia przed wydaniem
+- Licencja kodu i miejsce publikacji
