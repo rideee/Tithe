@@ -95,6 +95,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		windows.toggle_inventory()
 	elif event.is_action_pressed("character", false, true):
 		windows.toggle_sheet()
+	elif event.is_action_pressed("skills", false, true):
+		windows.toggle_skills()
 	elif event.is_action_pressed("interact") and not world.local_player().downed:
 		loot_labels.interact()
 

@@ -38,6 +38,18 @@ func _ready() -> void:
 		"solo": await _solo()
 		"combat": await _combat()
 		"items": await _items()
+		"skills": await _skills()
+		"check_saves":
+			# Loads a COPY of real saves (folder user://test_save_copy) and reports what is in it.
+			_delete_folder(Save.folder)
+			Save.folder = "user://test_save_copy"
+			for saved in Save.list_characters():
+				var raw := Save._read(Save._character_path(saved.id))
+				_check(Save.open(saved.id), "character opens")
+				_check(Save.inventory.equipment.size() == raw.equipment.size(), "all worn items are kept")
+				_check(Save.inventory.bag.size() == raw.bag.size() + (0 if raw.get("held", {}).is_empty() else 1), "all bag items are kept")
+				print("%s: level %d, worn %d, bag %d, stash %d" % [saved.hero, Save.character.build.level, Save.inventory.equipment.size(), Save.inventory.bag.size(), Save.stash.size()])
+		"skill_look": await _skill_look(args[1])
 		"quit_write": await _quit_write()
 		"quit_check":
 			_delete_folder(Save.folder)
@@ -114,6 +126,8 @@ func _host() -> void:
 	_check(fallen.downed, "ordinary allies cannot revive")
 	await _until(func() -> bool: return world.loot.visible_items.is_empty(), 20.0, "shared item disappears when taken")
 	await _until(func() -> bool: return mover.equipment.has("ring"), 5.0, "host sees the ring put on by the mover")
+	await _until(func() -> bool: return mover.build.level > 1 and mover.build.skills.has("multishot"), 5.0, "host sees the level and skill of a client")
+	await _until(func() -> bool: return world.combat._vitals[mover.id].skill_ready.has("multishot"), 5.0, "host accepts a client's skill")
 	await _until(func() -> bool: return Net.players.size() == 3, 15.0, "host notices a player leaving")
 	_check(world.players.size() == 3, "left player is removed")
 	await _wait(2.0)
@@ -172,6 +186,12 @@ func _mover() -> void:
 		Save.inventory.quick_wear(entry)
 	_check(Save.inventory.equipment.has("ring"), "ring is worn")
 	_check(Save.inventory.equipment.weapon.base != "war_axe", "rogue cannot wear an axe")
+	Save.add_xp(200.0)
+	Save.spend_skill("multishot")
+	await _wait(0.4)
+	_check(player.build.skills.has("multishot"), "host confirms the skill")
+	world.local_player().resource = 100.0
+	_check(player.use_skill("multishot"), "client uses a skill")
 	await _wait(8.0)
 	Net.leave()
 	await _wait(0.5)
@@ -888,6 +908,16 @@ func _items() -> void:
 
 	# In the game: drops, picking up, identifying, wearing, dying.
 	Save.open(second)
+	Save.inventory.level = 1
+	var strong := Items.create("linen_trousers", 10)
+	Save.inventory.bag.clear()
+	Save.inventory.add(strong)
+	_check(not Save.inventory.quick_wear(Save.inventory.bag[0]), "required level stops a beginner")
+	Save.character.build.level = 50
+	Save.inventory.level = 50
+	_check(Save.inventory.quick_wear(Save.inventory.bag[0]), "experienced hero wears it")
+	Save.inventory.bag.clear()
+	Save.inventory.add(Items.create("hatchet"))
 	Settings.hero = "rogue"
 	Net.start_solo()
 	await _wait(0.4)
@@ -1070,6 +1100,136 @@ func _drag(from: Vector2, to: Vector2) -> void:
 		await _wait(0.1)
 		get_viewport().warp_mouse(to)
 		await _wait(0.15)
+
+
+## Experience, attributes, requirements and every skill against real enemies.
+func _skills() -> void:
+	for hero: String in Data.HEROES:
+		for branch: String in Progress.BRANCHES[hero]:
+			_check(Lang.languages.en.has("branch." + branch), "text of branch " + branch)
+	for id: String in Progress.SKILLS:
+		_check(Lang.languages.en.has("skill." + id) and Lang.languages.en.has("skill_text." + id), "text of skill " + id)
+	var cheat := Progress.sanitize({"level": 2, "stats": {"strength": 500}, "skills": {"leap": 9, "lunge": 1}}, "warrior")
+	_check(cheat.stats.is_empty() and cheat.skills.is_empty() and cheat.level == 2, "unearned points are refused")
+	for junk: Variant in [null, 4, [], {"level": "x"}, {"level": NAN, "stats": 3, "skills": [1]}, {"stats": {"strength": -5}}]:
+		_check(Progress.sanitize(junk, "rogue") == Progress.new_build(), "junk build becomes a beginner")
+	for hero: String in Data.HEROES:
+		Settings.hero = hero
+		var saved := Save.create_character("Ala " + hero, hero)
+		Save.open(saved)
+		Net.start_solo()
+		await _wait(0.4)
+		while world.scenery.obstacles.any(func(o: Vector3) -> bool: return absf(o.x) < 5.0 and o.z < -3.0 and o.z > -24.0):
+			Net.leave()
+			await _wait(0.1)
+			Save.open(saved)
+			Net.start_solo()
+			await _wait(0.3)
+		var player := world.local_player()
+		var combat := world.combat
+		# Killing gives experience, levels give points.
+		var victim := combat.spawn_enemy("thug", Vector3(0, 0.1, -20))
+		combat._damage_enemy(combat.enemies[victim], 999.0, Vector3.FORWARD, 0.0, 1)
+		_check(absf(Save.character.xp - 12.0) < 0.1, "a kill gives experience")
+		Save.add_xp(5000.0)
+		await _wait(0.2)
+		var level: int = Save.character.build.level
+		_check(level > 5 and player.build.level == level, "levels reach the host")
+		_check(Progress.free_skill_points(Save.character.build) == level, "skill points")
+		var life: float = player.totals.max_life
+		Save.spend_stat("vitality", 5)
+		await _wait(0.1)
+		_check(absf(player.totals.max_life - life - 15.0) < 0.1, "vitality gives life")
+		var damage: float = Items.attack_damage(player.stats.primary, player.totals)[0]
+		Save.spend_stat(Data.HEROES[hero].main_stat, 10)
+		await _wait(0.1)
+		_check(Items.attack_damage(player.stats.primary, player.totals)[0] > damage * 1.05, "main attribute gives damage")
+		for branch: Array in Progress.BRANCHES[hero].values():
+			_check(Save.spend_skill(branch[0]), "skill is learned")
+		_check(Save.character.skill_bar.size() == 3, "skills go to the bar")
+		_check(not Save.spend_skill("lunge" if hero == "warrior" else "leap"), "foreign skills are refused")
+		await _wait(0.2)
+		for branch: Array in Progress.BRANCHES[hero].values():
+			var id: String = branch[0]
+			for enemy: Enemy in combat.enemies.values():
+				combat._damage_enemy(enemy, 99999.0, Vector3.FORWARD, 0.0, 1)
+			player.global_position = Vector3(0, 0.1, -10)
+			player.aim_override = 0.0
+			await _wait(0.3)
+			var distance: float = {"leap": 5.0, "lunge": 6.0, "poison_cloud": 5.0, "multishot": 6.0}.get(id, 1.8)
+			var enemy_id := combat.spawn_enemy("thug", Vector3(0, 0.1, -10 - distance))
+			var enemy: Enemy = combat.enemies[enemy_id]
+			enemy.life = 5000.0
+			enemy.set_physics_process(false)
+			combat._vitals[1].resource = 100.0
+			combat._vitals[1].life = 9999.0
+			await _wait(0.2)
+			var action: String = Save.character.skill_bar.find_key(id)
+			Input.action_press(action)
+			await _wait(0.1)
+			Input.action_release(action)
+			_check(player.skill_cooldowns.get(id, 0.0) > 0.0, "%s starts" % id)
+			_check(player.resource < 99.0, "%s costs" % id)
+			_check(not player.use_skill(id), "%s has a cooldown" % id)
+			await _wait(1.2)
+			if id == "war_cry":
+				_check(player.buff_left > 5.0 and combat._vitals[1].buff_left > 5.0, "war cry strengthens")
+			else:
+				_check(enemy.life < 5000.0, "%s hurts" % id)
+			if id in ["leap", "lunge"]:
+				_check(player.global_position.z < -14.0, "%s moves the hero: %s" % [id, player.global_position])
+		# The host must refuse what was not learned, is on cooldown or is nonsense.
+		for bad: Array in [[], ["leap"], ["nothing", 0.0, Vector3.ZERO], ["leap", NAN, Vector3.ZERO], ["leap", 0.0, Vector3.INF], ["leap", 0.0, 5], [3, 0.0, Vector3.ZERO]]:
+			Net.send_request("skill", bad)
+		Save.assign_skill(Progress.BRANCHES[hero].values()[0][0], "skill_6")
+		Net.leave()
+		await _wait(0.2)
+		Save.open(saved)
+		_check(Save.character.build.level == level and Save.character.build.skills.size() == 3 and Save.character.skill_bar.get("skill_6", "") == Progress.BRANCHES[hero].values()[0][0], "progress survives a restart")
+		Save.close()
+
+
+## Screenshots of the skill window, the sheet and every skill in use.
+func _skill_look(folder: String) -> void:
+	for hero: String in Data.HEROES:
+		Settings.hero = hero
+		Save.open(Save.create_character("Borzywoj", hero))
+		Net.start_solo()
+		await _wait(1.0)
+		Save.add_xp(3000.0)
+		for branch: Array in Progress.BRANCHES[hero].values():
+			Save.spend_skill(branch[0])
+		var player := world.local_player()
+		player.global_position = Vector3(0, 0.1, 10)
+		player.aim_override = GameCamera.YAW + PI / 2.0
+		hud.windows.toggle_skills()
+		hud.windows.toggle_sheet()
+		await _wait(2.0)
+		get_viewport().warp_mouse(hud.windows._skill_rect(0, 0).get_center())
+		await _wait(0.3)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("s_%s_window.png" % hero))
+		# Real click and real key on the hovered skill.
+		var id: String = Progress.BRANCHES[hero].values()[0][0]
+		await _click(hud.windows._skill_rect(0, 0).get_center(), MOUSE_BUTTON_LEFT)
+		_check(Save.character.build.skills[id] == 2, "click raises the rank")
+		await _key_press(KEY_X, false)
+		_check(Save.character.skill_bar.get("skill_5", "") == id, "key assigns the slot")
+		await _click(hud.windows._plus_rect(0).get_center(), MOUSE_BUTTON_LEFT)
+		_check(Save.character.build.stats.get("strength", 0) == 1, "plus spends a point")
+		hud.windows.close_all()
+		for i in 4:
+			var enemy_id := world.combat.spawn_enemy("thug", player.global_position + player.facing() * (2.0 + i * 0.8) + Vector3(i % 2, 0, 0))
+			world.combat.enemies[enemy_id].set_physics_process(false)
+		for branch: Array in Progress.BRANCHES[hero].values():
+			world.combat._vitals[1].resource = 100.0
+			player.global_position = Vector3(0, 0.1, 10)
+			await _wait(0.5)
+			player.use_skill(branch[0])
+			await _wait(1.2 if branch[0] == "poison_cloud" else 0.22)
+			get_viewport().get_texture().get_image().save_png(folder.path_join("s_%s.png" % branch[0]))
+			await _wait(0.6)
+		Net.leave()
+		await _wait(0.2)
 
 
 ## Leaves the game through the options window. The process must end by itself.

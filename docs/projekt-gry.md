@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1, 2 i 3 działają, następny jest krok 4. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, kroki 1–4 działają, następne są podstawowe dźwięki i krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -92,7 +92,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 ### Rozwój
 
 - Punkty statystyk i drzewko umiejętności, jak w Diablo 2. Na start 9 umiejętności na klasę.
-- Siła: wymagania sprzętu i obrażenia wręcz (P).
+- Główna cecha daje 1% obrażeń za punkt: siła wojownikowi, zręczność łotrzycy (P). Siła dodaje też pancerz (P).
+- 5 punktów statystyk i 1 punkt umiejętności na poziom (P). Przedmioty wymagają poziomu równego ok. 80% swojego poziomu (P).
 - Zręczność: krytyk i szybkość ataku, bo nie ma celności (P).
 - Żywotność: życie.
 - Energia: limit zasobu oraz wolniejszy spadek furii lub szybsza odnowa skupienia (P).
@@ -122,7 +123,7 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 
 - Nieograniczona i wspólna dla wszystkich postaci gracza, solo i na każdym serwerze.
 - Skrzynki różnych graczy są osobne (P).
-- Przewijana lista z wyszukiwarką, sortowaniem i filtrami (P).
+- Dowolna liczba stron po 72 miejsca, które można nazywać. Wyszukiwarka działa na wszystkich stronach, sortowanie jest w skrzynce i w plecaku.
 - Przyjmuje też niezidentyfikowane przedmioty (P).
 - Wspólny depozyt złota (P).
 
@@ -274,7 +275,7 @@ Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymcza
 1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, sprawdzone lokalnie w 4 osoby)
 2. Walka obu klas i pierwsi wrogowie (działa, poprawione po uwagach autora, balans do oceny)
 3. Łup, ekwipunek, skrzynka i zapis (działa, czeka na ocenę autora)
-4. Poziomy, statystyki i pierwsze umiejętności
+4. Poziomy, statystyki i pierwsze umiejętności (działa, czeka na ocenę autora)
 5. Losowe mapy, obóz i handlarz
 6. Poborca, dźwięk i testy w 4 osoby
 

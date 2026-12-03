@@ -233,7 +233,7 @@ static func damage(item: Dictionary) -> Array:
 
 
 ## Sum of everything worn. Also holds the damage of both weapon slots.
-static func totals(hero: String, equipment: Dictionary) -> Dictionary:
+static func totals(hero: String, equipment: Dictionary, build := {}) -> Dictionary:
 	var sum := {"weapon_damage": FISTS, "offhand_damage": []}
 	for key: String in AFFIXES:
 		sum[key] = 0.0
@@ -249,7 +249,13 @@ static func totals(hero: String, equipment: Dictionary) -> Dictionary:
 		sum[key] = clampf(sum[key], 0.0, CAPS[key])
 	sum.max_life = maxf(float(Data.HEROES[hero].life) + sum.life, 20.0)
 	sum.max_resource = float(Data.HEROES[hero].max_resource) + sum.resource
+	Progress.apply(sum, hero, build if not build.is_empty() else Progress.new_build())
 	return sum
+
+
+## Character level needed to put an item on. Things already worn may stay on.
+static func required_level(item: Dictionary) -> int:
+	return maxi(roundi(item.level * 0.8), 1)
 
 
 ## Damage range of an attack, or [] when the needed weapon is missing.
@@ -321,7 +327,7 @@ static func display_name(item: Dictionary) -> String:
 
 
 ## Lines of the tooltip: [text, color].
-static func describe(item: Dictionary, hero: String) -> Array[Array]:
+static func describe(item: Dictionary, hero: String, level := 1) -> Array[Array]:
 	var grey := Color("a39d90")
 	var lines: Array[Array] = [[display_name(item), color(item)]]
 	if item.known and item.rarity >= Rarity.RARE:
@@ -341,5 +347,8 @@ static func describe(item: Dictionary, hero: String) -> Array[Array]:
 	if not only_for.is_empty():
 		lines.append([Lang.t("item.only_for", {"hero": Lang.t("hero." + only_for)}),
 				grey if only_for == hero else Color("d05548")])
+	if required_level(item) > 1:
+		lines.append([Lang.t("item.required", {"value": required_level(item)}),
+				grey if level >= required_level(item) else Color("d05548")])
 	lines.append([Lang.t("item.level", {"value": item.level}), grey])
 	return lines

@@ -8,6 +8,7 @@ const STATE_INTERVAL := 0.05
 const VITALS_INTERVAL := 0.1
 const ENEMIES_PER_PACKET := 40
 const WAVE_DELAY := 6.0
+const CLOUD_TICK := 0.5
 
 ## Tests switch the automatic waves off.
 static var waves_enabled := true
@@ -23,6 +24,8 @@ var _vitals: Dictionary = {}
 var _pending: Array[Dictionary] = []
 ## Host only: flying projectiles.
 var _projectiles: Array[Dictionary] = []
+## Host only: poison clouds { pos, left, tick, damage, owner }
+var _clouds: Array[Dictionary] = []
 ## Projectile id -> { node, velocity, left }
 var _missiles: Dictionary = {}
 var _next_id := 1
@@ -54,7 +57,7 @@ func add_player(id: int) -> void:
 	_vitals[id] = {
 		"totals": totals, "dressed": false, "life": totals.max_life, "resource": 100.0 if Net.players[id].hero == "rogue" else 0.0,
 		"downed": false, "ready_at": 0.0, "hit_at": -10.0, "fury_hold": 0.0, "potion": 0.0, "tonic": 0.0,
-		"healing": 0.0,
+		"healing": 0.0, "build": Progress.new_build(), "skill_ready": {}, "buff_left": 0.0, "buff": 0.0,
 	}
 	if id != Net.my_id():
 		Net.send_event_to(id, "wave", [wave])
@@ -63,7 +66,7 @@ func add_player(id: int) -> void:
 					[enemy.id, enemy.kind, enemy.global_position, enemy.life, enemy.max_life])
 		for other: int in world.players:
 			if other != id:
-				Net.send_event_to(id, "gear", [other, world.players[other].equipment, world.players[other].hide_helmet])
+				Net.send_event_to(id, "gear", [other, world.players[other].equipment, world.players[other].hide_helmet, world.players[other].build])
 
 
 ## Enemies and loot get stronger with every wave and NG+ level.
@@ -95,6 +98,7 @@ func _physics_process(delta: float) -> void:
 			var blow: Dictionary = _pending.pop_at(i)
 			_resolve_player_attack(blow)
 	_update_projectiles(delta)
+	_update_clouds(delta)
 	_update_waves(delta)
 	_state_timer -= delta
 	if _state_timer <= 0.0:
@@ -108,6 +112,7 @@ func _update_vitals(delta: float) -> void:
 		var hero: Dictionary = Data.HEROES[Net.players[id].hero]
 		v.potion = maxf(v.potion - delta, 0.0)
 		v.tonic = maxf(v.tonic - delta, 0.0)
+		v.buff_left = maxf(v.buff_left - delta, 0.0)
 		if v.downed:
 			continue
 		if v.healing > 0.0:
@@ -115,11 +120,11 @@ func _update_vitals(delta: float) -> void:
 			v.life += v.totals.max_life * Data.POTION_HEAL * (1.0 + v.totals.potion / 100.0) / Data.POTION_TIME * delta
 		v.life = minf(v.life + (v.totals.max_life * Data.LIFE_REGEN + v.totals.life_regen) * delta, v.totals.max_life)
 		if hero.resource == "focus":
-			v.resource = minf(v.resource + Data.FOCUS_REGEN * delta, v.totals.max_resource)
+			v.resource = minf(v.resource + Data.FOCUS_REGEN * v.totals.resource_factor * delta, v.totals.max_resource)
 		else:
 			v.fury_hold -= delta
 			if v.fury_hold <= 0.0:
-				v.resource = maxf(v.resource - Data.FURY_DECAY * delta, 0.0)
+				v.resource = maxf(v.resource - Data.FURY_DECAY / v.totals.resource_factor * delta, 0.0)
 		v.resource = minf(v.resource + v.totals.resource_regen * delta, v.totals.max_resource)
 	_vitals_timer -= delta
 	if _vitals_timer <= 0.0:
@@ -179,7 +184,7 @@ func _update_waves(delta: float) -> void:
 func spawn_enemy(kind: String, pos: Vector3) -> int:
 	var id := _next_id
 	_next_id += 1
-	var life := Data.enemy_life(kind, Net.players.size(), ng_level)
+	var life := Data.enemy_life(kind, Net.players.size(), ng_level, 1 + wave / 2)
 	Net.send_event("enemy_spawn", [id, kind, pos, life, life])
 	return id
 
@@ -212,6 +217,8 @@ func _player_hits(enemy: Enemy, amount: float, direction: Vector3, knockback: fl
 	var critical := false
 	if _vitals.has(attacker):
 		var v: Dictionary = _vitals[attacker]
+		if v.buff_left > 0.0:
+			amount *= 1.0 + v.buff / 100.0
 		critical = randf() * 100.0 < Data.BASE_CRIT + v.totals.crit
 		if critical:
 			amount *= 1.0 + (Data.BASE_CRIT_DAMAGE + v.totals.crit_damage) / 100.0
@@ -228,6 +235,9 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
 		world.loot.drop_from_enemy(pos, area_level())
+		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), area_level())
+		for id: int in _vitals:
+			Net.send_event_private(id, "xp", [xp])
 
 
 ## Damages a player unless they are dodging or already down.
@@ -255,13 +265,13 @@ func enemy_melee(enemy: Enemy, reach: float, arc: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	for id: int in world.players:
 		if _in_arc(enemy.global_position, forward, world.players[id].sim_position, reach + 0.3, arc):
-			damage_player(id, Data.enemy_damage(enemy.kind, ng_level))
+			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2))
 
 
 func enemy_shoots(enemy: Enemy, speed: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	_launch(enemy.global_position + Vector3.UP * 1.1 + forward * 0.5, forward, speed, 20.0,
-			Data.enemy_damage(enemy.kind, ng_level), 0.0, 0)
+			Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2), 0.0, 0)
 
 
 func alert_group(source: Enemy, player_id: int) -> void:
@@ -371,8 +381,12 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				v.potion = Data.POTION_COOLDOWN
 				v.healing = Data.POTION_TIME
 		"gear":
-			if args.size() == 2:
-				_change_gear(id, v, Items.sanitize_equipment(args[0], Net.players[id].hero), args[1] is bool and args[1])
+			if args.size() == 3:
+				var hero: String = Net.players[id].hero
+				_change_gear(id, v, Items.sanitize_equipment(args[0], hero), args[1] is bool and args[1], Progress.sanitize(args[2], hero))
+		"skill":
+			if args.size() == 3 and args[0] is String and args[1] is float and is_finite(args[1]) and args[2] is Vector3 and args[2].is_finite():
+				_use_skill(id, v, args[0], args[1], args[2])
 		"tonic":
 			if not v.downed and v.tonic <= 0.0:
 				v.tonic = Data.POTION_COOLDOWN
@@ -384,13 +398,17 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
 
 
-func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool) -> void:
-	v.totals = Items.totals(Net.players[id].hero, equipment)
+func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool, build: Dictionary) -> void:
+	v.totals = Items.totals(Net.players[id].hero, equipment, build)
+	if v.dressed and build.level > v.build.level:
+		v.life = v.totals.max_life
+		Net.send_event("level_up", [id, build.level])
+	v.build = build
 	# The first outfit comes right after joining, so the hero starts healthy.
 	v.life = minf(v.life, v.totals.max_life) if v.dressed else v.totals.max_life
 	v.resource = minf(v.resource, v.totals.max_resource)
 	v.dressed = true
-	Net.send_event("gear", [id, equipment, hide_helmet])
+	Net.send_event("gear", [id, equipment, hide_helmet, build])
 
 
 func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> void:
@@ -402,10 +420,70 @@ func _start_player_attack(id: int, v: Dictionary, slot: String, yaw: float) -> v
 	# Small tolerance, because network jitter can bunch two valid requests.
 	if _now() < v.ready_at - 0.08 or v.resource < attack.cost - 2.0:
 		return
-	v.ready_at = maxf(_now(), v.ready_at) + attack.cooldown
+	var pace: float = 1.0 + v.totals.attack_speed / 100.0
+	v.ready_at = maxf(_now(), v.ready_at) + attack.cooldown / pace
 	v.resource = maxf(v.resource - attack.cost, 0.0)
-	_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": attack.windup})
+	_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": attack.windup / pace})
 	Net.send_event("player_attack", [id, slot, yaw])
+
+
+func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Vector3) -> void:
+	var rank: int = v.build.skills.get(skill_id, 0)
+	if v.downed or rank < 1:
+		return
+	var skill: Dictionary = Progress.SKILLS[skill_id]
+	var attack := {} if skill.kind == "buff" else Progress.as_attack(skill_id, rank)
+	if not attack.is_empty() and Items.attack_damage(attack, v.totals).is_empty():
+		return
+	if _now() < v.skill_ready.get(skill_id, 0.0) - 0.08 or v.resource < skill.cost - 2.0:
+		return
+	v.skill_ready[skill_id] = _now() + skill.cooldown
+	v.resource = maxf(v.resource - skill.cost, 0.0)
+	var from := world.players[id].sim_position as Vector3
+	var offset := Vector3(target.x - from.x, 0, target.z - from.z).limit_length(skill.get("range", 12.0))
+	target = Vector3(from.x, 0, from.z) + offset
+	match skill.kind:
+		"spin":
+			for i: int in skill.hits:
+				_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": 0.08 + i * 0.18})
+		"leap", "lunge":
+			_pending.append({"player": id, "attack": attack, "yaw": yaw, "left": skill.time})
+		"arrows":
+			var count := Progress.arrow_count(rank)
+			for i in count:
+				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(skill.angle) * (i - (count - 1) / 2.0), "left": 0.15})
+		"cloud":
+			var damage := Items.attack_damage(attack, v.totals)
+			_clouds.append({"pos": target, "left": skill.time, "tick": 0.3, "radius": skill.radius, "damage": damage, "owner": id})
+		"buff":
+			for other: int in _vitals:
+				if world.players[other].sim_position.distance_to(from) < skill.radius and not _vitals[other].downed:
+					_vitals[other].buff = Progress.buff_power(rank)
+					_vitals[other].buff_left = skill.time
+					Net.send_event("buff", [other, skill.time])
+	Net.send_event("player_skill", [id, skill_id, yaw, target])
+
+
+## Clouds do not add up: every enemy suffers only from the strongest one per tick.
+func _update_clouds(delta: float) -> void:
+	var suffering := {}
+	for i in range(_clouds.size() - 1, -1, -1):
+		var cloud := _clouds[i]
+		cloud.left -= delta
+		cloud.tick -= delta
+		if cloud.tick <= 0.0:
+			cloud.tick += CLOUD_TICK
+			for enemy: Enemy in enemies.values():
+				var flat := Vector2(enemy.global_position.x - cloud.pos.x, enemy.global_position.z - cloud.pos.z)
+				if flat.length() < cloud.radius + 0.3 and _now() >= enemy.poison_ready:
+					var amount := randf_range(cloud.damage[0], cloud.damage[1])
+					if not suffering.has(enemy) or suffering[enemy][0] < amount:
+						suffering[enemy] = [amount, cloud.owner]
+		if cloud.left <= 0.0 or not _vitals.has(cloud.owner):
+			_clouds.remove_at(i)
+	for enemy: Enemy in suffering:
+		enemy.poison_ready = _now() + CLOUD_TICK * 0.9
+		_player_hits(enemy, suffering[enemy][0], Vector3.ZERO, 0.0, suffering[enemy][1])
 
 
 # --- Events (every machine) -----------------------------------------------------
@@ -424,13 +502,26 @@ func _on_event(event: String, args: Array) -> void:
 		"player_attack":
 			if world.players.has(args[0]) and args[0] != Net.my_id():
 				world.players[args[0]].play_attack(args[1], args[2])
+		"player_skill":
+			if world.players.has(args[0]):
+				world.players[args[0]].show_skill(args[1], args[2], args[3])
+		"buff":
+			if world.players.has(args[0]):
+				world.players[args[0]].show_buff(args[1])
+		"xp":
+			Save.add_xp(args[0])
+		"level_up":
+			if world.players.has(args[0]):
+				var hero: Player = world.players[args[0]]
+				Fx.text(self, hero.visual_position() + Vector3.UP * 2.6, Lang.t("level_up", {"level": args[1]}), Color("ffd977"))
+				Fx.burst(self, hero.visual_position(), Color("ffcf60"), 1.6)
 		"player_hit": _show_player_hit(args[0], args[1])
 		"vitals":
 			if world.players.has(args[0]):
 				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4], args[5])
 		"gear":
 			if world.players.has(args[0]):
-				world.players[args[0]].wear(args[1], args[2])
+				world.players[args[0]].wear(args[1], args[2], args[3])
 		"lose_gold":
 			var lost := ceili(Save.character.gold * Loot.GOLD_LOST_ON_DEATH)
 			if lost > 0:

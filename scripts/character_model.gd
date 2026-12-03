@@ -56,6 +56,9 @@ var _backwards := false
 var _facing_left := 0.0
 var _fallen := false
 var _wears_cap := false
+## Whirlwind: seconds left and the current extra rotation.
+var _spin_left := 0.0
+var _spin := 0.0
 var _cap_offset := Vector3.ZERO
 
 
@@ -127,7 +130,9 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	else:
 		_backwards = false
 	_legs_yaw = lerp_angle(_legs_yaw, angle, minf(delta * 14.0, 1.0))
-	_rig.rotation.y = PI + _legs_yaw
+	_spin_left = maxf(_spin_left - delta, 0.0)
+	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
+	_rig.rotation.y = PI + _legs_yaw - _spin
 	_pose.grounded = _rolling <= 0.0
 	_facing_left = maxf(_facing_left - delta, 0.0)
 	var wanted := 0.0 if _rolling > 0.0 else -wrapf(_legs_yaw, -PI, PI)
@@ -139,6 +144,10 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_tree["parameters/locomotion/blend_amount"] = _run
 	var pace := maxf(speed / RUN_SPEED, 0.4) * 1.15
 	_tree["parameters/jog_speed/scale"] = -pace if _backwards else pace
+
+
+func spin(time: float) -> void:
+	_spin_left = time
 
 
 ## Plays an attack whose blow lands after `windup` seconds.

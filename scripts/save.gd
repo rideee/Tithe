@@ -5,6 +5,9 @@ extends Node
 ##   neither lose nor duplicate them.
 ## - Lock files keep two running games away from the same character or stash.
 
+## Level, points or skills of the character changed.
+signal build_changed
+
 const SAVE_DELAY := 1.0
 const LOCK_REFRESH := 2.0
 const LOCK_EXPIRES := 7.0
@@ -197,6 +200,56 @@ func use_supply(kind: String) -> bool:
 	return true
 
 
+func add_xp(amount: float) -> void:
+	character.xp += amount
+	var build: Dictionary = character.build
+	var before: int = build.level
+	while build.level < Progress.MAX_LEVEL and character.xp >= Progress.xp_needed(build.level):
+		character.xp -= Progress.xp_needed(build.level)
+		build.level += 1
+	if build.level > before:
+		_build_updated()
+	mark_dirty()
+
+
+func spend_stat(stat: String, amount := 1) -> void:
+	var spent := mini(amount, Progress.free_stat_points(character.build))
+	if spent > 0:
+		character.build.stats[stat] = character.build.stats.get(stat, 0) + spent
+		_build_updated()
+
+
+func spend_skill(id: String) -> bool:
+	var skills: Dictionary = character.build.skills
+	if Progress.SKILLS[id].hero != character.hero or Progress.free_skill_points(character.build) < 1 \
+			or skills.get(id, 0) >= Progress.MAX_RANK:
+		return false
+	skills[id] = skills.get(id, 0) + 1
+	if not id in character.skill_bar.values():
+		# A new skill goes to the first free slot.
+		for i in 6:
+			if not character.skill_bar.has("skill_%d" % (i + 1)):
+				character.skill_bar["skill_%d" % (i + 1)] = id
+				break
+	_build_updated()
+	return true
+
+
+## Puts a skill on a slot; it leaves the slot where it was before.
+func assign_skill(id: String, action: String) -> void:
+	for other: String in character.skill_bar.keys():
+		if character.skill_bar[other] == id:
+			character.skill_bar.erase(other)
+	character.skill_bar[action] = id
+	mark_dirty()
+
+
+func _build_updated() -> void:
+	inventory.level = character.build.level
+	mark_dirty()
+	build_changed.emit()
+
+
 func add_gold(amount: int) -> void:
 	character.gold = maxi(character.gold + amount, 0)
 	mark_dirty()
@@ -312,9 +365,19 @@ func _use(new_character: Dictionary, data: Dictionary) -> void:
 		for key: Variant in data.seen:
 			if key is String:
 				character.seen[key] = true
+	character.build = Progress.sanitize(data.get("build"), character.hero)
+	var xp: Variant = data.get("xp")
+	character.xp = maxf(float(xp), 0.0) if (xp is float or xp is int) and is_finite(xp) else 0.0
+	# Action ("skill_1"...) -> skill
+	character.skill_bar = {}
+	if data.get("skill_bar") is Dictionary:
+		for action: Variant in data.skill_bar:
+			if action is String and character.build.skills.has(data.skill_bar[action]):
+				character.skill_bar[action] = data.skill_bar[action]
 	var source := data.duplicate()
 	source.hero = character.hero
 	inventory = Inventory.new(source)
+	inventory.level = character.build.level
 	inventory.changed.connect(mark_dirty)
 
 
@@ -326,7 +389,7 @@ func _character_data() -> Dictionary:
 	var data := inventory.to_data()
 	data.name = character.name
 	data.hero = character.hero
-	for key: String in ["gold", "potions", "tonics", "scrolls", "seen"]:
+	for key: String in ["gold", "potions", "tonics", "scrolls", "seen", "build", "xp", "skill_bar"]:
 		data[key] = character[key]
 	return data
 

@@ -10,6 +10,7 @@ pids=()
 run solo || status=1
 run combat || status=1
 run items || status=1
+run skills || status=1
 run quit_write || status=1
 run quit_check || status=1
 run waves || status=1

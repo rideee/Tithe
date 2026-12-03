@@ -9,7 +9,7 @@ const DEFAULT_KEYS := {
 	"skill_1": ["Q", ""], "skill_2": ["E", ""], "skill_3": ["R", ""],
 	"skill_4": ["Z", ""], "skill_5": ["X", ""], "skill_6": ["C", ""],
 	"potion": ["1", ""], "tonic": ["2", ""], "interact": ["F", ""],
-	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "town": ["T", ""],
+	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["T", ""],
 }
 const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 

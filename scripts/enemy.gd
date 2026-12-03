@@ -15,6 +15,8 @@ var kind := ""
 var life := 1.0
 var max_life := 1.0
 var combat: Combat
+## Host only: when the next poison tick may hurt.
+var poison_ready := 0.0
 
 var _stats: Dictionary
 var _model: CharacterModel

@@ -46,10 +46,11 @@ func _ready() -> void:
 		_spawn(id)
 	send_gear()
 	Save.inventory.equipment_changed.connect(send_gear)
+	Save.build_changed.connect(send_gear)
 
 
 func send_gear() -> void:
-	Net.send_request("gear", [Save.inventory.equipment, Settings.hide_helmet])
+	Net.send_request("gear", [Save.inventory.equipment, Settings.hide_helmet, Save.character.build])
 
 
 ## The closest person or object that can be used from here, or {}.

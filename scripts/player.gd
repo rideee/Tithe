@@ -21,6 +21,11 @@ var is_local := false
 ## slot -> item, and everything calculated from it.
 var equipment: Dictionary = {}
 var totals: Dictionary = {}
+var build: Dictionary = Progress.new_build()
+## Skill -> seconds until it can be used again.
+var skill_cooldowns: Dictionary = {}
+## Seconds left of the war cry.
+var buff_left := 0.0
 ## Set by the HUD while the mouse is busy with windows or item names.
 var mouse_blocked := false
 var input_enabled := true
@@ -47,6 +52,14 @@ var _dodge_direction := Vector3.ZERO
 var _send_timer := 0.0
 var _attack_cooldown := 0.0
 var _slow_left := 0.0
+## Leap and lunge: forced movement.
+var _dash_left := 0.0
+var _dash_velocity := Vector3.ZERO
+## Height of a leap for everyone watching: seconds left and total.
+var _hop_left := 0.0
+var _hop_time := 1.0
+## Place on the ground under the mouse.
+var _aim_point := Vector3.ZERO
 var _smooth := Interpolator.new()
 var _last_position := Vector3.ZERO
 ## Everything visible. Moves every frame, independently of the physics body.
@@ -93,11 +106,13 @@ func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: f
 
 
 ## Changes clothes, weapons and the numbers that come from them.
-func wear(new_equipment: Dictionary, without_helmet := false) -> void:
+func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -> void:
 	var old_look := Items.look(hero, equipment, hide_helmet)
 	equipment = new_equipment
 	hide_helmet = without_helmet
-	totals = Items.totals(hero, equipment)
+	if not new_build.is_empty():
+		build = new_build
+	totals = Items.totals(hero, equipment, build)
 	var look := Items.look(hero, equipment, hide_helmet)
 	if look == old_look:
 		return
@@ -122,11 +137,59 @@ func teleport(pos: Vector3) -> void:
 func play_attack(slot: String, yaw: float) -> void:
 	var attack: Dictionary = stats[slot]
 	_model.rotation.y = yaw
-	_model.attack(attack.type, attack.windup)
+	var windup: float = attack.windup / _pace()
+	_model.attack(attack.type, windup)
 	if attack.type == "melee":
 		create_tween().tween_callback(func() -> void:
 			Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, attack.range, attack.arc)
-		).set_delay(attack.windup)
+		).set_delay(windup)
+
+
+func _pace() -> float:
+	return 1.0 + totals.attack_speed / 100.0
+
+
+## Skills of the local hero are shown at once, those of others when the host tells.
+func show_skill(id: String, yaw: float, target: Vector3) -> void:
+	var skill: Dictionary = Progress.SKILLS[id]
+	if skill.kind == "cloud":
+		Fx.poison(get_parent(), target, skill.radius, skill.time)
+	if is_local:
+		return
+	_perform(id, yaw)
+
+
+func _perform(id: String, yaw: float) -> void:
+	var skill: Dictionary = Progress.SKILLS[id]
+	_model.rotation.y = yaw
+	match skill.kind:
+		"spin":
+			_model.attack("melee", 0.1)
+			_model.spin(0.55)
+			for i: int in skill.hits:
+				create_tween().tween_callback(func() -> void:
+					Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, skill.radius, 359.0, 0.2)
+				).set_delay(0.08 + i * 0.18)
+		"leap":
+			_hop_left = skill.time
+			_hop_time = skill.time
+			_model.attack("melee", skill.time)
+			create_tween().tween_callback(func() -> void:
+				Fx.burst(get_parent(), _visual.global_position, Color("c9a27a"), skill.radius)
+			).set_delay(skill.time)
+		"lunge":
+			_model.attack("melee", skill.time)
+			create_tween().tween_callback(func() -> void:
+				Fx.slash(get_parent(), _visual.global_position, _model.rotation.y, skill.radius, 140.0, 0.2)
+			).set_delay(skill.time)
+		"arrows": _model.attack("arrow", 0.15)
+		"cloud": _model.attack("melee", 0.2)
+		"buff": Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 5.0)
+
+
+func show_buff(time: float) -> void:
+	buff_left = time
+	Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 1.5)
 
 
 func show_hit() -> void:
@@ -147,6 +210,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_attack_cooldown = maxf(_attack_cooldown - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
+	for skill_id: String in skill_cooldowns:
+		skill_cooldowns[skill_id] = maxf(skill_cooldowns[skill_id] - delta, 0.0)
 	if input_enabled:
 		_handle_actions()
 	_simulate(delta)
@@ -175,6 +240,9 @@ func _process(delta: float) -> void:
 		_adapt_to_zoom()
 	var moved := _visual.global_position - _last_position
 	_last_position = _visual.global_position
+	buff_left = maxf(buff_left - delta, 0.0)
+	_hop_left = maxf(_hop_left - delta, 0.0)
+	_model.position.y = sin(_hop_left / _hop_time * PI) * 1.5
 	_model.animate(moved, delta, dodging)
 
 
@@ -212,6 +280,9 @@ func _update_portal(delta: float) -> void:
 
 
 func _handle_actions() -> void:
+	# The session may have ended earlier in this frame.
+	if Save.inventory == null:
+		return
 	if downed:
 		if Input.is_action_just_pressed("interact"):
 			Net.send_request("respawn", [])
@@ -222,19 +293,53 @@ func _handle_actions() -> void:
 		drink_tonic()
 	if Input.is_action_just_pressed("town"):
 		start_portal()
-	if dodging or _attack_cooldown > 0.0 or mouse_blocked:
+	if dodging or _dash_left > 0.0 or _attack_cooldown > 0.0:
+		return
+	for action: String in Save.character.skill_bar:
+		# Exact match: Shift+C opens a window and must not trigger C.
+		if Input.is_action_just_pressed(action, true) and use_skill(Save.character.skill_bar[action]):
+			return
+	if mouse_blocked:
 		return
 	for slot: String in ["secondary", "primary"]:
 		var attack: Dictionary = stats[slot]
 		if Input.is_action_pressed("attack_" + slot) and resource >= attack.cost \
 				and not Items.attack_damage(attack, totals).is_empty():
-			_attack_cooldown = attack.cooldown
-			_slow_left = float(attack.windup) + 0.15
+			_attack_cooldown = attack.cooldown / _pace()
+			_slow_left = attack.windup / _pace() + 0.15
 			# Shown at once; the host confirms with its next vitals update.
 			resource -= attack.cost
 			play_attack(slot, _model.rotation.y)
 			Net.send_request("attack", [slot, _model.rotation.y])
 			return
+
+
+func can_use(id: String) -> bool:
+	var skill: Dictionary = Progress.SKILLS[id]
+	var rank: int = build.skills.get(id, 0)
+	if downed or rank < 1 or resource < skill.cost or skill_cooldowns.get(id, 0.0) > 0.0:
+		return false
+	return skill.kind == "buff" or not Items.attack_damage(Progress.as_attack(id, rank), totals).is_empty()
+
+
+func use_skill(id: String) -> bool:
+	if not can_use(id):
+		return false
+	var skill: Dictionary = Progress.SKILLS[id]
+	skill_cooldowns[id] = skill.cooldown
+	_attack_cooldown = 0.3
+	resource -= skill.cost
+	portal_progress = 0.0
+	if skill.kind in ["leap", "lunge"]:
+		var offset := _aim_point - global_position
+		offset.y = 0.0
+		var distance := minf(offset.length(), skill.range) if skill.kind == "leap" else float(skill.range)
+		_dash_left = skill.time
+		_dash_velocity = facing() * distance / skill.time
+		_attack_cooldown = skill.time + 0.1
+	_perform(id, _model.rotation.y)
+	Net.send_request("skill", [id, _model.rotation.y, _aim_point])
+	return true
 
 
 func _simulate(delta: float) -> void:
@@ -244,13 +349,17 @@ func _simulate(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, GameCamera.YAW)
 
-	if input_enabled and not downed and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
+	if input_enabled and not downed and _dash_left <= 0.0 and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
 		dodging = true
 		_dodge_left = DODGE_TIME
 		dodge_cooldown = DODGE_COOLDOWN
 		_dodge_direction = direction.normalized() if direction.length() > 0.1 else facing()
 
-	if dodging:
+	if _dash_left > 0.0 and not downed:
+		_dash_left -= delta
+		velocity.x = _dash_velocity.x
+		velocity.z = _dash_velocity.z
+	elif dodging:
 		velocity.x = _dodge_direction.x * DODGE_SPEED
 		velocity.z = _dodge_direction.z * DODGE_SPEED
 		_dodge_left -= delta
@@ -265,7 +374,7 @@ func _simulate(delta: float) -> void:
 		velocity.x = flat.x
 		velocity.z = flat.z
 	# Enemies block the way, but a dodge slips through them.
-	collision_mask = 1 if dodging or downed else 1 | 4
+	collision_mask = 1 if dodging or downed or _dash_left > 0.0 else 1 | 4
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
 
@@ -273,6 +382,7 @@ func _simulate(delta: float) -> void:
 func _aim() -> void:
 	if aim_override != null:
 		_model.rotation.y = aim_override
+		_aim_point = global_position + facing() * 5.0
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -284,12 +394,14 @@ func _aim() -> void:
 		var direction := mouse - camera.unproject_position(_visual.global_position + Vector3.UP)
 		if direction.length() > 20.0:
 			_model.rotation.y = GameCamera.YAW + atan2(-direction.x, -direction.y)
+		_aim_point = global_position + facing() * 5.0
 		return
 	# Aim at chest height, where weapons and arrows travel.
 	var hit: Variant = Plane(Vector3.UP, _visual.global_position.y + 1.0).intersects_ray(
 			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null:
 		return
+	_aim_point = hit
 	var offset: Vector3 = hit - _visual.global_position
 	if Vector2(offset.x, offset.z).length() > 0.2:
 		_model.rotation.y = atan2(-offset.x, -offset.z)

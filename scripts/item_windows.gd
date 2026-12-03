@@ -7,10 +7,11 @@ extends Control
 const CELL := 40
 const PAD := 18
 const TITLE_HEIGHT := 44.0
-const SHEET_SIZE := Vector2(330, 538)
+const SHEET_SIZE := Vector2(340, 700)
+const SKILLS_SIZE := Vector2(470, 470)
 const DIALOG_WIDTH := 400.0
 const OPTIONS_WIDTH := 400.0
-const KEYS_SIZE := Vector2(600, 650)
+const KEYS_SIZE := Vector2(600, 676)
 const KEY_ROW := 27
 const DOLL_ROWS := 7.1
 const DIALOG_REACH := 5.5
@@ -41,6 +42,7 @@ var stash_open := false
 var sheet_open := false
 var options_open := false
 var keys_open := false
+var skills_open := false
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
 
@@ -56,7 +58,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "keys"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "keys", "skills"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -180,7 +182,7 @@ func _stored_on(page: int) -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or options_open or keys_open or not partner.is_empty()
+	return inventory_open or stash_open or sheet_open or options_open or keys_open or skills_open or not partner.is_empty()
 
 
 func is_typing() -> bool:
@@ -204,7 +206,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "keys": keys_open}[window]
+	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "keys": keys_open, "skills": skills_open}[window]
 
 
 func _raise(window: String) -> void:
@@ -224,6 +226,11 @@ func toggle_inventory() -> void:
 func toggle_sheet() -> void:
 	sheet_open = not sheet_open
 	_raise("sheet")
+
+
+func toggle_skills() -> void:
+	skills_open = not skills_open
+	_raise("skills")
 
 
 func toggle_options() -> void:
@@ -259,6 +266,7 @@ func close_all() -> void:
 	sheet_open = false
 	options_open = false
 	keys_open = false
+	skills_open = false
 	_capturing = []
 	partner = {}
 	close()
@@ -298,6 +306,7 @@ func _close_window(window: String) -> void:
 			_update_visibility()
 		"sheet": sheet_open = false
 		"options": options_open = false
+		"skills": skills_open = false
 		"keys":
 			keys_open = false
 			_capturing = []
@@ -307,6 +316,15 @@ func _close_window(window: String) -> void:
 ## The next key or mouse button becomes the binding. Esc cancels, Delete clears.
 func _input(event: InputEvent) -> void:
 	if _capturing.is_empty():
+		# Pressing the key of a slot over a learned skill puts it there.
+		var hovered := _skill_at(get_local_mouse_position())
+		if not hovered.is_empty() and Save.character.build.skills.has(hovered):
+			for i in 6:
+				var action := "skill_%d" % (i + 1)
+				if event.is_action_pressed(action, false, true):
+					get_viewport().set_input_as_handled()
+					Input.action_release(action)
+					Save.assign_skill(hovered, action)
 		return
 	var key := event as InputEventKey
 	var button := event as InputEventMouseButton
@@ -412,6 +430,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _options_row(i).has_point(mouse):
 				_change_option(OPTIONS[i])
 				break
+	elif window == "sheet" and button.button_index == MOUSE_BUTTON_LEFT:
+		for i in Progress.STATS.size():
+			if _plus_rect(i).has_point(mouse):
+				Save.spend_stat(Progress.STATS[i], Progress.STAT_POINTS if button.shift_pressed else 1)
+	elif window == "skills" and button.button_index == MOUSE_BUTTON_LEFT:
+		var skill := _skill_at(mouse)
+		if not skill.is_empty():
+			Save.spend_skill(skill)
 	elif window == "keys" and button.button_index == MOUSE_BUTTON_LEFT:
 		if _reset_rect().has_point(mouse):
 			Settings.reset_keys()
@@ -454,7 +480,7 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 				if inventory.held.is_empty():
 					inventory.take_worn(slot)
 				elif not inventory.wear_held(slot):
-					show_message(Lang.t("item.identify_first" if not inventory.held.known else "item.cannot_wear"))
+					show_message(_why_not(inventory.held))
 			return
 	if button == MOUSE_BUTTON_LEFT and inventory.held.is_empty() and _bag_sort_rect().has_point(mouse):
 		inventory.sort_bag()
@@ -482,7 +508,15 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 			else:
 				show_message(Lang.t("item.no_scrolls"))
 		elif not inventory.quick_wear(entry):
-			show_message(Lang.t("item.cannot_wear"))
+			show_message(_why_not(entry.item))
+
+
+func _why_not(item: Dictionary) -> String:
+	if not item.known:
+		return Lang.t("item.identify_first")
+	if Items.can_wear(item, Save.inventory.hero) and Save.inventory.level < Items.required_level(item):
+		return Lang.t("item.required", {"value": Items.required_level(item)})
+	return Lang.t("item.cannot_wear")
 
 
 func _click_stash(mouse: Vector2, button: MouseButton) -> void:
@@ -563,6 +597,32 @@ func _options_row(index: int) -> Rect2:
 	return Rect2(area.position.x + PAD + 6, area.position.y + 62 + index * 46, area.size.x - PAD * 2 - 12, 38)
 
 
+func _skills_rect() -> Rect2:
+	return _placed("skills", SKILLS_SIZE, (size - SKILLS_SIZE) / 2.0 - Vector2(0, 60))
+
+
+func _skill_rect(branch: int, place: int) -> Rect2:
+	var area := _skills_rect()
+	return Rect2(area.position.x + SKILLS_SIZE.x * (branch + 0.5) / 3.0 - 32, area.position.y + 140 + place * 102, 64, 64)
+
+
+## Existing skill under the mouse in the open skill window, or "".
+func _skill_at(mouse: Vector2) -> String:
+	if not skills_open or Save.inventory == null or _window_at(mouse) != "skills":
+		return ""
+	var branches: Dictionary = Progress.BRANCHES[Save.character.hero]
+	for branch in 3:
+		for place in 3:
+			if _skill_rect(branch, place).has_point(mouse):
+				return branches.values()[branch][place]
+	return ""
+
+
+func _plus_rect(index: int) -> Rect2:
+	var area := _sheet_rect()
+	return Rect2(area.end.x - PAD - 22, area.position.y + 125 + index * 27, 22, 22)
+
+
 func _keys_rect() -> Rect2:
 	return _placed("keys", KEYS_SIZE, (size - KEYS_SIZE) / 2.0 - Vector2(0, 40))
 
@@ -616,6 +676,7 @@ func _rect(window: String) -> Rect2:
 		"dialog": return _dialog_rect()
 		"options": return _options_rect()
 		"keys": return _keys_rect()
+		"skills": return _skills_rect()
 	return _sheet_rect()
 
 
@@ -670,10 +731,11 @@ func _draw() -> void:
 		match window:
 			"inventory": found = _draw_inventory(pointer)
 			"stash": found = _draw_stash(pointer)
-			"sheet": _draw_sheet()
+			"sheet": _draw_sheet(pointer)
 			"dialog": _draw_dialog(pointer)
 			"options": _draw_options(pointer)
 			"keys": _draw_keys(pointer)
+			"skills": _draw_skills(pointer)
 		_draw_close(_rect(window), pointer)
 		if not found.is_empty():
 			hovered = found
@@ -685,6 +747,8 @@ func _draw() -> void:
 		_draw_item(held, Rect2(mouse - held_size / 2.0, held_size))
 	elif not hovered.is_empty():
 		_draw_tooltip(hovered, mouse)
+	elif not _skill_at(mouse).is_empty():
+		_draw_cards([{"lines": Progress.describe(_skill_at(mouse), Save.character.build, world.local_player().totals), "worn": false}], mouse)
 
 
 func _draw_stash(mouse: Vector2) -> Dictionary:
@@ -720,7 +784,7 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 		elif place.size.x > CELL:
 			_text(place.get_center() + Vector2(0, 5), Lang.t("slot." + slot), Color(1, 1, 1, 0.28), 14, HORIZONTAL_ALIGNMENT_CENTER)
 		if not inventory.held.is_empty() and slot in Items.slots_for(inventory.held):
-			draw_rect(place, Color(0.3, 0.9, 0.3, 0.12) if Items.can_wear(inventory.held, inventory.hero) else Color(0.9, 0.2, 0.2, 0.15))
+			draw_rect(place, Color(0.3, 0.9, 0.3, 0.12) if inventory.can_put_on(inventory.held) else Color(0.9, 0.2, 0.2, 0.15))
 	var grid := _grid_rect()
 	for x in Inventory.COLUMNS:
 		for y in Inventory.ROWS:
@@ -817,14 +881,62 @@ func _draw_close(area: Rect2, mouse: Vector2) -> void:
 		draw_line(place.get_center() + Vector2(-4.5 * side, -4.5), place.get_center() + Vector2(4.5 * side, 4.5), color, 1.6, true)
 
 
-func _draw_sheet() -> void:
+func _draw_skills(mouse: Vector2) -> void:
+	var area := _skills_rect()
+	var build: Dictionary = Save.character.build
+	_panel(area, Lang.t("skills.title"))
+	var points := Progress.free_skill_points(build)
+	_text(Vector2(area.get_center().x, area.position.y + 70), Lang.t("skills.points", {"count": points}),
+			Color("ffcf5a") if points > 0 else HINT, 18, HORIZONTAL_ALIGNMENT_CENTER)
+	var branches: Dictionary = Progress.BRANCHES[Save.character.hero]
+	for branch in 3:
+		var column := _skill_rect(branch, 0).get_center().x
+		UiStyle.draw_text(self, Vector2(column, area.position.y + 112), Lang.t("branch." + branches.keys()[branch]), UiStyle.GOLD, 19, true, UiStyle.TITLE_FONT)
+		for place in 3:
+			var cell := _skill_rect(branch, place)
+			var id: String = branches.values()[branch][place]
+			if place > 0:
+				draw_line(Vector2(column, cell.position.y - 13), Vector2(column, cell.position.y - 2), Color(UiStyle.GOLD_DIM, 0.5), 2.0)
+			if id.is_empty():
+				UiStyle.draw_slot(self, cell, Color(UiStyle.GOLD_DIM, 0.35))
+				_text(cell.get_center() + Vector2(0, 7), "?", Color(1, 1, 1, 0.16), 24, HORIZONTAL_ALIGNMENT_CENTER)
+				continue
+			var rank: int = build.skills.get(id, 0)
+			var can_learn := points > 0 and rank < Progress.MAX_RANK
+			UiStyle.draw_slot(self, cell, UiStyle.GOLD if cell.has_point(mouse) or can_learn else UiStyle.GOLD_DIM, Color(0, 0, 0, 0.6))
+			SkillIcons.draw(self, id, cell.grow(-7), SkillIcons.color(id) if rank > 0 else Color(0.36, 0.35, 0.33))
+			_text(Vector2(cell.get_center().x, cell.end.y + 18), str(rank), TEXT if rank > 0 else HINT, 17, HORIZONTAL_ALIGNMENT_CENTER)
+			for action: String in Save.character.skill_bar:
+				if Save.character.skill_bar[action] == id:
+					_text(cell.position + Vector2(5, 15), Settings.key_label(action), Color("f0dca8"), 14)
+
+
+func _draw_sheet(mouse: Vector2) -> void:
 	var player := world.local_player()
 	if player == null:
 		return
 	var area := _sheet_rect()
 	_panel(area, Save.character.name)
-	_text(area.position + Vector2(area.size.x / 2.0, 66), Lang.t("hero." + Save.character.hero), HINT, 17,
+	_text(area.position + Vector2(area.size.x / 2.0, 66), Lang.t("sheet.level", {"hero": Lang.t("hero." + Save.character.hero), "level": Save.character.build.level}), HINT, 17,
 			HORIZONTAL_ALIGNMENT_CENTER)
+	var build: Dictionary = Save.character.build
+	_text(area.position + Vector2(area.size.x / 2.0, 88), Lang.t("sheet.xp", {"xp": roundi(Save.character.xp), "needed": roundi(Progress.xp_needed(build.level))}),
+			HINT, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	var points := Progress.free_stat_points(build)
+	_text(area.position + Vector2(area.size.x / 2.0, 114), Lang.t("sheet.points", {"count": points}), Color("ffcf5a") if points > 0 else HINT, 17, HORIZONTAL_ALIGNMENT_CENTER)
+	var hovered_stat := ""
+	for i in Progress.STATS.size():
+		var plus := _plus_rect(i)
+		var stat := Progress.STATS[i]
+		_text(Vector2(area.position.x + PAD, plus.end.y - 5), Lang.t("stat." + stat), TEXT, 18)
+		_text(Vector2(plus.position.x - 34, plus.end.y - 5), str(build.stats.get(stat, 0)), TEXT, 18, HORIZONTAL_ALIGNMENT_CENTER)
+		if points > 0:
+			UiStyle.draw_slot(self, plus, UiStyle.GOLD, Color(0.17, 0.13, 0.08, 0.95) if plus.has_point(mouse) else Color(0.1, 0.08, 0.06, 0.9))
+			draw_line(plus.get_center() - Vector2(5, 0), plus.get_center() + Vector2(5, 0), Color("ffcf5a"), 2.0)
+			draw_line(plus.get_center() - Vector2(0, 5), plus.get_center() + Vector2(0, 5), Color("ffcf5a"), 2.0)
+		if Rect2(area.position.x, plus.position.y, area.size.x, 25).has_point(mouse):
+			hovered_stat = stat
+	UiStyle.draw_ornament(self, Vector2(area.get_center().x, area.position.y + 241), area.size.x * 0.36)
 	var sum: Dictionary = player.totals
 	var primary := Items.attack_damage(player.stats.primary, sum)
 	var secondary := Items.attack_damage(player.stats.secondary, sum)
@@ -836,21 +948,28 @@ func _draw_sheet() -> void:
 		["primary", "%d-%d" % [primary[0], primary[1]]],
 		["secondary", "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"],
 		["crit", "%d%%" % roundi(Data.BASE_CRIT + sum.crit)],
+		["attack_speed", "+%d%%" % roundi(sum.attack_speed)],
 		["crit_damage", "+%d%%" % roundi(Data.BASE_CRIT_DAMAGE + sum.crit_damage)],
 		["life_on_hit", "%d" % roundi(sum.life_on_hit)],
 		["life_leech", "%d%%" % roundi(sum.life_leech)],
 		["life_regen", "%.1f" % (sum.max_life * Data.LIFE_REGEN + sum.life_regen)],
 		["resource_on_hit", "%d" % roundi(sum.resource_on_hit)],
-		["resource_regen", "%d" % roundi(sum.resource_regen + (Data.FOCUS_REGEN if player.stats.resource == "focus" else 0.0))],
+		["resource_regen", "%d" % roundi(sum.resource_regen + (Data.FOCUS_REGEN * sum.resource_factor if player.stats.resource == "focus" else 0.0))],
 		["speed", "+%d%%" % roundi(sum.speed)],
 		["potion", "+%d%%" % roundi(sum.potion)],
 		["gold_find", "+%d%%" % roundi(sum.gold)],
 	]
 	for i in rows.size():
-		var y := area.position.y + 98 + i * 27
+		var y := area.position.y + 264 + i * 25
 		_text(Vector2(area.position.x + PAD, y), Lang.t("stats." + rows[i][0]), HINT, 18)
 		var width := UiStyle.text_width(rows[i][1], 18)
 		_text(Vector2(area.end.x - PAD - width, y), rows[i][1], TEXT, 18)
+	if not hovered_stat.is_empty():
+		var lines: Array[Array] = [[Lang.t("stat." + hovered_stat), Color("e6d3a3")]]
+		var text := Lang.t("stat_text." + hovered_stat, {"main": Lang.t("stat.main") if player.stats.main_stat == hovered_stat else ""})
+		for line in text.split("\n", false):
+			lines.append([line, TEXT])
+		_draw_cards([{"lines": lines, "worn": false}], mouse)
 
 
 func _draw_item(item: Dictionary, place: Rect2) -> void:
@@ -871,11 +990,15 @@ func _draw_tooltip(item: Dictionary, mouse: Vector2) -> void:
 	var hero := Save.inventory.hero
 	var equipment := Save.inventory.equipment
 	var is_worn := equipment.values().any(func(worn: Dictionary) -> bool: return worn.uid == item.uid)
-	var cards: Array[Dictionary] = [{"lines": Items.describe(item, hero), "worn": is_worn}]
+	var cards: Array[Dictionary] = [{"lines": Items.describe(item, hero, Save.inventory.level), "worn": is_worn}]
 	if not is_worn:
 		for slot in Items.slots_for(item):
 			if equipment.has(slot):
-				cards.append({"lines": Items.describe(equipment[slot], hero), "worn": true})
+				cards.append({"lines": Items.describe(equipment[slot], hero, Save.inventory.level), "worn": true})
+	_draw_cards(cards, mouse)
+
+
+func _draw_cards(cards: Array[Dictionary], mouse: Vector2) -> void:
 	var total := Vector2.ZERO
 	for card in cards:
 		var width := UiStyle.text_width(Lang.t("item.worn"), 17)

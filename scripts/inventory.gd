@@ -10,6 +10,8 @@ const COLUMNS := 10
 const ROWS := 8
 
 var hero: String
+## Level of the character, for the requirements of items.
+var level := 1
 ## slot -> item
 var equipment: Dictionary
 ## [{ item, x, y }]
@@ -150,13 +152,17 @@ func take(entry: Dictionary) -> void:
 
 ## Wears the held item; what was worn there goes to the mouse.
 func wear_held(slot: String) -> bool:
-	if held.is_empty() or slot not in Items.slots_for(held) or not Items.can_wear(held, hero):
+	if held.is_empty() or slot not in Items.slots_for(held) or not can_put_on(held):
 		return false
 	var old: Dictionary = equipment.get(slot, {})
 	equipment[slot] = held
 	held = old
 	_equipment_updated()
 	return true
+
+
+func can_put_on(item: Dictionary) -> bool:
+	return Items.can_wear(item, hero) and level >= Items.required_level(item)
 
 
 func take_worn(slot: String) -> void:
@@ -169,7 +175,7 @@ func take_worn(slot: String) -> void:
 ## Right click: puts a bag item on and the old one in its place.
 func quick_wear(entry: Dictionary) -> bool:
 	var item: Dictionary = entry.item
-	if not Items.can_wear(item, hero):
+	if not can_put_on(item):
 		return false
 	var slots := Items.slots_for(item)
 	var slot := slots[0]

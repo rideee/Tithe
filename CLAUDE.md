@@ -23,20 +23,22 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 2. Combat, first enemies | Works, adjusted after feedback, balance not judged |
 | 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
-| **4. Levels, stats, first skills** | **Next** |
+| 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
+| Basic sounds (agreed to follow step 4) | Ask before downloading packs |
+| **5. Random maps, camp, merchant** | **Next** |
 
 Working: menu, solo, host/join by IP, warrior and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
-### For step 4
+### For step 5
 
-- Points: strength, dexterity, vitality, energy. Skill tree 3 x 3 per class, 3 skills each in version 0.1.
-- Skills go on `LMB RMB Q E R Z X C`; the slots in `action_bar.gd` and actions `skill_1`..`skill_6` already exist. Use exact matching: `Shift+C` (character sheet) must not trigger the skill on `C`.
-- Dexterity gives crit and attack speed (there is no hit chance). No level cap.
-- Items need a required character level (missing now). Store experience and points in `save.gd`.
-- The character sheet (`K`) gets level and points. Every window must be movable and remembered (`Settings.windows`).
+- Forest, small monastery from modules, layout from the host's seed. The camp stays fixed.
+- Merchant and blacksmith use the dialog window; gold needs a use. `M` main map, `Tab` map overlay.
+- Enemies placed on maps replace the waves; `Combat.area_level()` must then come from the place.
 
 ### Known gaps
 
+- Skill tree: only the first place of each branch exists (6 of 18 skills). Points cannot be redistributed.
+- Leap and lunge do not pass over trees and rocks.
 - Waves and the clearing are temporary; random module maps come in step 5. No merchant, so gold has no use.
 - Camp equipment is decoration except the stash. The monk has topics but no quests.
 - No deleting of characters, ground name filter or shared gold.
@@ -63,6 +65,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `items.gd`, `inventory.gd`, `loot.gd` | Item data and maths; bag and worn gear; ground items and supplies |
 | `item_icons.gd`, `item_model.gd`, `weapon_mesh.gd` | Icons rendered from 3D models |
 | `portals.gd`, `portal_model.gd` | Player portals, kept by the host |
+| `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
 | `dialogs.gd` | Conversations; quests will go here |
 | `character_model.gd`, `pose_modifier.gd` | Modular person, pose corrections |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
@@ -75,6 +78,8 @@ Rules of the code:
 - **Movement and dodge** are simulated by the owner, others see them smoothed.
 - **Saves** in `user://save` have checksums and `.bak` copies; stash transfers use a journal. Tests use their own folder and must never touch real saves.
 - **New item or affix:** entry in `items.gd` plus texts in both language files. **Every text** belongs in `lang/en.txt` and `lang/pl.txt`.
+- **Build** (`level, stats, skills`) lives in `Save.character.build`, is sent with the `gear` request and always goes through `Progress.sanitize`. Never drop worn items on load: level requirements are only checked when putting things on.
+- **New skill:** entry in `Progress.SKILLS` and `BRANCHES`, an icon, texts; the `kind` is handled in `Combat._use_skill` and `Player._perform`.
 - **New action:** entry in `Settings.DEFAULT_KEYS` plus an `action.*` text; it appears in the key window by itself.
 - **Protocol change:** raise `config/version` in `project.godot`.
 - **3D textures need mipmaps** (default in `project.godot`), the campfire has no specular and hair is matt on purpose: otherwise surfaces glitter.
@@ -98,7 +103,8 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `smooth`, `twist`, `feet` | Screen shake, body twist, boots on the ground |
 | `crowd` | Performance with 30 enemies |
 | `shimmer`, `fireside` | Flickering surfaces |
+| `skill_look` | Skill window, sheet, every skill |
 | `details` | Helmets and hoods, potions, blood |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 
-Always look at screenshots after visual changes. Maps are random: repeat combat tests after AI changes.
+Always look at screenshots after visual changes. Before changing the save format run role `check_saves` (headless) on a copy of real saves in `user://test_save_copy`. Maps are random: repeat combat tests after AI changes.

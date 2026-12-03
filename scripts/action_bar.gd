@@ -11,7 +11,7 @@ const REDRAW_INTERVAL := 0.05
 ## Slots before the skills.
 const FIRST_SKILL := 3
 const SKILLS := ["attack_primary", "attack_secondary", "skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6"]
-const BUTTONS := ["town", "inventory", "character", "options"]
+const BUTTONS := ["town", "inventory", "character", "options", "skills"]
 const LIFE_COLOR := Color("9c1512")
 const FURY_COLOR := Color("c06c12")
 const FOCUS_COLOR := Color("1f8a74")
@@ -104,12 +104,13 @@ func press(button: String) -> void:
 		"inventory": windows.toggle_inventory()
 		"character": windows.toggle_sheet()
 		"options": windows.toggle_options()
+		"skills": windows.toggle_skills()
 
 
 # --- Layout ---------------------------------------------------------------------------
 
 func _bar_rect() -> Rect2:
-	var width := (SKILLS.size() + FIRST_SKILL) * (SLOT + GAP) + 24.0 + SMALL * 2 + GAP * 3 + 26.0
+	var width := (SKILLS.size() + FIRST_SKILL) * (SLOT + GAP) + 24.0 + SMALL * 3 + GAP * 4 + 26.0
 	return Rect2((size.x - width) / 2.0, size.y - SLOT - 34.0, width, SLOT + 24.0)
 
 
@@ -133,7 +134,7 @@ func _slot_rect(index: int) -> Rect2:
 func _button_rect(index: int) -> Rect2:
 	var start := _slot_rect(SKILLS.size() + FIRST_SKILL - 1).end.x + 14.0
 	var cell := (SLOT - 4.0) / 2.0
-	return Rect2(start + (index % 2) * (SMALL + GAP), _bar_rect().position.y + 12.0 + (index / 2) * (cell + 4.0), SMALL, cell)
+	return Rect2(start + (index % 3) * (SMALL + GAP), _bar_rect().position.y + 12.0 + (index / 3) * (cell + 4.0), SMALL, cell)
 
 
 # --- Drawing ------------------------------------------------------------------------
@@ -155,12 +156,25 @@ func _draw() -> void:
 			icon = ItemIcons.get_icon(worn.base) if not worn.is_empty() else null
 			usable = player.resource >= attack.cost and not Items.attack_damage(attack, player.totals).is_empty()
 		_icon_slot(i + FIRST_SKILL, icon, usable)
+		var skill: String = Save.character.skill_bar.get(SKILLS[i], "")
+		if not skill.is_empty():
+			SkillIcons.draw(self, skill, _slot_rect(i + FIRST_SKILL).grow(-5), SkillIcons.color(skill) if player.can_use(skill) \
+					or player.skill_cooldowns.get(skill, 0.0) > 0.0 else Color(0.3, 0.29, 0.28))
 	var mouse := get_local_mouse_position()
 	for i in BUTTONS.size():
 		var area := _button_rect(i)
 		var hovered := area.has_point(mouse) and not windows.owns_mouse()
 		UiStyle.draw_slot(self, area, UiStyle.GOLD if hovered else Color(UiStyle.GOLD_DIM, 0.8), Color(0.13, 0.1, 0.08, 0.9))
 		_symbol(BUTTONS[i], area.get_center(), Color("f0dca8") if hovered else UiStyle.GOLD)
+		# Unspent points make the button shine.
+		var build: Dictionary = Save.character.build
+		if (BUTTONS[i] == "skills" and Progress.free_skill_points(build) > 0) or (BUTTONS[i] == "character" and Progress.free_stat_points(build) > 0):
+			draw_circle(area.position + Vector2(area.size.x - 4, 4), 4.0, Color("ffcf5a"))
+	# Experience along the upper edge.
+	var bar_area := _bar_rect()
+	var track := Rect2(bar_area.position + Vector2(14, 3), Vector2(bar_area.size.x - 28, 4))
+	draw_rect(track, Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(track.position, Vector2(track.size.x * clampf(Save.character.xp / Progress.xp_needed(Save.character.build.level), 0.0, 1.0), 4)), Color("c9a24a"))
 
 	if player.portal_progress > 0.0:
 		var bar := Rect2(size.x / 2.0 - 130, size.y - 180, 260, 12)
@@ -187,7 +201,17 @@ func _draw_front() -> void:
 		var corner := _slot_rect(i).end
 		UiStyle.draw_text(_front, corner - Vector2(9, 5), str(count), Color.WHITE if count > 0 else Color("d05548"), 18, true)
 	for i in SKILLS.size():
+		var skill: String = Save.character.skill_bar.get(SKILLS[i], "")
+		if player.skill_cooldowns.get(skill, 0.0) > 0.0:
+			var slot := _slot_rect(i + FIRST_SKILL)
+			var height: float = (slot.size.y - 2) * clampf(player.skill_cooldowns[skill] / Progress.SKILLS[skill].cooldown, 0.0, 1.0)
+			_front.draw_rect(Rect2(slot.position.x + 1, slot.end.y - 1 - height, slot.size.x - 2, height), Color(0, 0, 0, 0.62))
 		_key(_slot_rect(i + FIRST_SKILL), SKILLS[i])
+	if player.buff_left > 0.0:
+		var place := Rect2(_bar_rect().position.x + 20, _bar_rect().position.y - 42, 34, 34)
+		UiStyle.draw_slot(_front, place, UiStyle.GOLD, Color(0, 0, 0, 0.65))
+		SkillIcons.draw(_front, "war_cry", place.grow(-3), SkillIcons.color("war_cry"))
+		UiStyle.draw_text(_front, place.end - Vector2(6, 2), str(ceili(player.buff_left)), Color.WHITE, 15, true)
 	if Settings.show_numbers:
 		for entry: Array in [[_life_rect(), player.life, player.totals.max_life], [_resource_rect(), player.resource, player.totals.max_resource]]:
 			var text := "%d / %d" % [ceili(entry[1]), roundi(entry[2])]
@@ -209,11 +233,18 @@ func _draw_hints() -> void:
 		_hint(_slot_rect(0), Lang.t("hud.potions", {"count": Save.character.potions, "max": limit}))
 	elif _slot_rect(1).has_point(mouse):
 		_hint(_slot_rect(1), Lang.t("hud.tonics_" + player.stats.resource, {"count": Save.character.tonics, "max": limit}))
+	elif Rect2(_bar_rect().position, Vector2(_bar_rect().size.x, 10)).has_point(mouse):
+		_hint(Rect2(mouse, Vector2.ZERO), Lang.t("hud.xp", {"level": Save.character.build.level, "xp": roundi(Save.character.xp),
+				"needed": roundi(Progress.xp_needed(Save.character.build.level))}))
 	elif _slot_rect(2).has_point(mouse):
 		_hint(_slot_rect(2), Lang.t("hud.dodge"))
-	elif Settings.show_numbers:
+	for i in SKILLS.size():
+		var skill: String = Save.character.skill_bar.get(SKILLS[i], "")
+		if not skill.is_empty() and _slot_rect(i + FIRST_SKILL).has_point(mouse):
+			_hint(_slot_rect(i + FIRST_SKILL), Lang.t("skill." + skill))
+	if Settings.show_numbers:
 		return
-	elif _life_rect().has_point(mouse):
+	if _life_rect().has_point(mouse):
 		_hint(_life_rect(), "%s: %d / %d" % [Lang.t("hud.life"), ceili(player.life), roundi(player.totals.max_life)])
 	elif _resource_rect().has_point(mouse):
 		_hint(_resource_rect(), "%s: %d / %d" % [Lang.t("hud." + str(player.stats.resource)), player.resource, roundi(player.totals.max_resource)])
@@ -276,6 +307,11 @@ func _symbol(kind: String, c: Vector2, color: Color) -> void:
 		"character":
 			draw_circle(c + Vector2(0, -4), 4.0, color)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 8), c + Vector2(-5, 2), c + Vector2(5, 2), c + Vector2(8, 8)]), color)
+		"skills":
+			# Three linked points.
+			draw_polyline(PackedVector2Array([c + Vector2(-7, 6), c + Vector2(0, -6), c + Vector2(7, 6)]), color, 1.8, true)
+			for point: Vector2 in [Vector2(-7, 6), Vector2(0, -6), Vector2(7, 6)]:
+				draw_circle(c + point, 3.2, color)
 		"options":
 			for i in 8:
 				var out := Vector2.RIGHT.rotated(i * TAU / 8.0)

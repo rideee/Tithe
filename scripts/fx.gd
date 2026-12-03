@@ -7,6 +7,7 @@ const MAX_STAINS := 70
 ## Shared by all stains and drops.
 static var _stain_mesh: PlaneMesh
 static var _drop_mesh: SphereMesh
+static var _smoke_mesh: QuadMesh
 
 
 static func number(parent: Node3D, pos: Vector3, amount: float, color: Color) -> void:
@@ -107,8 +108,72 @@ static func _stain(parent: Node3D, pos: Vector3, size: float, lifetime: float, g
 	tween.tween_callback(instance.queue_free)
 
 
+## Ring of light running outwards over the ground.
+static func burst(parent: Node3D, pos: Vector3, color: Color, size: float) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.9
+	torus.outer_radius = 1.0
+	var material := _flat(Color(color, 0.7))
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var instance := MeshInstance3D.new()
+	instance.mesh = torus
+	instance.material_override = material
+	instance.position = Vector3(pos.x, 0.12, pos.z)
+	instance.scale = Vector3(0.2, 0.3, 0.2)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+	var tween := instance.create_tween().set_parallel(true)
+	tween.tween_property(instance, "scale", Vector3(size, 0.3, size), 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.4)
+	tween.chain().tween_callback(instance.queue_free)
+
+
+static func poison(parent: Node3D, pos: Vector3, radius: float, time: float) -> void:
+	var particles := CPUParticles3D.new()
+	particles.position = Vector3(pos.x, 0.4, pos.z)
+	particles.amount = 45
+	particles.lifetime = 1.6
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	particles.emission_ring_axis = Vector3.UP
+	particles.emission_ring_height = 0.6
+	particles.emission_ring_radius = radius * 0.85
+	particles.emission_ring_inner_radius = 0.0
+	particles.gravity = Vector3(0, 0.25, 0)
+	particles.initial_velocity_max = 0.4
+	particles.scale_amount_min = 0.7
+	particles.scale_amount_max = 1.6
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	particles.color_ramp = fade
+	if _smoke_mesh == null:
+		var round_fade := GradientTexture2D.new()
+		round_fade.fill = GradientTexture2D.FILL_RADIAL
+		round_fade.fill_from = Vector2(0.5, 0.5)
+		round_fade.fill_to = Vector2(0.5, 0.0)
+		round_fade.gradient = Gradient.new()
+		round_fade.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+		var material := _flat(Color(0.5, 0.72, 0.26, 0.17))
+		material.albedo_texture = round_fade
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.vertex_color_use_as_albedo = true
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		# Otherwise particles waiting at scale zero show up as a black spot.
+		material.billboard_keep_scale = true
+		_smoke_mesh = QuadMesh.new()
+		_smoke_mesh.size = Vector2(1.5, 1.5)
+		_smoke_mesh.material = material
+	particles.mesh = _smoke_mesh
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(particles)
+	var tween := particles.create_tween()
+	tween.tween_interval(maxf(time - 0.6, 0.1))
+	tween.tween_callback(particles.set_emitting.bind(false))
+	_free_later(particles, time + 1.6)
+
+
 ## Translucent fan showing the reach of a melee blow.
-static func slash(parent: Node3D, pos: Vector3, yaw: float, reach: float, arc: float) -> void:
+static func slash(parent: Node3D, pos: Vector3, yaw: float, reach: float, arc: float, opacity := 0.07) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steps := 12
@@ -118,7 +183,7 @@ static func slash(parent: Node3D, pos: Vector3, yaw: float, reach: float, arc: f
 		var b := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, float(i + 1) / steps))
 		for point: Vector3 in [a * reach * 0.6, a * reach, b * reach, a * reach * 0.6, b * reach, b * reach * 0.6]:
 			tool.add_vertex(point)
-	var material := _flat(Color(0.8, 0.85, 1.0, 0.07))
+	var material := _flat(Color(0.8, 0.85, 1.0, opacity))
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var instance := MeshInstance3D.new()
