@@ -1,0 +1,198 @@
+class_name Enemy
+extends CharacterBody3D
+## A human enemy. The host runs its AI; clients show interpolated positions.
+
+const AGGRO_RANGE := 13.0
+const LOSE_RANGE := 22.0
+const PROVOKED_TIME := 6.0
+const MELEE_ARC := 100.0
+
+var id := 0
+var kind := ""
+var life := 1.0
+var max_life := 1.0
+var combat: Combat
+
+var _stats: Dictionary
+var _model: Humanoid
+var _smooth := Interpolator.new()
+var _last_position := Vector3.ZERO
+var _knockback := Vector3.ZERO
+## Host only.
+var _home := Vector3.ZERO
+var _target_id := 0
+var _provoked := 0.0
+var _cooldown := 0.0
+var _windup := 0.0
+var _strafe := 1.0
+
+
+func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maximum: float) -> void:
+	id = enemy_id
+	kind = enemy_kind
+	life = current
+	max_life = maximum
+	position = pos
+	_home = pos
+	_last_position = pos
+	_stats = Data.ENEMIES[kind]
+	_strafe = 1.0 if id % 2 == 0 else -1.0
+	collision_layer = 4
+	collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.8
+	shape.shape = capsule
+	shape.position.y = 0.9
+	add_child(shape)
+	_model = Humanoid.new()
+	add_child(_model)
+	_model.build(_stats.look)
+
+
+func yaw() -> float:
+	return _model.rotation.y
+
+
+func receive_state(pos: Vector3, new_yaw: float) -> void:
+	_smooth.push(pos, new_yaw)
+
+
+func play_attack(new_yaw: float) -> void:
+	_model.rotation.y = new_yaw
+	_model.attack(_stats.type, _stats.windup)
+	# Red glow warns the player that a blow is coming.
+	_model.flash(Color(1.0, 0.15, 0.05, 0.55), _stats.windup + 0.1)
+
+
+func take_hit(new_life: float, direction: Vector3, knockback: float, attacker: int) -> void:
+	life = new_life
+	_model.flash()
+	if not Net.is_host():
+		return
+	_knockback = direction * knockback
+	_target_id = attacker
+	_provoked = PROVOKED_TIME
+	if knockback >= 5.0 and _windup > 0.0:
+		_windup = 0.0
+		_cooldown = 0.6
+
+
+func die(direction: Vector3) -> void:
+	collision_layer = 0
+	collision_mask = 0
+	set_physics_process(false)
+	set_process(false)
+	if Settings.gore and randf() < 0.6:
+		var limb := _model.sever()
+		limb.linear_velocity = direction * 4.0 + Vector3(randf_range(-1, 1), 4.5, randf_range(-1, 1))
+		combat.add_child(limb)
+		limb.create_tween().tween_callback(limb.queue_free).set_delay(10.0)
+	_model.set_fallen(true)
+	create_tween().tween_callback(queue_free).set_delay(10.0)
+
+
+func _process(delta: float) -> void:
+	if not Net.is_host() and _smooth.sample():
+		global_position = _smooth.position
+		_model.rotation.y = _smooth.yaw
+	var moved := global_position - _last_position
+	_last_position = global_position
+	moved.y = 0.0
+	_model.walk(moved.length(), delta, false)
+
+
+func _physics_process(delta: float) -> void:
+	if not Net.is_host():
+		return
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	_provoked = maxf(_provoked - delta, 0.0)
+	_knockback = _knockback.move_toward(Vector3.ZERO, 22.0 * delta)
+	var wish := Vector3.ZERO
+	if _windup > 0.0:
+		_windup -= delta
+		if _windup <= 0.0:
+			_strike()
+	else:
+		wish = _think()
+	var flat := wish * float(_stats.speed) + _knockback
+	if _windup <= 0.0:
+		flat += combat.separation(self) * 2.5
+	velocity = Vector3(flat.x, 0.0 if is_on_floor() else velocity.y - 25.0 * delta, flat.z)
+	move_and_slide()
+
+
+## Chooses a target, maybe starts an attack, and returns the walking direction.
+func _think() -> Vector3:
+	var target := _pick_target()
+	if target == null:
+		var way_home := _flat(_home - global_position)
+		if way_home.length() < 1.0:
+			return Vector3.ZERO
+		_turn(way_home)
+		return way_home.normalized() * 0.6
+	var offset := _flat(target.sim_position - global_position)
+	var distance := offset.length()
+	var direction := offset.normalized()
+	_turn(direction)
+	var in_reach: bool = distance <= float(_stats.range) * (0.85 if _stats.type == "melee" else 1.0)
+	if in_reach and _stats.type != "melee":
+		in_reach = combat.has_line_of_sight(global_position, target.sim_position)
+	if in_reach and _cooldown <= 0.0:
+		_windup = _stats.windup
+		_cooldown = float(_stats.cooldown) + randf_range(0.0, 0.4)
+		combat.enemy_attacks(self)
+		return Vector3.ZERO
+	if _stats.type == "bolt":
+		if distance < float(_stats.keep_away):
+			return -direction
+		if in_reach:
+			return direction.rotated(Vector3.UP, PI / 2 * _strafe) * 0.4
+		return direction
+	return Vector3.ZERO if in_reach else direction
+
+
+func _pick_target() -> Player:
+	var current: Player = combat.world.players.get(_target_id)
+	if current and _can_chase(current):
+		return current
+	_target_id = 0
+	var best: Player = null
+	var best_distance := AGGRO_RANGE
+	for player: Player in combat.world.players.values():
+		var distance := player.sim_position.distance_to(global_position)
+		if not player.downed and distance < best_distance and not World.in_camp(player.sim_position):
+			best = player
+			best_distance = distance
+	if best:
+		_target_id = best.id
+		# Wake up nearby companions.
+		combat.alert_group(self, best.id)
+	return best
+
+
+func alert(player_id: int) -> void:
+	if _target_id == 0:
+		_target_id = player_id
+
+
+func _can_chase(player: Player) -> bool:
+	if player.downed or player.sim_position.distance_to(global_position) > LOSE_RANGE:
+		return false
+	return _provoked > 0.0 or not World.in_camp(player.sim_position)
+
+
+func _strike() -> void:
+	if _stats.type == "melee":
+		combat.enemy_melee(self, float(_stats.range), MELEE_ARC)
+	else:
+		combat.enemy_shoots(self, float(_stats.projectile_speed))
+
+
+func _turn(direction: Vector3) -> void:
+	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-direction.x, -direction.z), 0.25)
+
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)

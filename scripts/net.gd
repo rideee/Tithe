@@ -6,6 +6,10 @@ signal session_started
 signal session_ended(reason_key: String)
 signal player_joined(id: int)
 signal player_left(id: int)
+## Something the host decided, delivered on every machine including the host.
+signal event_received(event: String, args: Array)
+## Something a player wants to do, delivered on the host only.
+signal request_received(id: int, request: String, args: Array)
 signal player_state(id: int, pos: Vector3, yaw: float, dodging: bool)
 
 const MAX_PLAYERS := 4
@@ -13,7 +17,7 @@ const CONNECT_TIMEOUT := 8.0
 const HELLO_TIMEOUT := 5.0
 const MAX_COORD := 10000.0
 
-## id -> { "name": String, "slot": int }
+## id -> { "name": String, "slot": int, "hero": String }
 var players: Dictionary = {}
 var world_seed := 0
 var active := false
@@ -106,6 +110,31 @@ func send_state(pos: Vector3, yaw: float, dodging: bool) -> void:
 		_submit_state.rpc_id(1, pos, yaw, dodging)
 
 
+## Host only: tells everyone, including the host itself.
+func send_event(event: String, args: Array, reliable := true) -> void:
+	for id: int in players:
+		if id != 1:
+			send_event_to(id, event, args, reliable)
+	event_received.emit(event, args)
+
+
+## Host only: tells a single remote player.
+func send_event_to(id: int, event: String, args: Array, reliable := true) -> void:
+	if reliable:
+		_event.rpc_id(id, event, args)
+	else:
+		_fast_event.rpc_id(id, event, args)
+
+
+func send_request(request: String, args: Array) -> void:
+	if not active:
+		return
+	if is_host():
+		request_received.emit(1, request, args)
+	else:
+		_request.rpc_id(1, request, args)
+
+
 static func clean_name(value: String) -> String:
 	var result := ""
 	for c in value.strip_edges():
@@ -118,7 +147,7 @@ func _begin_hosting(with_network: bool) -> void:
 	_attempt += 1
 	online = with_network
 	world_seed = randi()
-	players = {1: {"name": clean_name(Settings.player_name), "slot": 0}}
+	players = {1: {"name": clean_name(Settings.player_name), "slot": 0, "hero": Settings.hero}}
 	active = true
 	session_started.emit()
 
@@ -164,22 +193,22 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _on_connected() -> void:
-	_hello.rpc_id(1, version(), Settings.player_name)
+	_hello.rpc_id(1, version(), Settings.player_name, Settings.hero)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(client_version: String, player_name: String) -> void:
+func _hello(client_version: String, player_name: String, hero: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not active or not is_host() or players.has(id):
 		return
-	if client_version != version():
+	if client_version != version() or not Data.HEROES.has(hero):
 		_reject(id, "error.version")
 		return
 	var slot := _free_slot()
 	if slot < 0:
 		_reject(id, "error.full")
 		return
-	var info := {"name": clean_name(player_name), "slot": slot}
+	var info := {"name": clean_name(player_name), "slot": slot, "hero": hero}
 	for other: int in players:
 		if other != 1:
 			_add_player.rpc_id(other, id, info)
@@ -212,6 +241,25 @@ func _add_player(id: int, info: Dictionary) -> void:
 func _remove_player(id: int) -> void:
 	players.erase(id)
 	player_left.emit(id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _event(event: String, args: Array) -> void:
+	if active:
+		event_received.emit(event, args)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _fast_event(event: String, args: Array) -> void:
+	if active:
+		event_received.emit(event, args)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request(request: String, args: Array) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if is_host() and players.has(id):
+		request_received.emit(id, request, args)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")

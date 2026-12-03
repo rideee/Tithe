@@ -10,11 +10,16 @@ menu.solo = Graj solo
 menu.host = Utwórz serwer
 menu.join = Dołącz do gry
 menu.address = Adres IP hosta
+menu.hero = Bohater
+menu.gore = Krew i rozczłonkowanie
 menu.port = Port (UDP)
 menu.language = Język
 menu.quit = Wyjdź
 menu.connecting = Łączenie z {address}...
 menu.cancel = Anuluj
+
+hero.warrior = Wojownik
+hero.rogue = Łotrzyca
 
 error.host = Nie udało się uruchomić serwera. Port {port} może być zajęty.
 error.address = Wpisz poprawny adres IP.
@@ -23,7 +28,13 @@ error.disconnected = Utracono połączenie z hostem.
 error.version = Host używa innej wersji gry.
 error.full = Serwer jest pełny.
 
-hud.controls = WASD: ruch   Mysz: celowanie   Spacja: unik   Kółko: przybliżenie   Esc: menu
+hud.controls = WASD: ruch   LPM / PPM: ataki   Spacja: unik   Q: mikstura   E (przytrzymaj): podnieś   Esc: menu
+hud.life = Życie
+hud.fury = Furia
+hud.focus = Skupienie
+hud.potion = Mikstura
+hud.enemies = Wrogowie: {count}
+hud.downed = Powalono cię.\nR: powrót do obozu albo czekaj na sojusznika
 hud.dodge = Unik
 hud.players = Gracze: {count}/{max}
 hud.hosting = Inni mogą dołączyć przez: {addresses}   Port: {port}

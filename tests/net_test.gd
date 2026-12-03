@@ -10,10 +10,12 @@ var _reason := "none"
 
 func _ready() -> void:
 	super()
+	Combat.waves_enabled = false
 	Net.session_ended.connect(func(reason: String) -> void: _reason = reason)
 	var args := OS.get_cmdline_user_args()
 	var role: String = args[0]
 	Settings.player_name = role
+	Settings.hero = "rogue" if role in ["mover", "combat"] else "warrior"
 	match role:
 		"host": await _host()
 		"mover": await _mover()
@@ -23,6 +25,7 @@ func _ready() -> void:
 			ProjectSettings.set_setting("application/config/version", "0.0.0")
 			await _expect_rejection("error.version")
 		"solo": await _solo()
+		"combat": await _combat()
 		"shot": await _shot(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
@@ -31,6 +34,8 @@ func _ready() -> void:
 
 func _host() -> void:
 	_check(Net.host(PORT, "127.0.0.1") == OK, "server starts")
+	# Present before anyone joins, so late joiners must receive it.
+	var enemy_id := world.combat.spawn_enemy("thug", Vector3(20, 0.1, -20))
 	await _until(func() -> bool: return Net.players.size() == 4, 20.0, "four players join")
 	var mover := _find("mover")
 	if mover == null:
@@ -38,6 +43,20 @@ func _host() -> void:
 	var start := mover.global_position
 	await _until(func() -> bool: return mover.global_position.distance_to(start) > 3.0, 15.0, "host sees movement")
 	await _until(func() -> bool: return mover.dodging, 10.0, "host sees dodge")
+	await _until(func() -> bool: return world.combat.enemies[enemy_id].life < 45.0, 10.0, "host accepts a client's arrow")
+	var watcher := _find("watcher")
+	world.combat.damage_player(watcher.id, 999.0)
+	_check(watcher.downed, "player falls at zero life")
+	await _until(func() -> bool: return not watcher.downed, 8.0, "watcher respawns on request")
+	var fallen := _find("watcher2")
+	world.combat.damage_player(fallen.id, 999.0)
+	await _wait(0.5)
+	_check(fallen.downed, "second watcher stays down without help")
+	world.local_player().global_position = fallen.sim_position + Vector3(1, 0, 0)
+	Input.action_press("interact")
+	await _until(func() -> bool: return not fallen.downed, 5.0, "ally revives the fallen player")
+	Input.action_release("interact")
+	_check(fallen.life < 100.0, "revived with part of life")
 	await _until(func() -> bool: return Net.players.size() == 3, 15.0, "host notices a player leaving")
 	_check(world.players.size() == 3, "left player is removed")
 	await _wait(2.0)
@@ -59,12 +78,26 @@ func _mover() -> void:
 	await _wait(0.15)
 	_check(player.dodging, "dodge starts")
 	await _wait(0.4)
-	_check(not player.dodging and player.dodge_cooldown > 1.0, "dodge ends and cools down")
+	_check(not player.dodging and player.dodge_cooldown > 0.3, "dodge ends and cools down")
 	Input.action_release("move_right")
 	_press_dodge()
 	await _wait(0.1)
 	_check(not player.dodging, "dodge is blocked by its cooldown")
-	await _wait(2.0)
+	_check(world.combat.enemies.size() == 1, "late joiner sees the enemy")
+	var enemy: Enemy = world.combat.enemies.values()[0]
+	# Walk up to the enemy and shoot until it is wounded.
+	player.global_position = Vector3(12, 0.1, -20)
+	var before := enemy.life
+	Input.action_press("attack_secondary")
+	var end := Time.get_ticks_msec() + 6000
+	while enemy.life >= before and Time.get_ticks_msec() < end:
+		var offset := enemy.global_position - player.global_position
+		player.aim_override = atan2(-offset.x, -offset.z)
+		await get_tree().process_frame
+	Input.action_release("attack_secondary")
+	_check(enemy.life < before, "client's arrow wounds the enemy")
+	player.global_position = Vector3(0, 0.1, 4)
+	await _wait(8.0)
 	Net.leave()
 	await _wait(0.5)
 	_check(menu != null and world == null, "leaving returns to the menu")
@@ -77,6 +110,12 @@ func _watcher() -> void:
 		return
 	var start := mover.global_position
 	await _until(func() -> bool: return mover.global_position.distance_to(start) > 3.0, 15.0, "client sees another client move")
+	if world.local_player() and Settings.player_name == "watcher":
+		await _until(func() -> bool: return world.local_player().downed, 15.0, "client sees its own fall")
+		Input.action_press("respawn")
+		await _wait(0.2)
+		Input.action_release("respawn")
+		await _until(func() -> bool: return not world.local_player().downed, 3.0, "client stands up in camp")
 	await _until(func() -> bool: return _reason != "none", 25.0, "host shutdown is noticed")
 	_check(_reason == "error.disconnected", "reason is disconnected, got " + _reason)
 
@@ -106,15 +145,79 @@ func _solo() -> void:
 	_check(pos.y > -0.1, "player does not fall")
 
 
+## Single-process combat rules: damage, resource, dodge, potion, revive, enemy AI.
+func _combat() -> void:
+	Net.start_solo()
+	await _wait(0.3)
+	var combat := world.combat
+	var player := world.local_player()
+	player.global_position = Vector3(0, 0.1, -12)
+	player.aim_override = 0.0
+	var id := combat.spawn_enemy("knifer", Vector3(0, 0.1, -13.3))
+	var behind := combat.spawn_enemy("knifer", Vector3(0, 0.1, -5))
+	Input.action_press("attack_primary")
+	await _until(func() -> bool: return not combat.enemies.has(id), 4.0, "daggers kill an enemy in front")
+	Input.action_release("attack_primary")
+	_check(combat.enemies.has(behind), "enemy out of reach survives")
+	await _until(func() -> bool: return player.life < 90.0, 8.0, "enemy walks up and wounds the player")
+	for enemy: Enemy in combat.enemies.values():
+		combat._damage_enemy(enemy, 999.0, Vector3.FORWARD, 0.0, 1)
+	_check(combat.enemies.is_empty(), "enemies die at zero life")
+
+	player.sim_dodging = true
+	var life := player.life
+	combat.damage_player(1, 10.0)
+	_check(player.life == life, "dodge avoids damage")
+	player.sim_dodging = false
+	combat.damage_player(1, 20.0)
+	life = player.life
+	Net.send_request("potion", [])
+	await _wait(2.3)
+	_check(player.life > life + 5.0 and player.potion_cooldown > 5.0, "potion heals and cools down")
+
+	Input.action_press("attack_secondary")
+	await _wait(2.0)
+	Input.action_release("attack_secondary")
+	_check(player.resource < 90.0, "bow uses focus (%.0f)" % player.resource)
+	await _wait(3.0)
+	_check(player.resource > 90.0, "focus comes back")
+
+	combat.spawn_enemy("crossbowman", Vector3(0, 0.1, -20))
+	life = player.life
+	await _until(func() -> bool: return player.life < life, 12.0, "crossbow bolt hits a standing player")
+	combat.damage_player(1, 999.0)
+	_check(player.downed, "player falls")
+	for bad: Array in [[], ["primary"], ["life", 0.0], ["primary", NAN], [1, 2], ["primary", "x"]]:
+		Net.send_request("attack", bad)
+	Net.send_request("respawn", [])
+	await _wait(0.3)
+	_check(not player.downed and World.in_camp(player.global_position), "respawn returns to camp")
+
+	_check(Data.enemy_life("thug", 1, 0) == 45.0, "base life")
+	_check(Data.enemy_life("thug", 3, 1) == 135.0, "life scales with players and NG+")
+
+
 ## Saves menu and game screenshots to a folder. Needs a real window.
 func _shot(folder: String) -> void:
 	await _wait(0.5)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("menu.png"))
 	Net.start_solo()
-	Net.players[2] = {"name": "Druh", "slot": 1}
+	# A dummy second hero, hidden from the network code.
+	Net.players[2] = {"name": "Druh", "slot": 1, "hero": "rogue"}
 	Net.player_joined.emit(2)
-	await _wait(3.0)
+	world.combat.remove_player(2)
+	Net.players.erase(2)
+	var player := world.local_player()
+	player.global_position = Vector3(0, 0.1, -9)
+	world.players[2].global_position = Vector3(-2, 0.1, -9)
+	player.aim_override = 0.0
+	for i in 5:
+		world.combat.spawn_enemy(["thug", "knifer", "crossbowman"][i % 3], Vector3(i - 2, 0.1, -12.5))
+	Input.action_press("attack_primary")
+	await _wait(1.7)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("game.png"))
+	await _wait(2.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("game2.png"))
 	print("fps: ", Engine.get_frames_per_second())
 
 

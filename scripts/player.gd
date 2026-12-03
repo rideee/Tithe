@@ -1,42 +1,56 @@
 class_name Player
 extends CharacterBody3D
 ## A hero. The owner simulates movement; everyone else sees it interpolated.
+## Health and resource come from the host (see Combat).
 
-const SPEED := 6.0
 const ACCELERATION := 60.0
+const ATTACK_SLOWDOWN := 0.45
 const DODGE_SPEED := 15.0
 const DODGE_TIME := 0.3
-const DODGE_COOLDOWN := 2.5
+const DODGE_COOLDOWN := 1.2
 const GRAVITY := 25.0
 const SEND_INTERVAL := 1.0 / 30.0
-## Remote players are shown slightly in the past to hide network jitter.
-const INTERPOLATION_DELAY := 0.1
-const TELEPORT_DISTANCE := 6.0
+const HELP_INTERVAL := 0.2
 const COLORS: Array[Color] = [
 	Color("a8322d"), Color("3d6fb0"), Color("4f8f45"), Color("c09a35"),
 ]
 
 var id := 1
+var hero := "warrior"
+var stats: Dictionary
 var is_local := false
 var input_enabled := true
 var dodge_cooldown := 0.0
 var dodging := false
+## Set by tests to aim without a mouse.
+var aim_override: Variant = null
+
+var life := 1.0
+var resource := 0.0
+var downed := false
+var potion_cooldown := 0.0
+var revive_progress := 0.0
+
+## Newest known state, without the smoothing delay. The host uses it for hits.
+var sim_position := Vector3.ZERO
+var sim_dodging := false
 
 var _dodge_left := 0.0
 var _dodge_direction := Vector3.ZERO
 var _send_timer := 0.0
-## Received states: { time, pos, yaw, dodging }
-var _snapshots: Array[Dictionary] = []
-var _walk_phase := 0.0
+var _help_timer := 0.0
+var _attack_cooldown := 0.0
+var _slow_left := 0.0
+var _smooth := Interpolator.new()
 var _last_position := Vector3.ZERO
-
-var _model: Node3D
-var _left_leg: Node3D
-var _right_leg: Node3D
+var _model: Humanoid
 
 
 func setup(player_id: int, info: Dictionary, local: bool) -> void:
 	id = player_id
+	hero = info.hero
+	stats = Data.HEROES[hero]
+	life = stats.life
 	is_local = local
 	name = "Player%d" % player_id
 	_build(info.name, COLORS[int(info.slot) % COLORS.size()])
@@ -44,12 +58,44 @@ func setup(player_id: int, info: Dictionary, local: bool) -> void:
 
 func _ready() -> void:
 	_last_position = global_position
+	sim_position = global_position
 
 
 func receive_state(pos: Vector3, yaw: float, is_dodging: bool) -> void:
-	_snapshots.append({"time": _now(), "pos": pos, "yaw": yaw, "dodging": is_dodging})
-	if _snapshots.size() > 30:
-		_snapshots.pop_front()
+	sim_position = pos
+	sim_dodging = is_dodging
+	_smooth.push(pos, yaw, is_dodging)
+
+
+func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: float, revive: float) -> void:
+	life = new_life
+	resource = new_resource
+	potion_cooldown = potion
+	revive_progress = revive
+	if downed != is_downed:
+		downed = is_downed
+		_model.set_fallen(downed)
+
+
+func teleport(pos: Vector3) -> void:
+	sim_position = pos
+	if is_local:
+		global_position = pos
+		velocity = Vector3.ZERO
+
+
+func play_attack(slot: String, yaw: float) -> void:
+	var attack: Dictionary = stats[slot]
+	_model.rotation.y = yaw
+	_model.attack(attack.type, attack.windup)
+	if attack.type == "melee":
+		create_tween().tween_callback(func() -> void:
+			Fx.slash(get_parent(), global_position, _model.rotation.y, attack.range, attack.arc)
+		).set_delay(attack.windup)
+
+
+func show_hit() -> void:
+	_model.flash(Color(1, 0.2, 0.1, 0.7))
 
 
 func facing() -> Vector3:
@@ -59,7 +105,13 @@ func facing() -> Vector3:
 func _physics_process(delta: float) -> void:
 	if not is_local:
 		return
+	_attack_cooldown = maxf(_attack_cooldown - delta, 0.0)
+	_slow_left = maxf(_slow_left - delta, 0.0)
+	if input_enabled:
+		_handle_actions(delta)
 	_simulate(delta)
+	sim_position = global_position
+	sim_dodging = dodging
 	_send_timer -= delta
 	if _send_timer <= 0.0:
 		_send_timer += SEND_INTERVAL
@@ -68,20 +120,51 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if not is_local:
-		_interpolate()
-	elif input_enabled:
-		_aim_at_mouse()
-	_animate(delta)
+		if _smooth.sample():
+			global_position = _smooth.position
+			_model.rotation.y = _smooth.yaw
+			dodging = _smooth.flag
+	elif input_enabled and not downed:
+		_aim()
+	var moved := global_position - _last_position
+	_last_position = global_position
+	moved.y = 0.0
+	_model.walk(moved.length(), delta, dodging)
+
+
+func _handle_actions(delta: float) -> void:
+	if downed:
+		if Input.is_action_just_pressed("respawn"):
+			Net.send_request("respawn", [])
+		return
+	if Input.is_action_just_pressed("potion") and potion_cooldown <= 0.0:
+		Net.send_request("potion", [])
+	_help_timer -= delta
+	if Input.is_action_pressed("interact") and _help_timer <= 0.0:
+		_help_timer = HELP_INTERVAL
+		Net.send_request("help", [])
+	if dodging or _attack_cooldown > 0.0:
+		return
+	for slot: String in ["secondary", "primary"]:
+		var attack: Dictionary = stats[slot]
+		if Input.is_action_pressed("attack_" + slot) and resource >= attack.cost:
+			_attack_cooldown = attack.cooldown
+			_slow_left = float(attack.windup) + 0.15
+			# Shown at once; the host confirms with its next vitals update.
+			resource -= attack.cost
+			play_attack(slot, _model.rotation.y)
+			Net.send_request("attack", [slot, _model.rotation.y])
+			return
 
 
 func _simulate(delta: float) -> void:
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
 	var input := Vector2.ZERO
-	if input_enabled:
+	if input_enabled and not downed:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, GameCamera.YAW)
 
-	if input_enabled and Input.is_action_just_pressed("dodge") and dodge_cooldown <= 0.0:
+	if input_enabled and not downed and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
 		dodging = true
 		_dodge_left = DODGE_TIME
 		dodge_cooldown = DODGE_COOLDOWN
@@ -91,23 +174,32 @@ func _simulate(delta: float) -> void:
 		velocity.x = _dodge_direction.x * DODGE_SPEED
 		velocity.z = _dodge_direction.z * DODGE_SPEED
 		_dodge_left -= delta
-		dodging = _dodge_left > 0.0
+		dodging = _dodge_left > 0.0 and not downed
 	else:
+		var speed: float = stats.speed
 		# Limiting first keeps dodge momentum out of the run.
-		var flat := Vector3(velocity.x, 0, velocity.z).limit_length(SPEED)
-		flat = flat.move_toward(direction * SPEED, ACCELERATION * delta)
+		var flat := Vector3(velocity.x, 0, velocity.z).limit_length(speed)
+		if _slow_left > 0.0:
+			speed *= ATTACK_SLOWDOWN
+		flat = flat.move_toward(direction * speed, ACCELERATION * delta)
 		velocity.x = flat.x
 		velocity.z = flat.z
+	# Enemies block the way, but a dodge slips through them.
+	collision_mask = 1 if dodging or downed else 1 | 4
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
 
 
-func _aim_at_mouse() -> void:
+func _aim() -> void:
+	if aim_override != null:
+		_model.rotation.y = aim_override
+		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var mouse := get_viewport().get_mouse_position()
-	var hit: Variant = Plane(Vector3.UP, global_position.y).intersects_ray(
+	# Aim at chest height, where weapons and arrows travel.
+	var hit: Variant = Plane(Vector3.UP, global_position.y + 1.0).intersects_ray(
 			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null:
 		return
@@ -116,77 +208,25 @@ func _aim_at_mouse() -> void:
 		_model.rotation.y = atan2(-offset.x, -offset.z)
 
 
-func _interpolate() -> void:
-	if _snapshots.is_empty():
-		return
-	var time := _now() - INTERPOLATION_DELAY
-	while _snapshots.size() > 1 and float(_snapshots[1].time) <= time:
-		_snapshots.pop_front()
-	var from: Dictionary = _snapshots[0]
-	var to: Dictionary = _snapshots[1] if _snapshots.size() > 1 else from
-	var from_pos: Vector3 = from.pos
-	var to_pos: Vector3 = to.pos
-	var weight := 1.0
-	if to.time > from.time:
-		weight = clampf((time - from.time) / (to.time - from.time), 0.0, 1.0)
-	if from_pos.distance_to(to_pos) > TELEPORT_DISTANCE:
-		weight = 1.0
-	global_position = from_pos.lerp(to_pos, weight)
-	_model.rotation.y = lerp_angle(from.yaw, to.yaw, weight)
-	dodging = from.dodging
-
-
-func _animate(delta: float) -> void:
-	var moved := global_position - _last_position
-	_last_position = global_position
-	moved.y = 0.0
-	var speed := moved.length() / maxf(delta, 0.001)
-	_walk_phase += moved.length() * 2.4
-	var swing := sin(_walk_phase) * 0.7 * clampf(speed / SPEED, 0.0, 1.0)
-	_left_leg.rotation.x = lerpf(_left_leg.rotation.x, swing, minf(delta * 20.0, 1.0))
-	_right_leg.rotation.x = lerpf(_right_leg.rotation.x, -swing, minf(delta * 20.0, 1.0))
-	# Placeholder dodge pose: crouch low.
-	_model.scale.y = lerpf(_model.scale.y, 0.55 if dodging else 1.0, minf(delta * 25.0, 1.0))
-
-
-static func _now() -> float:
-	return Time.get_ticks_usec() / 1000000.0
-
-
-## Placeholder model made of primitives, replaced once the asset pack is chosen.
 func _build(display_name: String, color: Color) -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.4
+	capsule.radius = 0.35
 	capsule.height = 1.8
 	shape.shape = capsule
 	shape.position.y = 0.9
 	add_child(shape)
 
-	_model = Node3D.new()
+	_model = Humanoid.new()
 	add_child(_model)
-	var iron := Color("5b6068")
-	var leather := Color("3b2a20")
-	_box(_model, Vector3(0.62, 0.7, 0.36), Vector3(0, 1.15, 0), leather)
-	_box(_model, Vector3(0.66, 0.12, 0.4), Vector3(0, 0.82, 0), iron)
-	_box(_model, Vector3(0.32, 0.34, 0.32), Vector3(0, 1.68, 0), Color("b98d70"))
-	_box(_model, Vector3(0.38, 0.16, 0.38), Vector3(0, 1.84, 0), iron)
-	for side: float in [-1.0, 1.0]:
-		_box(_model, Vector3(0.24, 0.2, 0.36), Vector3(side * 0.42, 1.42, 0), iron)
-		_box(_model, Vector3(0.16, 0.6, 0.18), Vector3(side * 0.42, 1.05, 0), leather)
-	var cloak := _box(_model, Vector3(0.7, 1.05, 0.06), Vector3(0, 0.98, 0.27), color)
-	cloak.rotation.x = -0.14
-	_box(_model, Vector3(0.07, 0.05, 1.1), Vector3(0.42, 0.78, -0.55), Color("9aa0a8"))
-	_box(_model, Vector3(0.3, 0.07, 0.07), Vector3(0.42, 0.78, -0.1), leather)
-	_left_leg = _leg(-0.17, leather)
-	_right_leg = _leg(0.17, leather)
+	_model.build(stats.look, color)
 
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.62
-	torus.outer_radius = 0.7
+	torus.inner_radius = 0.56
+	torus.outer_radius = 0.62
 	ring.mesh = torus
 	ring.scale.y = 0.2
 	ring.position.y = 0.04
@@ -199,9 +239,19 @@ func _build(display_name: String, color: Color) -> void:
 	ring.material_override = glow
 	add_child(ring)
 
+	if is_local:
+		# Light radius around the hero, so nearby enemies stay readable.
+		var light := OmniLight3D.new()
+		light.position.y = 3.5
+		light.light_color = Color("e8d3b0")
+		light.light_energy = 2.2
+		light.omni_range = 12.0
+		light.omni_attenuation = 0.8
+		add_child(light)
+
 	var label := Label3D.new()
 	label.text = display_name
-	label.position.y = 2.35
+	label.position.y = 2.25
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 48
 	label.pixel_size = 0.006
@@ -209,25 +259,3 @@ func _build(display_name: String, color: Color) -> void:
 	label.modulate = color.lightened(0.5)
 	label.no_depth_test = true
 	add_child(label)
-
-
-func _leg(x: float, color: Color) -> Node3D:
-	var hip := Node3D.new()
-	hip.position = Vector3(x, 0.8, 0)
-	_model.add_child(hip)
-	_box(hip, Vector3(0.22, 0.8, 0.24), Vector3(0, -0.4, 0), color)
-	return hip
-
-
-func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.8
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = pos
-	parent.add_child(instance)
-	return instance

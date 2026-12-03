@@ -9,6 +9,7 @@ var target: Node3D
 var distance := 15.0
 
 var _focus := Vector3.ZERO
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -26,6 +27,13 @@ func _process(delta: float) -> void:
 	else:
 		_focus = _focus.lerp(goal, 1.0 - exp(-12.0 * delta))
 	global_position = _focus + global_basis.z * distance
+	_shake = maxf(_shake - delta, 0.0)
+	h_offset = randf_range(-1, 1) * _shake * 0.5
+	v_offset = randf_range(-1, 1) * _shake * 0.5
+
+
+func shake(strength: float) -> void:
+	_shake = maxf(_shake, strength)
 
 
 func _unhandled_input(event: InputEvent) -> void:

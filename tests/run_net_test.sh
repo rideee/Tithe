@@ -8,6 +8,7 @@ run() { timeout 70 "$GODOT" --headless --path . res://tests/net_test.tscn -- "$@
 status=0
 pids=()
 run solo || status=1
+run combat || status=1
 run host & pids+=($!)
 sleep 1
 run oldversion || status=1

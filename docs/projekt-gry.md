@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-03. Etap: wersja 0.1 w budowie, krok 1 gotowy do sprawdzenia przez autora.
+Stan na 2026-12-03. Etap: wersja 0.1 w budowie, krok 1 gotowy, krok 2 czeka na sprawdzenie przez autora.
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -36,7 +36,9 @@ Tithe to mroczny hack and slash 3D na wzór Diablo 2, do gry solo i w co-opie do
 
 - Ruch WASD, celowanie myszą.
 - Trafienia są zręcznościowe: cios trafia wszystko w zasięgu zamachu, pocisk to, w co uderzy. Nie ma losowych pudeł.
-- Unik z czasem odnowienia.
+- Unik z czasem odnowienia 1,2 s (było 2,5 s, za długo).
+- Czerwona poświata wroga ostrzega przed ciosem (P).
+- Wrogowie blokują przejście, unik pozwala przez nich przejść (P).
 - Mikstura leczenia pod jednym przyciskiem, z czasem odnowienia.
 - Mocna brutalność, z krwią i rozczłonkowaniem. Wyłącznik w opcjach (P).
 
@@ -248,8 +250,8 @@ npc.mnich.powitanie = Pokój z tobą, {gracz}.
 
 Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymczasowy boss. Łup, ekwipunek, wspólna skrzynka z prostym sortowaniem, zapis i co-op.
 
-1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, czeka na sprawdzenie w grze)
-2. Walka obu klas i pierwsi wrogowie
+1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, sprawdzone lokalnie w 4 osoby)
+2. Walka obu klas i pierwsi wrogowie (zrobione, czeka na sprawdzenie w grze)
 3. Łup, ekwipunek, skrzynka i zapis
 4. Poziomy, statystyki i pierwsze umiejętności
 5. Losowe mapy, obóz i handlarz
@@ -269,6 +271,7 @@ Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze
 
 - **Zakres:** dwie klasy i dwa finały to dużo animacji i balansu. Przed rozbudową wersja 0.1 musi dawać frajdę.
 - **Opóźnienia sieci** w walce zręcznościowej. Testować od pierwszego etapu.
+- **Wygląd:** gra nie może przypominać Minecrafta. Modele mają mieć ludzkie proporcje. Obecne sylwetki są tymczasowe.
 - **Spójność darmowych assetów,** szczególnie animacji łuku i sztyletów.
 - **Losowy łup:** musi wypadać go na tyle dużo, by nietrafione przedmioty nie frustrowały.
 - **Darmowa identyfikacja przez inną postać** dzięki wspólnej skrzynce osłabia karę za zabicie mnicha. Akceptujemy to (P).

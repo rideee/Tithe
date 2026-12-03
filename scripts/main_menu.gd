@@ -5,6 +5,8 @@ extends Control
 var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _port_edit: SpinBox
+var _hero_option: OptionButton
+var _gore: CheckBox
 var _status: Label
 var _form: VBoxContainer
 var _cancel: Button
@@ -44,6 +46,14 @@ func _ready() -> void:
 	_name_edit.max_length = 16
 	_name_edit.text = Settings.player_name
 	_form.add_child(_name_edit)
+	_label(_form, "menu.hero")
+	_hero_option = OptionButton.new()
+	for hero: String in Data.HEROES:
+		_hero_option.add_item(hero)
+		_hero_option.set_item_metadata(_hero_option.item_count - 1, hero)
+		if hero == Settings.hero:
+			_hero_option.select(_hero_option.item_count - 1)
+	_form.add_child(_hero_option)
 	_label(_form, "menu.port")
 	_port_edit = SpinBox.new()
 	_port_edit.min_value = 1024
@@ -69,6 +79,13 @@ func _ready() -> void:
 	languages.item_selected.connect(func(index: int) -> void:
 		Lang.select(languages.get_item_metadata(index)))
 	_form.add_child(languages)
+	_gore = CheckBox.new()
+	_gore.button_pressed = Settings.gore
+	_gore.toggled.connect(func(on: bool) -> void:
+		Settings.gore = on
+		Settings.save())
+	_texts[_gore] = "menu.gore"
+	_form.add_child(_gore)
 	_button(_form, "menu.quit", func() -> void: get_tree().quit())
 
 	_status = Label.new()
@@ -118,6 +135,7 @@ func _store() -> void:
 	Settings.player_name = Net.clean_name(_name_edit.text)
 	if Settings.player_name.is_empty():
 		Settings.player_name = Lang.t("menu.default_name")
+	Settings.hero = _hero_option.get_selected_metadata()
 	Settings.address = _address_edit.text.strip_edges()
 	Settings.port = int(_port_edit.value)
 	Settings.save()
@@ -132,6 +150,8 @@ func _set_status(key: String, args := {}) -> void:
 func _refresh() -> void:
 	for control: Control in _texts:
 		control.set("text", Lang.t(_texts[control]))
+	for i in _hero_option.item_count:
+		_hero_option.set_item_text(i, Lang.t("hero." + str(_hero_option.get_item_metadata(i))))
 	_name_edit.placeholder_text = Lang.t("menu.default_name")
 	_status.text = "" if _status_key.is_empty() else Lang.t(_status_key, _status_args)
 

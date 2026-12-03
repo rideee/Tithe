@@ -7,6 +7,9 @@ var language := ""
 var player_name := ""
 var address := "127.0.0.1"
 var port := 24565
+var hero := "warrior"
+## Blood and severed limbs.
+var gore := true
 
 
 func _ready() -> void:
@@ -16,11 +19,20 @@ func _ready() -> void:
 	_bind_key("move_right", KEY_D)
 	_bind_key("dodge", KEY_SPACE)
 	_bind_key("pause", KEY_ESCAPE)
+	_bind_key("potion", KEY_Q)
+	_bind_key("interact", KEY_E)
+	_bind_key("respawn", KEY_R)
+	_bind_mouse("attack_primary", MOUSE_BUTTON_LEFT)
+	_bind_mouse("attack_secondary", MOUSE_BUTTON_RIGHT)
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
 	language = str(cfg.get_value("game", "language", language))
 	player_name = str(cfg.get_value("game", "player_name", player_name))
+	hero = str(cfg.get_value("game", "hero", hero))
+	if not Data.HEROES.has(hero):
+		hero = "warrior"
+	gore = bool(cfg.get_value("game", "gore", gore))
 	address = str(cfg.get_value("net", "address", address))
 	port = clampi(int(cfg.get_value("net", "port", port)), 1024, 65535)
 
@@ -29,6 +41,8 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("game", "language", language)
 	cfg.set_value("game", "player_name", player_name)
+	cfg.set_value("game", "hero", hero)
+	cfg.set_value("game", "gore", gore)
 	cfg.set_value("net", "address", address)
 	cfg.set_value("net", "port", port)
 	if cfg.save(PATH) != OK:
@@ -39,4 +53,11 @@ func _bind_key(action: String, key: Key) -> void:
 	InputMap.add_action(action)
 	var event := InputEventKey.new()
 	event.physical_keycode = key
+	InputMap.action_add_event(action, event)
+
+
+func _bind_mouse(action: String, button: MouseButton) -> void:
+	InputMap.add_action(action)
+	var event := InputEventMouseButton.new()
+	event.button_index = button
 	InputMap.action_add_event(action, event)

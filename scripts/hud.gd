@@ -5,7 +5,11 @@ extends CanvasLayer
 var world: World
 
 var _info: Label
+var _life: ProgressBar
+var _resource: ProgressBar
+var _potion: ProgressBar
 var _dodge: ProgressBar
+var _downed: Label
 var _pause: ColorRect
 var _addresses := ""
 
@@ -16,6 +20,11 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	var overlay := HealthOverlay.new()
+	overlay.world = world
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(overlay)
 	_info = Label.new()
 	_info.position = Vector2(20, 16)
 	_outline(_info)
@@ -29,16 +38,25 @@ func _ready() -> void:
 	bottom.offset_bottom = -20
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
-	bottom.add_child(_centered_label("hud.dodge"))
-	_dodge = ProgressBar.new()
-	_dodge.custom_minimum_size = Vector2(220, 12)
-	_dodge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_dodge.show_percentage = false
-	_dodge.max_value = 1.0
-	_dodge.step = 0.0
-	_dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(_dodge)
+	var bars := HBoxContainer.new()
+	bars.alignment = BoxContainer.ALIGNMENT_CENTER
+	bars.add_theme_constant_override("separation", 14)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(bars)
+	var local_hero: Dictionary = Data.HEROES[Net.players[Net.my_id()].hero]
+	_life = _bar(bars, "hud.life", 260, Color("a3231c"))
+	_potion = _bar(bars, "hud.potion", 90, Color("c46a3a"))
+	_dodge = _bar(bars, "hud.dodge", 90, Color("8a8f98"))
+	_resource = _bar(bars, "hud." + str(local_hero.resource), 260,
+			Color("c8861e") if local_hero.resource == "fury" else Color("3f8f7a"))
 	bottom.add_child(_centered_label("hud.controls"))
+
+	_downed = _centered_label("hud.downed")
+	_downed.add_theme_font_size_override("font_size", 34)
+	_downed.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_downed.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_downed.hide()
+	root.add_child(_downed)
 
 	_pause = ColorRect.new()
 	_pause.color = Color(0, 0, 0, 0.6)
@@ -65,10 +83,15 @@ func _process(_delta: float) -> void:
 			lines.append(Lang.t("hud.hosting", {"addresses": _addresses, "port": Settings.port}))
 		else:
 			lines.append(Lang.t("hud.ping", {"ms": Net.ping()}))
+	lines.append(Lang.t("hud.enemies", {"count": world.combat.enemies.size()}))
 	_info.text = "\n".join(lines)
 	var player := world.local_player()
 	if player:
+		_life.value = player.life / float(player.stats.life)
+		_resource.value = player.resource / float(player.stats.max_resource)
+		_potion.value = 1.0 - player.potion_cooldown / Data.POTION_COOLDOWN
 		_dodge.value = 1.0 - player.dodge_cooldown / Player.DODGE_COOLDOWN
+		_downed.visible = player.downed
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -89,6 +112,27 @@ func _lan_addresses() -> String:
 		if "." in address and not address.begins_with("127.") and not address.begins_with("169.254."):
 			result.append(address)
 	return "127.0.0.1" if result.is_empty() else ", ".join(result)
+
+
+func _bar(parent: Control, key: String, width: float, color: Color) -> ProgressBar:
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(column)
+	column.add_child(_centered_label(key))
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(width, 16)
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	bar.add_theme_stylebox_override("fill", fill)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0, 0, 0, 0.7)
+	bar.add_theme_stylebox_override("background", back)
+	column.add_child(bar)
+	return bar
 
 
 func _button(parent: Control, key: String, action: Callable) -> void:

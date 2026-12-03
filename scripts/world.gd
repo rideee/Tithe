@@ -3,9 +3,14 @@ extends Node3D
 ## Test clearing built from the host's seed, plus all players in the session.
 
 const HALF_SIZE := 30.0
+## Enemies do not start fights this close to the campfire.
+const CAMP_RADIUS := 7.0
 
 var players: Dictionary = {}
 var camera: GameCamera
+var combat: Combat
+
+var _obstacles: Array[Vector3] = []
 
 
 func _ready() -> void:
@@ -13,6 +18,9 @@ func _ready() -> void:
 	_build_map()
 	camera = GameCamera.new()
 	add_child(camera)
+	combat = Combat.new()
+	combat.world = self
+	add_child(combat)
 	Net.player_joined.connect(_spawn)
 	Net.player_left.connect(_despawn)
 	Net.player_state.connect(_on_player_state)
@@ -24,23 +32,43 @@ func local_player() -> Player:
 	return players.get(Net.my_id())
 
 
+static func in_camp(pos: Vector3) -> bool:
+	return Vector2(pos.x, pos.z).length() < CAMP_RADIUS
+
+
+static func spawn_point(slot: int) -> Vector3:
+	return Vector3(3, 0.1, 0).rotated(Vector3.UP, slot * TAU / Net.MAX_PLAYERS)
+
+
+## Random place between two distances from the campfire, clear of trees and rocks.
+func random_open_spot(min_radius: float, max_radius: float) -> Vector3:
+	var spot := Vector3.ZERO
+	for attempt in 20:
+		spot = Vector3(0, 0, randf_range(min_radius, max_radius)).rotated(Vector3.UP, randf() * TAU)
+		if _obstacles.all(func(o: Vector3) -> bool: return o.distance_to(spot) > 2.5):
+			break
+	return spot
+
+
 func _spawn(id: int) -> void:
 	if players.has(id):
 		return
 	var info: Dictionary = Net.players[id]
 	var player := Player.new()
 	player.setup(id, info, id == Net.my_id())
-	player.position = Vector3(3, 0.1, 0).rotated(Vector3.UP, int(info.slot) * TAU / Net.MAX_PLAYERS)
+	player.position = spawn_point(info.slot)
 	players[id] = player
 	add_child(player)
 	if player.is_local:
 		camera.target = player
+	combat.add_player(id)
 
 
 func _despawn(id: int) -> void:
 	if players.has(id):
 		players[id].queue_free()
 		players.erase(id)
+	combat.remove_player(id)
 
 
 func _on_player_state(id: int, pos: Vector3, yaw: float, dodging: bool) -> void:
@@ -69,7 +97,7 @@ func _build_environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-50, -20, 0)
 	moon.light_color = Color("9db4e0")
-	moon.light_energy = 0.8
+	moon.light_energy = 1.1
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 60.0
 	add_child(moon)
@@ -90,6 +118,7 @@ func _build_map() -> void:
 		var is_tree := rng.randf() < 0.75
 		if spot.length() < 8.0:
 			continue
+		_obstacles.append(spot)
 		if is_tree:
 			_tree(spot, scale_factor)
 		else:
