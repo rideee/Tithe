@@ -25,7 +25,7 @@ Dark 3D hack and slash inspired by Diablo 2, solo and co-op up to 4 players, God
 - Protocol change → raise `config/version` in `project.godot`.
 - Solo is a local host (one code path); the host decides hits, enemies, life; clients send `Net.send_request`, host answers `Net.send_event`. Validate request argument types (`is bool`, not `== true`).
 - Map layout must use the given RNG or players see different maps.
-- After visual changes look at screenshots (`tests/net_test.tscn` roles; `tests/run_net_test.sh` runs headless suite, needs `GODOT=/path/to/godot_console.exe`).
+- After visual changes look at screenshots (`tests/net_test.tscn` roles; `tests/run_net_test.sh` runs headless suite, needs `GODOT=/path/to/godot_console.exe`). **Always ask Michał before launching any tests, explain why they are useful and what they will verify, and wait for consent.**
 - Dev tools (`dev_tools.gd`, unlocked via chat `/` + code) are temporary — remove before the finished game.
 
 ## Status as of 2026-12-05
