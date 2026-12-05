@@ -46,5 +46,6 @@ Steps 1–4 done or in playtest (see the table in CLAUDE.md). **Step 5 in progre
 
 - Blender 5.3.0 portable is installed locally at `tools/blender/blender-5.3.0-windows-x64/blender.exe` (folder git-ignored). Headless use verified: `blender.exe -b --factory-startup -P script.py` runs Python scripts and exports GLB fine. Useful for own legendary weapon models and the new fire explosion animation (author's "later" list).
 - Update this file (and CLAUDE.md's status table only if asked or obviously stale) after each stage of work.
+- My commits carry the trailer `Co-Authored-By: Kimi <noreply@moonshot.ai>` (same convention as Claude's co-author trailer), so GitHub lists Kimi as a contributor. Keep author = the repo owner.
 - The author tests everything himself; always offer a playable build or screenshots before calling something done.
 - Tests must never touch real saves (`user://save`); use the test folder.
