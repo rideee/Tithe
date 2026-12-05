@@ -156,34 +156,17 @@ static func _lathe(root: Node3D, material: Material, outline: Array) -> void:
 	root.add_child(instance)
 
 
-## A simple iron helmet with the centre of the head at the origin.
+## Riveted iron helmet with the centre of the head at the origin.
 static func cap(tint: Color) -> Node3D:
-	var root := Node3D.new()
+	var root := (load("res://assets/props/IronCap.glb") as PackedScene).instantiate()
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = tint
-	metal.metallic = 0.4
-	metal.roughness = 0.5
-	var dome := SphereMesh.new()
-	dome.radius = CAP_RADII.x
-	dome.height = CAP_RADII.y
-	dome.is_hemisphere = true
-	dome.radial_segments = 32
-	dome.rings = 12
-	var shell := MeshInstance3D.new()
-	shell.mesh = dome
-	shell.material_override = metal
-	shell.scale.z = CAP_RADII.z / CAP_RADII.x
-	root.add_child(shell)
-	var band := _ring(root, metal, Vector3.ZERO, CAP_RADII.x, 0.008)
-	band.scale = Vector3(1.0, 1.4, CAP_RADII.z / CAP_RADII.x)
-	band.rotation = Vector3.ZERO
-	var nose := BoxMesh.new()
-	nose.size = Vector3(0.022, 0.085, 0.012)
-	var guard := MeshInstance3D.new()
-	guard.mesh = nose
-	guard.material_override = metal
-	guard.position = Vector3(0, -0.035, CAP_RADII.z + 0.004)
-	root.add_child(guard)
+	metal.metallic = 0.55
+	metal.roughness = 0.4
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		# Keep the dark ribs and brass trim; the base item still controls the steel tint.
+		if mesh.name.begins_with("Steel"):
+			mesh.material_override = metal
 	return root
 
 

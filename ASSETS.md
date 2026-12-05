@@ -36,4 +36,6 @@ Modele własne (Kimi, Blender 5.3, skrypt `tools/make_legendaries.py`), CC0 1.0,
 
 Własne warianty części Quaternius (Kimi, Blender 5.3, skrypt `tools/make_wearables.py`), CC0 1.0: `PenitentHood`, `ThiefsHands`, `GravediggersBoots` w wersjach `_Male`/`_Female` (`assets/characters`) oraz własny `BrokenVow.glb` (`assets/props`) + podglądy `*_preview.png`.
 
+Model własny (Kimi, Blender 5.3, skrypt `tools/make_iron_cap.py`), CC0 1.0: `assets/props/IronCap.glb` — żebrowany i nitowany żelazny hełm + podgląd `IronCap_preview.png`.
+
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.
