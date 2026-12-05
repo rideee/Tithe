@@ -27,16 +27,18 @@ const PLANTS := [
 	["Pebble_Round_2", 120, [0.6, 1.5]],
 	["Bush_Common", 30, [0.45, 0.7]],
 ]
-## Prop, position around the campfire, rotation in degrees.
-const STASH_POSITION := Vector3(-5.8, 0, 1.4)
+## Prop, position around the campfire, rotation in degrees. Heroes appear
+## between them (World.spawn_point), so they keep off the four main directions.
+const STASH_POSITION := Vector3(-3.4, 0, 3.0)
 const CAMP := [
-	["Chest_Wood", STASH_POSITION, 80.0],
-	["Crate_Wooden", Vector3(-5.6, 0, -1.6), 15.0],
-	["Barrel", Vector3(-6.1, 0, -0.6), 0.0],
-	["Bench", Vector3(-1.5, 0, 4.7), 12.0],
-	["Stool", Vector3(2.6, 0, 4.2), 0.0],
-	["Cauldron", Vector3(4.6, 0, 2.9), 0.0],
-	["Bag", Vector3(-4.7, 0, 3.2), 30.0],
+	["Chest_Wood", STASH_POSITION, 40.0],
+	["Bench", Vector3(2.6, 0, 2.6), -45.0],
+	["Bench", Vector3(-2.6, 0, -2.6), 135.0],
+	["Stool", Vector3(2.5, 0, -2.4), 30.0],
+	["Cauldron", Vector3(-1.0, 0, 4.6), 0.0],
+	["Crate_Wooden", Vector3(-4.6, 0, 2.0), 15.0],
+	["Bag", Vector3(-4.3, 0, 3.8), 30.0],
+	["Barrel", Vector3(4.4, 0, 2.2), 0.0],
 ]
 ## Plants are counted for this much ground (m²) and scaled to each part.
 const PLANT_AREA := 3600.0
@@ -50,7 +52,13 @@ const OUTER_KEEP := 2.5
 const OUTER_CHUNK := 32.0
 const OUTER_TREES := ["Pine_1", "Pine_2", "Pine_4", "DeadTree_1", "DeadTree_3"]
 ## Distance between trees in the walls between cells.
-const WALL_STEP := 2.3
+const WALL_STEP := 2.5
+## Trees or rocks in one clump inside a cell, and how far they spread.
+const CLUMP := [1, 4]
+const CLUMP_SPREAD := 2.6
+## Rocks of the cave around its middle.
+const CAVE_ROCKS := 11
+const WAYPOINT_COLOR := Color(0.45, 0.7, 1.0)
 ## Collision layer of the walls between cells (besides layer 1), which hide heroes from enemies.
 const WALL_LAYER := 8
 ## Paths through a cell (centre to each opening) stay this free.
@@ -67,6 +75,8 @@ const PROP_TINT := Color(0.46, 0.5, 0.52)
 var trees: Array[Dictionary] = []
 ## Places blocked by trees and rocks inside the cells.
 var obstacles: Array[Vector3] = []
+## Groups of trees and rocks for the map: [middle, radius].
+var clumps: Array[Array] = []
 ## Walls between cells and around the map: [from, to], for the map.
 var walls: Array[Array] = []
 
@@ -88,6 +98,12 @@ func build(rng: RandomNumberGenerator, map: ForestMap) -> void:
 		walls.append(wall)
 		_wall(rng, wall[0], wall[1], bushes)
 	_many("Bush_Common", bushes)
+	for poi: Dictionary in map.pois:
+		_poi(poi)
+	if map.cave_spot.is_finite():
+		_cave(rng, map.cave_spot)
+	for point: Dictionary in map.waypoints():
+		_waypoint(point.pos)
 	for cell: Vector2i in map.all_cells():
 		_fill_cell(rng, map, cell)
 	for cell: Vector2i in map.all_cells():
@@ -133,31 +149,164 @@ func _wall(rng: RandomNumberGenerator, from: Vector3, to: Vector3, bushes: Array
 	body.collision_layer = 1 | WALL_LAYER
 
 
-## Trees and rocks inside one cell, off the paths between its openings.
+## Clumps of trees and rocks inside one cell, off the paths between its
+## openings, the groups, the things to find, the cave and the waypoints.
 func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i) -> void:
 	var middle := ForestMap.center(cell)
 	var kind: String = map.kinds[cell]
-	var count: int = ForestMap.KINDS.get(kind, ForestMap.END_KIND).obstacles
-	var rock_share := 0.65 if kind == "rocks" else 0.25
-	var paths := map.openings(cell)
-	var reach := ForestMap.CELL / 2.0 - 2.0
+	var count: int = {"end": ForestMap.END_KIND, "cave": ForestMap.CAVE_KIND}.get(kind, ForestMap.KINDS.get(kind, ForestMap.END_KIND)).obstacles
+	var rock_share := 0.65 if kind in ["rocks", "cave"] else 0.25
+	var reach := ForestMap.CELL / 2.0 - 3.0
+	var keep_off: Array[Array] = []
+	for pack: Dictionary in map.packs:
+		keep_off.append([pack.pos, 4.0])
+	for poi: Dictionary in map.pois:
+		keep_off.append([poi.pos, 7.0])
+	for point: Dictionary in map.waypoints():
+		keep_off.append([point.pos, 5.0])
+	if map.cave_spot.is_finite():
+		keep_off.append([map.cave_spot + Vector3(4, 0, 4), ForestMap.CAVE_RADIUS + 7.0])
 	for i in count:
 		var spot := middle + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
-		var is_tree := rng.randf() >= rock_share
-		var size := rng.randf()
-		var turn := rng.randf() * TAU
-		var tree_kind := rng.randf()
-		var variant := rng.randi()
-		if _kept_clear(spot) or spot.distance_to(middle) < ForestMap.OPEN_MIDDLE:
+		var pieces := rng.randi_range(CLUMP[0], CLUMP[1])
+		var rocky := rng.randf() < rock_share
+		var placed: Array[Vector3] = []
+		for piece in pieces:
+			var here := spot + Vector3(rng.randf_range(-CLUMP_SPREAD, CLUMP_SPREAD), 0, rng.randf_range(-CLUMP_SPREAD, CLUMP_SPREAD)) * (0.0 if piece == 0 else 1.0)
+			var is_tree := rng.randf() >= (0.8 if rocky else 0.15)
+			var size := rng.randf()
+			var turn := rng.randf() * TAU
+			var tree_kind := rng.randf()
+			var variant := rng.randi()
+			if _kept_clear(here) or here.distance_to(middle) < ForestMap.OPEN_MIDDLE or map.on_way(cell, here, PATH_WIDTH) \
+					or keep_off.any(func(spot_radius: Array) -> bool: return here.distance_to(spot_radius[0]) < spot_radius[1]):
+				continue
+			if is_tree:
+				_tree(here, tree_kind, variant, size, turn)
+			else:
+				_rock(here, variant, lerpf(0.5, 0.95, size), turn)
+			obstacles.append(here)
+			placed.append(here)
+		if not placed.is_empty():
+			var clump_middle := Vector3.ZERO
+			for here: Vector3 in placed:
+				clump_middle += here / placed.size()
+			var radius := 1.3
+			for here: Vector3 in placed:
+				radius = maxf(radius, here.distance_to(clump_middle) + 1.3)
+			clumps.append([clump_middle, radius])
+
+
+## A cabin, an abandoned wagon or a chest worth opening.
+func _poi(poi: Dictionary) -> void:
+	match poi.kind:
+		"cabin":
+			var village := Village.new()
+			village.cabin(self, poi.pos, poi.turn)
+		"wagon":
+			_prop(Village.VILLAGE, "Prop_Wagon", poi.pos, poi.turn + 15.0)
+			_prop(Village.VILLAGE, "Prop_Crate", poi.pos + Vector3(2.4, 0, 1.2), poi.turn)
+			_prop(PROPS, "Barrel", poi.pos + Vector3(-1.6, 0, 2.2), 0.0)
+			_prop(PROPS, "Bag", poi.pos + Vector3(1.2, 0, 2.6), 40.0, false)
+		"chest":
+			_prop(PROPS, "Chest_Wood", poi.pos, poi.turn)
+			_rock(poi.pos + Vector3(-1.8, 0, -1.4), 1, 0.55, 0.4)
+			var glow := OmniLight3D.new()
+			glow.position = poi.pos + Vector3(0, 1.2, 0)
+			glow.light_color = Color(1.0, 0.8, 0.45)
+			glow.light_energy = 0.7
+			glow.omni_range = 4.0
+			add_child(glow)
+
+
+## The bear's den: a ring of large rocks open to the south-east (towards the
+## camera), dark ground inside and the faint shine of the ring.
+func _cave(rng: RandomNumberGenerator, middle: Vector3) -> void:
+	var opening := Vector3(1, 0, 1).normalized()
+	for i in CAVE_ROCKS:
+		var direction := Vector3(0, 0, 1).rotated(Vector3.UP, i * TAU / CAVE_ROCKS)
+		if direction.dot(opening) > 0.45:
 			continue
-		if paths.any(func(gap: Vector3) -> bool:
-				return Geometry3D.get_closest_point_to_segment(spot, middle, gap).distance_to(spot) < PATH_WIDTH):
-			continue
-		if is_tree:
-			_tree(spot, tree_kind, variant, size, turn)
-		else:
-			_rock(spot, variant, lerpf(0.5, 0.85, size), turn)
+		var spot := middle + direction * ForestMap.CAVE_RADIUS * rng.randf_range(0.9, 1.1)
+		_rock(spot, i, rng.randf_range(1.6, 2.2), rng.randf() * TAU)
 		obstacles.append(spot)
+		if direction.dot(opening) < -0.3:
+			# A second row and rocks on top make the back look like a hill.
+			_rock(spot + direction * 2.2 + Vector3.UP * 0.6, i + 1, rng.randf_range(1.8, 2.4), rng.randf() * TAU)
+	clumps.append([middle - opening * 1.5, ForestMap.CAVE_RADIUS + 1.0])
+	var floor := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = ForestMap.CAVE_RADIUS * 0.85
+	disc.bottom_radius = ForestMap.CAVE_RADIUS * 0.85
+	disc.height = 0.02
+	floor.mesh = disc
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.05, 0.045, 0.04)
+	dark.roughness = 1.0
+	floor.material_override = dark
+	floor.position = middle + Vector3.UP * 0.01
+	add_child(floor)
+	_prop(PROPS, "Bag", middle + Vector3(-1.5, 0, -1.2), 70.0, false)
+	_prop(PROPS, "Shield_Wooden", middle + Vector3(1.2, 0.05, -1.8), 20.0, false)
+	var shine := OmniLight3D.new()
+	shine.position = middle + Vector3(0.6, 0.6, 0.6)
+	shine.light_color = Color(1.0, 0.85, 0.5)
+	shine.light_energy = 0.8
+	shine.omni_range = 3.5
+	add_child(shine)
+
+
+## A waypoint: a round stone with a glowing ring of runes and a cold light.
+func _waypoint(pos: Vector3) -> void:
+	var stone := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.5
+	disc.bottom_radius = 1.7
+	disc.height = 0.3
+	disc.radial_segments = 20
+	stone.mesh = disc
+	var rock := StandardMaterial3D.new()
+	_use_photo(rock, "Rock030", 0.6, Color(0.5, 0.52, 0.56))
+	rock.roughness = 1.0
+	stone.material_override = rock
+	stone.position = pos + Vector3.UP * 0.12
+	add_child(stone)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.95
+	torus.outer_radius = 1.1
+	torus.rings = 24
+	ring.mesh = torus
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = WAYPOINT_COLOR * 2.2
+	ring.material_override = glow
+	ring.scale = Vector3(1, 0.15, 1)
+	ring.position = pos + Vector3.UP * 0.29
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	for i in 4:
+		_rock(pos + Vector3(2.3, 0, 0).rotated(Vector3.UP, PI / 4.0 + i * PI / 2.0), i, 0.32, i * 1.3)
+	var light := OmniLight3D.new()
+	light.position = pos + Vector3.UP * 1.2
+	light.light_color = WAYPOINT_COLOR
+	light.light_energy = 1.2
+	light.omni_range = 6.0
+	add_child(light)
+	_solid_cylinder(pos + Vector3.DOWN * 1.3, 1.6)
+
+
+## One prop, solid unless told otherwise.
+func _prop(folder: String, model_name: String, pos: Vector3, turn: float, solid := true) -> void:
+	var prop := _model(folder, model_name)
+	prop.position = pos
+	prop.rotation_degrees.y = turn
+	add_child(prop)
+	if solid:
+		var bounds := _bounds(prop)
+		var body := _solid_box(Vector3(bounds.size.x, 2.0, bounds.size.z), Vector3.ZERO)
+		body.transform = prop.transform * Transform3D(Basis.IDENTITY,
+				Vector3(bounds.get_center().x, 1.0, bounds.get_center().z))
 
 
 static func _kept_clear(spot: Vector3) -> bool:
@@ -249,14 +398,7 @@ func _outer_forest(rng: RandomNumberGenerator, map: ForestMap) -> void:
 
 func _camp() -> void:
 	for item: Array in CAMP:
-		var prop := _model(PROPS, item[0])
-		prop.position = item[1]
-		prop.rotation_degrees.y = item[2]
-		add_child(prop)
-		var bounds := _bounds(prop)
-		var body := _solid_box(Vector3(bounds.size.x, 2.0, bounds.size.z), Vector3.ZERO)
-		body.transform = prop.transform * Transform3D(Basis.IDENTITY,
-				Vector3(bounds.get_center().x, 1.0, bounds.get_center().z))
+		_prop(PROPS, item[0], item[1], item[2])
 	_campfire()
 
 
@@ -429,6 +571,8 @@ static func _model(folder: String, model_name: String) -> Node3D:
 				copy.metallic *= 0.4
 				if original.resource_name.begins_with("Bark"):
 					_use_photo(copy, "Bark012", 0.45, Color(0.42, 0.38, 0.36))
+				elif original.resource_name.begins_with("Leaves"):
+					_photo_detail(copy, "Ground037", 2.6)
 				elif original.resource_name == "Rocks" or original.resource_name == "PathRocks":
 					_use_photo(copy, "Rock030", 0.4 if original.resource_name == "Rocks" else 1.5, Color(0.62, 0.63, 0.65))
 				_materials[original] = copy
@@ -454,6 +598,22 @@ static func _use_photo(material: BaseMaterial3D, photo: String, texture_scale: f
 	material.normal_scale = 1.2
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE * texture_scale
+
+
+## Keeps the painted cut-out shape of leaves but lays a photographed surface over
+## it, so crowns stop looking like plastic.
+static func _photo_detail(material: BaseMaterial3D, photo: String, texture_scale: float) -> void:
+	material.detail_enabled = true
+	material.detail_albedo = load(PHOTOS + photo + "_Color.jpg")
+	material.detail_normal = load(PHOTOS + photo + "_NormalGL.jpg")
+	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	material.uv2_triplanar = true
+	material.uv2_scale = Vector3.ONE * texture_scale
+	material.normal_scale = 1.2
+	# Multiplying by the photo darkens; the tint makes up for it.
+	material.albedo_color = LEAF_TINT * 2.4
+	material.normal_enabled = true
 
 
 static func _tint_for(material: String) -> Color:

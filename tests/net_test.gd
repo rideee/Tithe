@@ -50,6 +50,8 @@ func _ready() -> void:
 	# The scripted fights happen near the fire, so only its square counts as the safe village.
 	if role not in ["packs", "forest", "village"]:
 		World.camp_area = Rect2(-6, -6, 12, 12)
+	# The monk at the gate would start talking in the middle of other tests.
+	World.greetings = role == "village"
 	Settings.player_name = role
 	Settings.hero = "rogue" if role in ["mover", "combat"] else "warrior"
 	match role:
@@ -92,6 +94,7 @@ func _ready() -> void:
 		"smooth": await _smooth()
 		"look": await _look(args[1])
 		"models": await _models(args[1])
+		"beasts": await _beasts(args[1])
 		"crowd": await _crowd(args[1])
 		"details": await _details(args[1])
 		"shimmer": await _shimmer(args[1])
@@ -367,16 +370,19 @@ func _packs() -> void:
 	_check(map.level_at(Vector3.ZERO) == 1, "the village is level 1")
 	var deepest: Vector2i = map.path.back()
 	_check(map.level_at(ForestMap.center(deepest)) > 2, "deep forest is stronger")
+	# Groups wait in the big parts of the forest; standing at the gate wakes the nearest.
+	world.local_player().global_position = ForestMap.GATE + Vector3(0, 0.1, 2.5)
 	await _wait(3.0)
 	var combat := world.combat
 	_check(not combat.enemies.is_empty(), "groups next to the camp wake up")
 	for enemy: Enemy in combat.enemies.values():
 		_check(enemy.global_position.distance_to(Vector3.ZERO) > 12.0, "groups stand outside the camp")
-	var far := map.packs.filter(func(pack: Dictionary) -> bool: return pack.cell == deepest)
+	# Hidden groups only jump out at a hero who comes close.
+	var far := map.packs.filter(func(pack: Dictionary) -> bool: return pack.cell == deepest and pack.get("style", "") != "ambush")
 	_check(far.all(func(pack: Dictionary) -> bool: return not pack.spawned), "far groups sleep")
 	_check(world.local_player().life == world.local_player().totals.max_life, "camp is safe")
 	var player := world.local_player()
-	player.global_position = ForestMap.center(deepest) + Vector3(0, 0.1, 9)
+	player.global_position = ForestMap.center(deepest) + Vector3(0, 0.1, 0)
 	await _wait(4.0)
 	_check(far.all(func(pack: Dictionary) -> bool: return pack.spawned), "groups wake up when a hero comes")
 	var strong := combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.level > 2)
@@ -518,6 +524,8 @@ func _feet() -> void:
 	menu.hide()
 	for entry: Dictionary in [Data.HEROES, Data.ENEMIES]:
 		for kind: String in entry:
+			if entry == Data.ENEMIES and entry[kind].look.has("animal"):
+				continue
 			var model := CharacterModel.new()
 			add_child(model)
 			model.build(Items.look(kind, Items.starting_equipment(kind)) if entry == Data.HEROES else entry[kind].look)
@@ -751,6 +759,66 @@ func _shimmer(folder: String) -> void:
 
 
 ## Close-ups of every character in difficult poses.
+## Animals facing the camera (forward is -Z), standing, walking, attacking and dead.
+func _beasts(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 25, 0)
+	stage.add_child(sun)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("4a4f57")
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color.WHITE
+	holder.environment.ambient_light_energy = 0.6
+	stage.add_child(holder)
+	var camera := Camera3D.new()
+	camera.fov = 40.0
+	camera.position = Vector3(0, 2.0, -9)
+	camera.rotation = Vector3(-0.15, PI, 0)
+	stage.add_child(camera)
+	camera.make_current()
+	var looks: Array = [Data.ENEMIES.wolf.look, Data.ENEMIES.bear.look, Data.ENEMIES.bear_cub.look]
+	for animal: String in Village.ANIMALS:
+		looks.append(Village.ANIMALS[animal])
+	var person := CharacterModel.new()
+	person.position.x = 7.0
+	stage.add_child(person)
+	person.build(Data.ENEMIES.thug.look)
+	for shot: String in ["stand", "walk", "run", "attack", "dead"]:
+		var models: Array[AnimalModel] = []
+		for i in looks.size():
+			var model := AnimalModel.new()
+			model.position.x = 5.0 - i * 2.2
+			stage.add_child(model)
+			model.build(looks[i])
+			models.append(model)
+		if shot == "attack":
+			for model in models:
+				model.attack("melee", 0.5)
+		if shot == "dead":
+			for model in models:
+				model.set_fallen(true)
+		for frame in 50:
+			var delta := get_process_delta_time()
+			for model in models:
+				var step := Vector3.ZERO
+				if shot == "walk":
+					step = Vector3(0, 0, -1.4) * delta
+				elif shot == "run":
+					step = Vector3(0, 0, -6) * delta
+				model.animate(step, delta, false)
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder.path_join("beasts_%s.png" % shot))
+		for model in models:
+			model.queue_free()
+	stage.queue_free()
+
+
 func _models(folder: String) -> void:
 	var stage := Node3D.new()
 	add_child(stage)
@@ -1971,10 +2039,72 @@ func _village(folder: String) -> void:
 	var space := world.get_world_3d().direct_space_state
 	var blocked := func(from: Vector3, to: Vector3) -> bool:
 		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, to + Vector3.UP)).is_empty()
-	_check(blocked.call(Vector3(-2, 0, 18), Vector3(-2, 0, 23)), "the southern fence is closed")
-	_check(blocked.call(Vector3(19, 0, 2), Vector3(25, 0, 2)), "the eastern fence is closed")
+	var village := ForestMap.VILLAGE
+	_check(blocked.call(Vector3(8, 0, village.end.y - 3), Vector3(8, 0, village.end.y + 3)), "the southern fence is closed")
+	_check(blocked.call(Vector3(village.end.x - 1, 0, 15), Vector3(village.end.x + 3, 0, 15)), "the eastern fence is closed")
 	_check(not blocked.call(Vector3(0, 0, -11), Vector3(0, 0, -17)), "the gate is open")
-	_check(blocked.call(Vector3(-8, 0, -12), Vector3(-8, 0, -17)), "the fence beside the gate is closed")
+	_check(blocked.call(Vector3(-6, 0, -12), Vector3(-6, 0, -17)), "the fence beside the gate is closed")
+	# Houses stand by the northern and western fence, fronts to the camera, so no house hides anyone.
+	for house: Dictionary in Village.HOUSES:
+		_check(house.face in ["south", "east"], "house fronts face the camera")
+	for person: Dictionary in Village.PEOPLE:
+		# The camera looks from the south-east: no house may stand on the way to it.
+		var hidden := false
+		for step in 20:
+			var spot := Vector2(person.pos.x, person.pos.z) + Vector2(1, 1) * (0.5 + step * 0.5)
+			hidden = hidden or Village.footprints().any(func(house: Rect2) -> bool: return house.has_point(spot))
+		_check(not hidden, "%s is not hidden by a house" % person.kind)
+	_check(world.get_children().filter(func(node: Node) -> bool: return node is Grazer).size() == 6, "animals graze in the pens")
+	_check(Save.character.waypoints.has("village"), "the village waypoint is known from the start")
+	# The monk greets a hero at the gate once and gives the quest of the ring.
+	player.global_position = people.monk.pos + Vector3(3, 0.1, 3)
+	await _wait(0.5)
+	_check(hud.windows.partner.get("kind", "") == "monk" and hud.windows._page == "intro", "the monk speaks first at the gate")
+	hud.windows._choose(Dialogs.options("monk", "intro").filter(func(option: Dictionary) -> bool: return option.get("goto", "") == "quest")[0])
+	hud.windows._choose({"text": "dialog.monk.accept", "action": "accept_ring"})
+	_check(Quests.stage("ring") == 1 and Save.character.tracked == "ring", "the quest is taken and tracked")
+	_check(not Dialogs.options("monk", "start").any(func(option: Dictionary) -> bool: return option.get("action", "") == "return_ring"), "no ring, nothing to give back")
+	hud.windows.close_all()
+	await _wait(0.6)
+	_check(hud.windows.partner.is_empty(), "the monk greets only once")
+	# The ring lies in the cave once the she-bear is gone.
+	var cave := world.map.cave_spot
+	_check(cave.is_finite() and world.map.kinds[world.map.cave] == "cave", "the forest has a cave")
+	player.global_position = cave + Vector3(1, 0.1, 1)
+	await _wait(0.6)
+	_check(not world.loot.visible_items.values().any(func(entry: Dictionary) -> bool: return entry.item.unique == "monks_ring"), "the she-bear guards the ring")
+	for pack: Dictionary in world.map.packs:
+		if pack.get("style", "") == "cave":
+			pack.spawned = true
+	await _wait(3.4)
+	_check(world.loot.visible_items.values().any(func(entry: Dictionary) -> bool: return entry.item.unique == "monks_ring"), "the ring lies in the cave")
+	_check(Save.character.waypoints.size() == 1, "no forest waypoint found yet")
+	Save.inventory.add(Items.create_unique("monks_ring", 2))
+	_check(Quests.goal("ring") == "quest.ring.goal_return", "the goal changes once the ring is found")
+	Save.inventory.equipment.ring = Save.inventory.bag.filter(func(bag_entry: Dictionary) -> bool: return bag_entry.item.unique == "monks_ring")[0].item
+	Save.inventory.remove(Save.inventory.bag.filter(func(bag_entry: Dictionary) -> bool: return bag_entry.item.unique == "monks_ring")[0])
+	Save.inventory._equipment_updated()
+	await _wait(0.4)
+	_check(player.totals.powers.has("monks_ring") and player._aura != null, "the ring makes the hero shine")
+	var hurt: float = world.combat._vitals[1].totals.max_life * 0.5
+	world.combat._vitals[1].life = hurt
+	await _wait(1.0)
+	_check(world.combat._vitals[1].life > hurt + 1.0, "the aura heals")
+	# Waypoints: the one of the forest is found by walking there, then both lead to each other.
+	player.global_position = world.waypoints[1].pos + Vector3(2, 0.1, 0)
+	await _wait(0.5)
+	_check(Save.character.waypoints.has(world.waypoints[1].id), "a forest waypoint is found")
+	Net.send_request("waypoint", [0])
+	await _wait(0.3)
+	_check(player.global_position.distance_to(world.waypoints[0].pos) < 4.0, "the waypoint takes the hero to the village")
+	var gold_before: int = Save.character.gold
+	hud.windows.talk_to(people.monk)
+	_check(Dialogs.options("monk", "start").any(func(option: Dictionary) -> bool: return option.get("action", "") == "return_ring"), "the ring can be given back")
+	hud.windows._choose({"text": "dialog.monk.give_ring", "action": "return_ring"})
+	_check(Quests.stage("ring") == Quests.DONE and not Quests.has_item("monks_ring") and Save.character.gold == gold_before + Quests.LIST.ring.gold,
+			"giving back the ring ends the quest with a reward")
+	_check(Save.character.tracked.is_empty(), "a finished quest is not tracked")
+	hud.windows.close_all()
 	# Trade with the merchant.
 	Save.character.gold = 5000
 	player.global_position = people.merchant.pos + Vector3(1.6, 0.1, 0)
@@ -2015,6 +2145,19 @@ func _village(folder: String) -> void:
 	await _wait(0.3)
 	_check(hud.windows.shop.is_empty(), "walking away closes trade")
 	if not folder.is_empty():
+		# The quest log, the tracker and the aura icon.
+		Save.character.quests.ring = 1
+		Save.character.tracked = "ring"
+		Save.inventory.equipment.ring = Items.create_unique("monks_ring", 2)
+		Save.inventory._equipment_updated()
+		hud.quests.toggle_log()
+		await _wait(0.5)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("quest_log.png"))
+		hud.quests.toggle_log()
+		hud.windows.talk_to(people.monk)
+		await _wait(0.3)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("monk.png"))
+		hud.windows.close_all()
 		hud.windows.talk_to(people.elder)
 		player.global_position = people.elder.pos + Vector3(1.8, 0.1, 0)
 		await _wait(0.6)
@@ -2054,6 +2197,32 @@ func _forest(folder: String) -> void:
 	await _wait(0.5)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_map.png"))
 	Settings.map_shown = false
+	# The cave with the she-bear, the things to find and the maps of a seen forest.
+	player.global_position = map.cave_spot + Vector3(11, 0.1, 11)
+	await _wait(3.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_cave.png"))
+	print("cave guards: ", world.combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.kind.begins_with("bear")).size())
+	var shown := {}
+	for poi: Dictionary in map.pois:
+		if shown.has(poi.kind):
+			continue
+		shown[poi.kind] = true
+		player.global_position = poi.pos + Vector3(5, 0.1, 5)
+		await _wait(1.2)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("forest_%s.png" % poi.kind))
+	Settings.map_shown = true
+	await _wait(0.4)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_map_seen.png"))
+	Settings.map_shown = false
+	hud.region_map.toggle()
+	await _wait(0.4)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("region_map.png"))
+	hud.region_map.toggle()
+	world.camera.toggle_view(false)
+	player.global_position = gap.lerp(ForestMap.center(cell), 0.25) + Vector3.UP * 0.1
+	await _wait(1.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_behind.png"))
+	world.camera.toggle_view(false)
 	player.global_position = Vector3(0, 0.1, 3)
 	await _wait(2.0)
 	print("fps in the camp: ", Engine.get_frames_per_second())

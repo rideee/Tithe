@@ -380,10 +380,10 @@ func toggle_options() -> void:
 	_raise("options")
 
 
-## Starts a conversation.
-func talk_to(person: Dictionary) -> void:
+## Starts a conversation, normally at its first page.
+func talk_to(person: Dictionary, page := "start") -> void:
 	partner = person
-	_page = "start"
+	_page = page
 	_page_values = {}
 	_raise("dialog")
 
@@ -625,7 +625,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif window == "inventory":
 		_click_inventory(mouse, button.button_index, button.ctrl_pressed)
 	elif window == "dialog" and button.button_index == MOUSE_BUTTON_LEFT:
-		var options: Array = Dialogs.PEOPLE[partner.kind][_page].options
+		var options: Array = Dialogs.options(partner.kind, _page)
 		for i in options.size():
 			if _option_rect(i, options.size()).has_point(mouse):
 				_choose(options[i])
@@ -869,7 +869,7 @@ func _dialog_rect() -> Rect2:
 		return Rect2()
 	var page: Dictionary = Dialogs.PEOPLE[partner.kind][_page]
 	var height: float = UiStyle.TEXT_FONT.get_multiline_string_size(Lang.t(page.text, _page_values), HORIZONTAL_ALIGNMENT_CENTER,
-			DIALOG_WIDTH - PAD * 2, 18).y + page.options.size() * 28 + 92
+			DIALOG_WIDTH - PAD * 2, 18).y + Dialogs.options(partner.kind, _page).size() * 28 + 92
 	var panel := Vector2(DIALOG_WIDTH, height)
 	var head := world.camera.unproject_position(partner.pos + Vector3.UP * 1.6)
 	return _placed("dialog", panel, head + Vector2(56, -panel.y * 0.4))
@@ -1437,9 +1437,10 @@ func _draw_dialog(mouse: Vector2) -> void:
 	_panel(area, Lang.t("person." + partner.kind))
 	draw_multiline_string(UiStyle.TEXT_FONT, area.position + Vector2(PAD, 70), Lang.t(page.text, _page_values),
 			HORIZONTAL_ALIGNMENT_CENTER, area.size.x - PAD * 2, 18, -1, TEXT)
-	for i: int in page.options.size():
-		var option: Dictionary = page.options[i]
-		var place := _option_rect(i, page.options.size())
+	var options := Dialogs.options(partner.kind, _page)
+	for i: int in options.size():
+		var option: Dictionary = options[i]
+		var place := _option_rect(i, options.size())
 		var hovered := place.has_point(mouse)
 		if hovered:
 			draw_style_box(UiStyle.box(Color(1, 0.85, 0.5, 0.1), Color(UiStyle.GOLD, 0.4), 6, 1), place)

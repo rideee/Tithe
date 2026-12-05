@@ -10,7 +10,7 @@ const DEFAULT_KEYS := {
 	"skill_4": ["Z", ""], "skill_5": ["X", ""], "skill_6": ["C", ""],
 	"potion": ["1", ""], "tonic": ["2", ""], "interact": ["F", ""],
 	"inventory": ["I", "V"], "character": ["K", "Shift+C"], "skills": ["N", ""], "town": ["B", ""],
-	"map": ["Tab", ""], "labels": ["Alt", ""], "view": ["F9", ""], "view_center": ["F10", ""], "reset_camera": ["F11", ""],
+	"map": ["Tab", ""], "region_map": ["M", ""], "quests": ["J", ""], "labels": ["Alt", ""], "view": ["F9", ""], "view_center": ["F10", ""], "reset_camera": ["F11", ""],
 }
 ## Window modes: window, full screen without borders, exclusive full screen.
 ## "centered": full screen without a frame, the picture at the chosen size in the middle.

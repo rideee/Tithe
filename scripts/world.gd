@@ -4,11 +4,23 @@ extends Node3D
 
 ## The local hero went through a portal or rose in the camp.
 signal local_teleported
+## A person starts talking to the local hero on their own (the monk at the gate).
+signal greeted(person: Dictionary, page: String)
+## Short news for the local player, e.g. a waypoint was found.
+signal notice(text: String)
 
 ## Trees this close to the hero are checked for hiding someone.
 const TREE_CHECK_RANGE := 22.0
 const TREE_CHECK_INTERVAL := 0.1
 const TREE_FADE := 0.8
+## In the views from behind trees only thin out a little, and only those close
+## to the line between the camera and the own hero.
+const TREE_FADE_BEHIND := 0.45
+const LOCAL_CHECK := 0.25
+## A waypoint is found by stepping this close; the map is revealed this far around.
+const WAYPOINT_FIND := 5.0
+const REVEAL_RANGE := 20.0
+const REVEAL_TILE := 4.0
 
 var players: Dictionary = {}
 var camera: GameCamera
@@ -20,11 +32,19 @@ var loot: Loot
 var portals: Portals
 ## People and objects used with F: { kind, pos, reach, height }
 var interactables: Array[Dictionary] = []
+## Waypoints of the map: { id, pos }, the village first.
+var waypoints: Array[Dictionary] = []
+## Tiles of the map (REVEAL_TILE metres) the local hero has seen this session.
+var revealed: Dictionary = {}
 
 ## Enemies do not start fights here. Tests make it smaller to fight near the fire.
 static var camp_area := ForestMap.VILLAGE
+## The monk greets heroes at the gate; tests switch it off.
+static var greetings := true
 
 var _tree_timer := 0.0
+var _local_timer := 0.0
+var _ring_asked := 0.0
 var _environment: Environment
 
 
@@ -73,19 +93,43 @@ func nearest_interactable(pos: Vector3) -> Dictionary:
 
 func _build_camp_people() -> void:
 	interactables.append({"kind": "stash", "pos": Scenery.STASH_POSITION, "reach": 2.4, "height": 1.3})
-	var people := [{"kind": "monk", "pos": Vector3(0.6, 0, -4.9), "look_at": Vector3(0.6, 0, 0)}]
-	people.append_array(Village.PEOPLE)
-	for person: Dictionary in people:
+	for person: Dictionary in Village.PEOPLE:
 		if Scenery._kept_clear(person.pos) and person.kind != "monk":
 			continue
 		var model := CharacterModel.new()
 		model.position = person.pos
 		var facing: Vector3 = person.look_at - person.pos
 		model.rotation.y = atan2(-facing.x, -facing.z)
+		model.rotate_object_local(Vector3.RIGHT, person.get("lean", 0.0))
 		add_child(model)
 		model.build(Data.PEOPLE_LOOKS[person.kind])
 		scenery.block(person.pos, 0.4)
 		interactables.append({"kind": person.kind, "pos": person.pos, "reach": 2.8, "height": 2.3})
+	waypoints = map.waypoints()
+	for i in waypoints.size():
+		interactables.append({"kind": "waypoint", "index": i, "pos": waypoints[i].pos, "reach": 2.6, "height": 1.2})
+	for i in map.pois.size():
+		if map.pois[i].kind == "chest":
+			interactables.append({"kind": "chest", "index": i, "pos": map.pois[i].pos, "reach": 2.4, "height": 1.2})
+	if map.cave_spot.is_finite():
+		interactables.append({"kind": "cave", "pos": map.cave_spot, "reach": 0.0, "height": 3.6})
+	# Animals in the pens; on tests' small maps there may be no room for them.
+	for pen: Dictionary in Village.PENS:
+		if scenery.clear_area.intersects(pen.rect):
+			continue
+		for i in pen.animals.size():
+			var animal := Grazer.new()
+			add_child(animal)
+			var start := Vector3(pen.rect.position.x + (i + 1) * pen.rect.size.x / (pen.animals.size() + 1), 0, pen.rect.get_center().y)
+			animal.setup(Village.ANIMALS[pen.animals[i]], pen.rect, start)
+
+
+## A chest that the host has opened for the local hero.
+func open_chest(index: int) -> void:
+	for i in range(interactables.size() - 1, -1, -1):
+		if interactables[i].kind == "chest" and interactables[i].index == index:
+			interactables.remove_at(i)
+	Sound.play_at("equip", map.pois[index].pos + Vector3.UP, -2.0)
 
 
 func local_player() -> Player:
@@ -93,29 +137,38 @@ func local_player() -> Player:
 
 
 func _process(delta: float) -> void:
+	_local_timer -= delta
+	if _local_timer <= 0.0:
+		_local_timer = LOCAL_CHECK
+		_local_checks()
 	_tree_timer -= delta
 	if _tree_timer <= 0.0:
 		_tree_timer = TREE_CHECK_INTERVAL
 		_find_hiding_trees()
 	for tree in scenery.trees:
-		var goal := TREE_FADE if tree.faded else 0.0
+		var goal := (TREE_FADE_BEHIND if Settings.third_person else TREE_FADE) if tree.faded else 0.0
 		if tree.amount != goal:
 			tree.amount = move_toward(tree.amount, goal, delta * 4.0)
 			scenery.fade_tree(tree, tree.amount)
 
 
-## Marks trees that stand between the camera and any hero or enemy.
+## Marks trees that stand between the camera and any hero or enemy. In the
+## views from behind only trees right on the line to the own hero count, so the
+## forest does not keep vanishing around the camera.
 func _find_hiding_trees() -> void:
 	var me := local_player()
 	if me == null:
 		return
 	var center := me.visual_position()
-	var people: Array[Vector3] = []
-	for player: Player in players.values():
-		people.append(player.visual_position() + Vector3.UP)
-	for enemy: Enemy in combat.enemies.values():
-		if enemy.visual_position().distance_to(center) < TREE_CHECK_RANGE:
-			people.append(enemy.visual_position() + Vector3.UP)
+	var people: Array[Vector3] = [center + Vector3.UP]
+	var narrow := 0.45 if Settings.third_person else 1.0
+	if not Settings.third_person:
+		for player: Player in players.values():
+			if player != me:
+				people.append(player.visual_position() + Vector3.UP)
+		for enemy: Enemy in combat.enemies.values():
+			if enemy.visual_position().distance_to(center) < TREE_CHECK_RANGE:
+				people.append(enemy.visual_position() + Vector3.UP)
 	for tree in scenery.trees:
 		tree.faded = false
 		if center.distance_to(tree.base) > TREE_CHECK_RANGE:
@@ -123,9 +176,51 @@ func _find_hiding_trees() -> void:
 		for person in people:
 			var closest := Geometry3D.get_closest_points_between_segments(
 					person, camera.global_position, tree.base, tree.top)
-			if closest[0].distance_to(closest[1]) < tree.radius:
+			if closest[0].distance_to(closest[1]) < tree.radius * narrow:
 				tree.faded = true
 				break
+
+
+## Things only the local hero checks: found waypoints, the monk's greeting,
+## the ring in the cave and the revealed part of the map.
+func _local_checks() -> void:
+	var me := local_player()
+	if me == null or Save.inventory == null:
+		return
+	var here := me.global_position
+	_reveal(here)
+	if me.downed:
+		return
+	for point: Dictionary in waypoints:
+		if not point.id in Save.character.waypoints and (point.id == "village" or point.pos.distance_to(here) < WAYPOINT_FIND):
+			Save.character.waypoints.append(point.id)
+			Save.mark_dirty()
+			if point.id != "village":
+				notice.emit(Lang.t("waypoint.found"))
+	for target: Dictionary in interactables:
+		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met"):
+			Save.character.seen["monk/met"] = true
+			Save.mark_dirty()
+			greeted.emit(target, "intro")
+	var cave := map.cave_spot
+	_ring_asked -= LOCAL_CHECK
+	if cave.is_finite() and here.distance_to(cave) < ForestMap.CAVE_RADIUS and Quests.stage("ring") == 1 \
+			and not Quests.has_item("monks_ring") and _ring_asked <= 0.0:
+		_ring_asked = 3.0
+		Net.send_request("cave_ring", [])
+
+
+func _reveal(here: Vector3) -> void:
+	var reach := ceili(REVEAL_RANGE / REVEAL_TILE)
+	var middle := Vector2i(floori(here.x / REVEAL_TILE), floori(here.z / REVEAL_TILE))
+	for x in range(-reach, reach + 1):
+		for z in range(-reach, reach + 1):
+			if x * x + z * z <= reach * reach:
+				revealed[middle + Vector2i(x, z)] = true
+
+
+func is_revealed(pos: Vector3) -> bool:
+	return revealed.has(Vector2i(floori(pos.x / REVEAL_TILE), floori(pos.z / REVEAL_TILE)))
 
 
 static func in_camp(pos: Vector3) -> bool:

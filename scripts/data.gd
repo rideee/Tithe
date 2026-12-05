@@ -51,6 +51,21 @@ const ENEMIES := {
 		"look": {"female": false, "weapon": "crossbow", "hair": Color("6b4a2c"), "tint": Color(0.75, 0.62, 0.36),
 			"parts": ["Male_Ranger_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Peasant_Feet", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted"]},
 	},
+	"wolf": {
+		"life": 30.0, "xp": 9.0, "damage": 14.0, "speed": 5.8, "type": "melee", "radius": 0.45,
+		"range": 1.7, "windup": 0.35, "cooldown": 1.1,
+		"look": {"animal": "Wolf", "scale": 0.4, "tint": Color(0.55, 0.52, 0.5)},
+	},
+	"bear": {
+		"life": 420.0, "xp": 120.0, "damage": 48.0, "speed": 3.6, "type": "melee", "radius": 0.9,
+		"range": 2.6, "windup": 0.8, "cooldown": 2.0,
+		"look": {"animal": "Bear", "scale": 0.0115, "tint": Color(1.25, 1.1, 1.0), "vertex_colors": true},
+	},
+	"bear_cub": {
+		"life": 70.0, "xp": 20.0, "damage": 18.0, "speed": 4.4, "type": "melee", "radius": 0.5,
+		"range": 1.7, "windup": 0.5, "cooldown": 1.4,
+		"look": {"animal": "Bear", "scale": 0.0055, "tint": Color(1.5, 1.3, 1.15), "vertex_colors": true},
+	},
 }
 
 const MONK_LOOK := {"female": false, "weapon": "none", "hair": Color("6a645c"), "tint": Color(0.3, 0.24, 0.2),

@@ -87,6 +87,8 @@ const UNIQUES := {
 	"gravediggers_boots": {"base": "strapped_boots", "affixes": {"speed": 14, "armor": 14, "life": 22}},
 	"broken_vow": {"base": "silver_ring", "affixes": {"damage_percent": 30, "crit": 9, "life": -10}},
 	"martyrs_shield": {"base": "wooden_shield", "affixes": {"armor": 24, "life": 45, "life_regen": 3}},
+	# Found only in the bear's cave (quest of the monk); never dropped at random.
+	"monks_ring": {"base": "copper_ring", "quest": true, "affixes": {"life": 15, "life_regen": 2, "resource_regen": 2}},
 }
 
 const START := {
@@ -137,7 +139,7 @@ static func roll(level: int, rng: RandomNumberGenerator) -> Dictionary:
 	var rarity := rng.rand_weighted(PackedFloat32Array(RARITY_WEIGHTS))
 	if rarity == Rarity.UNIQUE:
 		var names := UNIQUES.keys().filter(func(key: String) -> bool:
-			return BASES[UNIQUES[key].base].level <= level + 2)
+			return BASES[UNIQUES[key].base].level <= level + 2 and not UNIQUES[key].get("quest", false))
 		var unique: String = names[rng.randi() % names.size()]
 		var special := create_unique(unique, level)
 		special.known = false

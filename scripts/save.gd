@@ -420,6 +420,14 @@ func _use(new_character: Dictionary, data: Dictionary) -> void:
 		for key: Variant in data.seen:
 			if key is String:
 				character.seen[key] = true
+	# Quests (id -> stage), the tracked one and the unlocked waypoints.
+	character.quests = Quests.sanitize(data.get("quests"))
+	character.tracked = data.tracked if data.get("tracked") is String and character.quests.get(data.tracked, 0) == 1 else ""
+	character.waypoints = []
+	if data.get("waypoints") is Array:
+		for point: Variant in data.waypoints:
+			if point is String and not point in character.waypoints:
+				character.waypoints.append(point)
 	character.build = Progress.sanitize(data.get("build"), character.hero)
 	var xp: Variant = data.get("xp")
 	character.xp = maxf(float(xp), 0.0) if (xp is float or xp is int) and is_finite(xp) else 0.0
@@ -441,7 +449,7 @@ func _character_data() -> Dictionary:
 	var data := inventory.to_data()
 	data.name = character.name
 	data.hero = character.hero
-	for key: String in ["gold", "potions", "tonics", "scrolls", "seen", "build", "xp", "skill_bar", "before_tools"]:
+	for key: String in ["gold", "potions", "tonics", "scrolls", "seen", "build", "xp", "skill_bar", "before_tools", "quests", "tracked", "waypoints"]:
 		data[key] = character[key]
 	return data
 

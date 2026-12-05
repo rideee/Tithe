@@ -9,6 +9,7 @@ const NAME_RANGE := 28.0
 
 var world: World
 var windows: ItemWindows
+var region_map: RegionMap
 
 ## id -> screen rectangle of its label
 var _labels: Dictionary = {}
@@ -61,6 +62,12 @@ func _use(target: Dictionary) -> void:
 		windows.open_stash()
 	elif target.kind == "portal":
 		world.portals.use(target.owner, target.in_camp)
+	elif target.kind == "waypoint":
+		region_map.open_travel()
+	elif target.kind == "chest":
+		Net.send_request("chest", [target.index])
+	elif target.kind == "cave":
+		pass
 	else:
 		windows.talk_to(target)
 

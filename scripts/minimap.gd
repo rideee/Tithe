@@ -2,8 +2,10 @@ class_name Minimap
 extends Control
 ## Map of the surroundings, turned like the camera so that up is where the camera
 ## looks. The small one sits in a corner and can be dragged; the large one (Tab) is
-## drawn over the game or in a window. Shows the ground of the forest with its
-## passages, the village, obstacles, portals, people, enemies and allies.
+## drawn over the game or in a window. Like an old automap it only shows what the
+## hero has seen (World.revealed): walls of the forest and clumps of trees and
+## rocks as uneven lines, the village, portals, waypoints, people with their
+## names, enemies and allies. Openings between parts are simply gaps.
 
 const SMALL_SIZE := 220.0
 const SMALL_MIN := 120.0
@@ -16,8 +18,9 @@ const ALLY := Color("5fd36a")
 const PORTAL := Color("6fa8ff")
 const PLACE := Color("e8c66a")
 const LINE := Color("c9b48a")
-const FOREST_GROUND := Color(0.36, 0.42, 0.3, 0.22)
-const VILLAGE_GROUND := Color(0.6, 0.48, 0.3, 0.28)
+const VILLAGE_GROUND := Color(0.6, 0.48, 0.3, 0.13)
+const WALL := Color("b7a27a")
+const WAYPOINT := Color("7fb2ff")
 const HOUSE := Color("7a5a3c")
 
 var world: World
@@ -25,7 +28,8 @@ var windows: ItemWindows
 ## true for the large map shown with Tab.
 var large := false
 
-var _forest_shape: Array[PackedVector2Array] = []
+## Outline of each clump of trees and rocks (x, z), made once.
+var _clump_shapes: Array[PackedVector2Array] = []
 var _dragging := false
 var _grab := Vector2.ZERO
 
@@ -107,11 +111,6 @@ func _draw() -> void:
 	var fade := func(color: Color, alpha := 1.0) -> Color: return Color(color, color.a * alpha * opacity)
 
 	var inner := area.grow(-4)
-	# Ground where one can walk: parts of the forest and the village, without borders.
-	if _forest_shape.is_empty():
-		_forest_shape = _merged_cells()
-	for shape: PackedVector2Array in _forest_shape:
-		_ground(inner, shape, to_screen, fade.call(FOREST_GROUND))
 	var village := ForestMap.VILLAGE
 	_ground(inner, _corners(village), to_screen, fade.call(VILLAGE_GROUND))
 	for house: Rect2 in Village.footprints():
@@ -123,30 +122,55 @@ func _draw() -> void:
 			Vector3(village.end.x, 0, village.position.y), Vector3(gate, 0, village.position.y)]
 	for i in corners.size() - 1:
 		_clipped_line(inner, to_screen.call(corners[i]), to_screen.call(corners[i + 1]), fade.call(LINE, 0.6), 2.0 if large else 1.2)
-	# Passages between the parts of the forest: a soft bar across each opening.
-	for passage: Array in world.map.passages():
-		var half: Vector3 = passage[1] * ForestMap.GAP * 0.3
-		_clipped_line(inner, to_screen.call(passage[0] - half), to_screen.call(passage[0] + half),
-				fade.call(LINE, 0.45), 5.0 if large else 3.0)
+	# Walls of the forest that the hero has seen.
+	var reach := (area.size.length() / 2.0) / scale + 6.0
+	for wall: Array in world.scenery.walls:
+		var halfway: Vector3 = (wall[0] + wall[1]) / 2.0
+		if absf(halfway.x - center.x) > reach or absf(halfway.z - center.z) > reach or not world.is_revealed(halfway):
+			continue
+		_clipped_line(inner, to_screen.call(wall[0]), to_screen.call(wall[1]), fade.call(WALL, 0.8), 2.5 if large else 1.6)
 	# Campfire.
 	var camp: Vector2 = to_screen.call(Vector3.ZERO)
 	if inside.call(camp):
 		draw_circle(camp, 6.0 if large else 3.0, fade.call(Color.BLACK, 0.6))
 		draw_circle(camp, 4.5 if large else 2.5, fade.call(Color("ff9a3c")))
-	for spot: Vector3 in world.scenery.obstacles:
-		var point: Vector2 = to_screen.call(spot)
-		if inside.call(point):
-			draw_circle(point, 3.5 if large else 1.6, fade.call(Color("a39a8a"), 0.7))
+	# Clumps of trees and rocks as uneven outlines.
+	if _clump_shapes.is_empty():
+		_clump_shapes = _clump_outlines()
+	for shape: PackedVector2Array in _clump_shapes:
+		var first := Vector3(shape[0].x, 0, shape[0].y)
+		if absf(first.x - center.x) > reach or absf(first.z - center.z) > reach or not world.is_revealed(first):
+			continue
+		for i in shape.size():
+			var a := shape[i]
+			var b := shape[(i + 1) % shape.size()]
+			_clipped_line(inner, to_screen.call(Vector3(a.x, 0, a.y)), to_screen.call(Vector3(b.x, 0, b.y)), fade.call(WALL, 0.55), 1.8 if large else 1.0)
+	var font := get_theme_default_font()
 	for target: Dictionary in world.interactables:
 		var point: Vector2 = to_screen.call(target.pos)
-		if not inside.call(point):
+		if not inside.call(point) or not world.is_revealed(target.pos):
 			continue
-		if target.kind == "portal":
-			draw_arc(point, 8.0 if large else 4.0, 0, TAU, 20, fade.call(PORTAL), 3.0 if large else 2.0, true)
-		else:
-			var half := 5.0 if large else 3.0
-			draw_rect(Rect2(point - Vector2.ONE * (half + 1.5), Vector2.ONE * (half + 1.5) * 2.0), fade.call(Color.BLACK, 0.6))
-			draw_rect(Rect2(point - Vector2.ONE * half, Vector2.ONE * half * 2.0), fade.call(PLACE))
+		match target.kind:
+			"portal":
+				draw_arc(point, 8.0 if large else 4.0, 0, TAU, 20, fade.call(PORTAL), 3.0 if large else 2.0, true)
+			"waypoint":
+				draw_arc(point, 7.0 if large else 4.0, 0, TAU, 16, fade.call(WAYPOINT), 3.0 if large else 1.8, true)
+				draw_circle(point, 2.5 if large else 1.4, fade.call(WAYPOINT))
+			"cave":
+				draw_arc(point, 8.0 if large else 4.5, PI, TAU, 10, fade.call(WALL), 3.0 if large else 2.0, true)
+			_:
+				var half := 5.0 if large else 3.0
+				draw_rect(Rect2(point - Vector2.ONE * (half + 1.5), Vector2.ONE * (half + 1.5) * 2.0), fade.call(Color.BLACK, 0.6))
+				draw_rect(Rect2(point - Vector2.ONE * half, Vector2.ONE * half * 2.0), fade.call(PLACE))
+		# People are named on both maps, places only on the large one.
+		if target.kind in Data.PEOPLE_LOOKS or (large and target.kind in ["waypoint", "cave", "stash"]):
+			var text := Lang.t("interact." + target.kind)
+			var text_size := 15 if large else 11
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+			var spot := point + Vector2(-width / 2.0, -(9.0 if large else 6.0))
+			if area.grow(-2).has_point(spot) and area.grow(-2).has_point(spot + Vector2(width, 0)):
+				draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 4, fade.call(Color.BLACK, 0.85))
+				draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, fade.call(PLACE))
 	for enemy: Enemy in world.combat.enemies.values():
 		if enemy.life <= 0.0:
 			continue
@@ -154,7 +178,6 @@ func _draw() -> void:
 		if inside.call(point):
 			draw_circle(point, 6.0 if large else 3.2, fade.call(Color.BLACK, 0.6))
 			draw_circle(point, 4.5 if large else 2.6, fade.call(ENEMY))
-	var font := get_theme_default_font()
 	if large:
 		var label := Lang.t("map.village")
 		var spot: Vector2 = to_screen.call(Vector3(village.get_center().x, 0, village.get_center().y + 9.0))
@@ -184,27 +207,18 @@ func _draw() -> void:
 	draw_polyline(arrow + PackedVector2Array([arrow[0]]), fade.call(Color.BLACK, 0.7), 1.0, true)
 
 
-## Outline of all parts of the forest as one shape (x, z), so that no borders
-## between them show.
-func _merged_cells() -> Array[PackedVector2Array]:
+## An uneven ring around each clump of trees and rocks.
+func _clump_outlines() -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
-	for cell: Vector2i in world.map.all_cells():
-		var next := _corners(ForestMap.cell_rect(cell))
-		var joined := false
-		for i in result.size():
-			var merged := Geometry2D.merge_polygons(result[i], next)
-			# Separate shapes give two outlines; a ring of parts gives one outline
-			# and a hole, which simply stays filled.
-			if merged.size() == 2 and Geometry2D.is_point_in_polygon(merged[1][0], merged[0]):
-				merged = [merged[0]]
-			elif merged.size() == 2 and Geometry2D.is_point_in_polygon(merged[0][0], merged[1]):
-				merged = [merged[1]]
-			if merged.size() == 1:
-				result[i] = merged[0]
-				joined = true
-				break
-		if not joined:
-			result.append(next)
+	for clump: Array in world.scenery.clumps:
+		var middle: Vector3 = clump[0]
+		var radius: float = clump[1]
+		var shape := PackedVector2Array()
+		for i in 9:
+			var angle := i * TAU / 9.0
+			var wobble := 0.75 + 0.5 * fposmod(sin(middle.x * 3.1 + middle.z * 1.7 + i * 2.3) * 917.3, 1.0)
+			shape.append(Vector2(middle.x, middle.z) + Vector2(radius * wobble, 0).rotated(angle))
+		result.append(shape)
 	return result
 
 
@@ -220,7 +234,9 @@ func _ground(frame_area: Rect2, outline: PackedVector2Array, to_screen: Callable
 	var window := PackedVector2Array([frame_area.position, Vector2(frame_area.end.x, frame_area.position.y),
 			frame_area.end, Vector2(frame_area.position.x, frame_area.end.y)])
 	for piece: PackedVector2Array in Geometry2D.intersect_polygons(shape, window):
-		draw_colored_polygon(piece, color)
+		# Slivers along the edge of the frame cannot be filled.
+		if not Geometry2D.triangulate_polygon(piece).is_empty():
+			draw_colored_polygon(piece, color)
 
 
 ## Line cut to the rectangle, so the edge of the area never spills out of the frame.

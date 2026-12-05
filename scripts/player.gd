@@ -75,6 +75,8 @@ var _steps := StepSmoother.new()
 var _model: CharacterModel
 var _label: Label3D
 var _light: OmniLight3D
+## Glow of the ring of the monk.
+var _aura: Node3D
 
 
 func setup(player_id: int, info: Dictionary, local: bool) -> void:
@@ -114,6 +116,50 @@ func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: f
 			voice("death", 0.0)
 
 
+## The ring of the monk makes its wearer shine and heals everyone around (Combat).
+func _show_aura(shown: bool) -> void:
+	if shown == (_aura != null) or _visual == null:
+		return
+	if not shown:
+		_aura.queue_free()
+		_aura = null
+		return
+	_aura = Node3D.new()
+	_visual.add_child(_aura)
+	var light := OmniLight3D.new()
+	light.position.y = 1.6
+	light.light_color = Color(1.0, 0.86, 0.55)
+	light.light_energy = 1.8
+	light.omni_range = 7.0
+	_aura.add_child(light)
+	var motes := CPUParticles3D.new()
+	motes.amount = 18
+	motes.lifetime = 2.2
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	motes.emission_ring_axis = Vector3.UP
+	motes.emission_ring_radius = 0.7
+	motes.emission_ring_inner_radius = 0.4
+	motes.emission_ring_height = 0.1
+	motes.direction = Vector3.UP
+	motes.spread = 10.0
+	motes.gravity = Vector3(0, 0.25, 0)
+	motes.initial_velocity_min = 0.2
+	motes.initial_velocity_max = 0.5
+	var dot := SphereMesh.new()
+	dot.radius = 0.03
+	dot.height = 0.06
+	dot.radial_segments = 4
+	dot.rings = 2
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(3.0, 2.4, 1.2)
+	dot.material = glow
+	motes.mesh = dot
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	motes.position.y = 0.2
+	_aura.add_child(motes)
+
+
 ## Changes clothes, weapons and the numbers that come from them.
 func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -> void:
 	var old_look := Items.look(hero, equipment, hide_helmet)
@@ -122,6 +168,7 @@ func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -
 	if not new_build.is_empty():
 		build = new_build
 	totals = Items.totals(hero, equipment, build)
+	_show_aura(totals.powers.has("monks_ring"))
 	var look := Items.look(hero, equipment, hide_helmet)
 	if look == old_look:
 		return

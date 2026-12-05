@@ -1,7 +1,8 @@
 class_name Dialogs
 ## Conversations with people. Every person has pages; a page has a text and
 ## options. An option leads to another page ("goto"), does something ("action")
-## or closes the window when it has neither. Quests will be added here too.
+## or closes the window when it has neither. An option with "if" is only shown
+## while its condition holds (see allowed()). Quests live in Quests.
 
 ## People of the village who are built the same way: actions first, then topics
 ## that each lead to a page of text.
@@ -16,13 +17,31 @@ static var PEOPLE := _people()
 
 const MONK := {
 	"monk": {
+		# Said by the monk himself the first time a hero comes to the gate.
+		"intro": {"text": "dialog.monk.intro", "options": [
+			{"text": "dialog.monk.ask_identify", "action": "identify"},
+			{"text": "dialog.monk.ask_quest", "goto": "quest", "if": "ring_new"},
+			{"text": "dialog.monk.later"},
+		]},
 		"start": {"text": "dialog.monk.hello", "options": [
+			{"text": "dialog.monk.give_ring", "action": "return_ring", "if": "ring_has"},
+			{"text": "dialog.monk.keep_ring", "goto": "kept", "if": "ring_has"},
+			{"text": "dialog.monk.ask_quest", "goto": "quest", "if": "ring_new"},
+			{"text": "dialog.monk.ask_cave", "goto": "cave", "if": "ring_seek"},
 			{"text": "dialog.monk.ask_identify", "action": "identify"},
 			{"text": "dialog.monk.ask_who", "goto": "who"},
 			{"text": "dialog.monk.ask_order", "goto": "order"},
 			{"text": "dialog.monk.ask_missing", "goto": "missing"},
 			{"text": "dialog.bye"},
 		]},
+		"quest": {"text": "dialog.monk.quest", "options": [
+			{"text": "dialog.monk.accept", "action": "accept_ring"},
+			{"text": "dialog.monk.decline", "goto": "start"},
+		]},
+		"accepted": {"text": "dialog.monk.accepted", "options": [{"text": "dialog.bye"}]},
+		"cave": {"text": "dialog.monk.cave", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
+		"kept": {"text": "dialog.monk.kept", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
+		"returned": {"text": "dialog.monk.returned", "options": [{"text": "dialog.bye"}]},
 		"who": {"text": "dialog.monk.who", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
 		"order": {"text": "dialog.monk.order", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
 		"missing": {"text": "dialog.monk.missing", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
@@ -49,6 +68,19 @@ static func _people() -> Dictionary:
 	return result
 
 
+## Options of a page that can be chosen now.
+static func options(person: String, page: String) -> Array:
+	return PEOPLE[person][page].options.filter(allowed)
+
+
+static func allowed(option: Dictionary) -> bool:
+	match option.get("if", ""):
+		"ring_new": return Quests.stage("ring") == 0
+		"ring_seek": return Quests.stage("ring") == 1 and not Quests.has_item("monks_ring")
+		"ring_has": return Quests.stage("ring") == 1 and Quests.has_item("monks_ring")
+	return true
+
+
 ## Identifies an option that only leads to more text, "" for all others. Those
 ## texts are greyed out once they have been read.
 static func topic(person: String, option: Dictionary) -> String:
@@ -61,4 +93,10 @@ static func run(action: String) -> Array:
 		"identify":
 			var count := Save.inventory.identify_all()
 			return ["identified" if count > 0 else "nothing", {"count": count}]
+		"accept_ring":
+			Quests.start("ring")
+			return ["accepted", {}]
+		"return_ring":
+			Quests.finish("ring")
+			return ["returned", Quests.LIST.ring]
 	return ["start", {}]

@@ -1,6 +1,6 @@
 class_name Enemy
 extends CharacterBody3D
-## A human enemy. The host runs its AI; clients show interpolated positions.
+## A human or animal enemy. The host runs its AI; clients show interpolated positions.
 
 const AGGRO_RANGE := 13.0
 const LOSE_RANGE := 22.0
@@ -19,9 +19,13 @@ var level := 1
 var combat: Combat
 ## Host only: when the next poison tick may hurt.
 var poison_ready := 0.0
+## Host only: index of its group in ForestMap.packs, -1 for none.
+var pack := -1
 
 var _stats: Dictionary
-var _model: CharacterModel
+## CharacterModel for people, AnimalModel for beasts (same calls).
+var _model: Node3D
+var _beast := false
 var _smooth := Interpolator.new()
 var _steps := StepSmoother.new()
 var _last_position := Vector3.ZERO
@@ -35,6 +39,11 @@ var _windup := 0.0
 var _strafe := 1.0
 var _detour := Vector3.ZERO
 var _detour_left := 0.0
+## Host only: talks with its neighbour while nothing happens.
+var _chatty := false
+var _chat_left := 0.0
+var _home_turn := NAN
+var _speech: Label3D
 
 
 func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maximum: float) -> void:
@@ -51,16 +60,54 @@ func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maxi
 	collision_mask = 1
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.35
-	capsule.height = 1.8
+	capsule.radius = float(_stats.get("radius", 0.35))
+	capsule.height = maxf(1.8, capsule.radius * 2.0)
 	shape.shape = capsule
-	shape.position.y = 0.9
+	shape.position.y = capsule.height / 2.0
 	add_child(shape)
-	_model = CharacterModel.new()
+	_beast = _stats.look.has("animal")
+	_model = AnimalModel.new() if _beast else CharacterModel.new()
 	_model.top_level = true
 	add_child(_model)
 	_model.build(_stats.look)
 	_model.step_volume = -17.0
+
+
+## Host only: settings of a fresh enemy from its group: { pack, turn, chatty, target }.
+func prepare(setup: Dictionary) -> void:
+	pack = setup.get("pack", -1)
+	if setup.has("turn"):
+		_home_turn = setup.turn
+		_model.rotation.y = setup.turn
+	_chatty = setup.get("chatty", false) and not _beast
+	_chat_left = randf_range(1.0, 5.0)
+	if setup.has("target"):
+		_target_id = setup.target
+		_provoked = PROVOKED_TIME * 2.0
+
+
+func is_beast() -> bool:
+	return _beast
+
+
+## Words above the head for a few seconds.
+func say(text: String) -> void:
+	if _speech:
+		_speech.queue_free()
+	_speech = Label3D.new()
+	_speech.text = text
+	_speech.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_speech.no_depth_test = true
+	_speech.font_size = 40
+	_speech.pixel_size = 0.006
+	_speech.outline_size = 12
+	_speech.modulate = Color("f2e6c8")
+	_speech.position.y = 2.45
+	_model.add_child(_speech)
+	var tween := _speech.create_tween()
+	tween.tween_interval(2.6)
+	tween.tween_property(_speech, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(_speech.queue_free)
 
 
 func _ready() -> void:
@@ -88,7 +135,7 @@ func play_attack(new_yaw: float) -> void:
 func take_hit(new_life: float, direction: Vector3, knockback: float, attacker: int) -> void:
 	life = new_life
 	_model.flash()
-	if new_life > 0.0 and randf() < 0.25:
+	if new_life > 0.0 and randf() < 0.25 and not _beast:
 		Sound.play_at("hurt", visual_position() + Vector3.UP * 1.6, -6.0)
 	if not Net.is_host():
 		return
@@ -105,8 +152,8 @@ func die(direction: Vector3) -> void:
 	collision_mask = 0
 	set_physics_process(false)
 	set_process(false)
-	if Settings.gore and randf() < 0.6:
-		var limb := _model.sever()
+	if Settings.gore and randf() < 0.6 and not _beast:
+		var limb: RigidBody3D = _model.sever()
 		limb.linear_velocity = direction * 4.0 + Vector3(randf_range(-1, 1), 4.5, randf_range(-1, 1))
 		combat.add_child(limb)
 		# After one bounce or so it lies still.
@@ -114,7 +161,8 @@ func die(direction: Vector3) -> void:
 		rest.tween_callback(func() -> void: limb.freeze = true).set_delay(1.6)
 		rest.tween_callback(limb.queue_free).set_delay(8.4)
 	_model.set_fallen(true)
-	Sound.play_at("death", visual_position() + Vector3.UP * 1.6, -3.0)
+	if not _beast:
+		Sound.play_at("death", visual_position() + Vector3.UP * 1.6, -3.0)
 	create_tween().tween_callback(queue_free).set_delay(10.0)
 
 
@@ -145,6 +193,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		_detour_left -= delta
 		wish = _avoid_obstacles(_think())
+		if _chatty and _target_id == 0:
+			_chat_left -= delta
+			if _chat_left <= 0.0:
+				_chat_left = randf_range(5.0, 9.0)
+				combat.say(self, "talk.pair")
 	var flat := wish * float(_stats.speed) + _knockback
 	if _windup <= 0.0:
 		flat += combat.separation(self) * 2.5
@@ -159,6 +212,8 @@ func _think() -> Vector3:
 	if target == null:
 		var way_home := _flat(_home - global_position)
 		if way_home.length() < 1.0:
+			if not is_nan(_home_turn):
+				_model.rotation.y = lerp_angle(_model.rotation.y, _home_turn, 0.1)
 			return Vector3.ZERO
 		_turn(way_home)
 		return way_home.normalized() * 0.6
@@ -227,8 +282,8 @@ func _pick_target() -> Player:
 			best_distance = distance
 	if best:
 		_target_id = best.id
-		# Wake up nearby companions.
-		combat.alert_group(self, best.id)
+		# Shout and wake up everyone near.
+		combat.raise_alarm(self, best.id)
 	return best
 
 
@@ -238,7 +293,7 @@ func alert(player_id: int) -> void:
 
 
 func _can_chase(player: Player) -> bool:
-	if player.downed or player.sim_position.distance_to(global_position) > LOSE_RANGE:
+	if player.downed or (player.sim_position.distance_to(global_position) > LOSE_RANGE and _provoked <= 0.0):
 		return false
 	return _provoked > 0.0 or not World.in_camp(player.sim_position)
 

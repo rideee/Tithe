@@ -48,6 +48,10 @@ func t(key: String, args: Dictionary = {}) -> String:
 	return text.format(args)
 
 
+func has(key: String) -> bool:
+	return languages.get(FALLBACK, {}).has(key) or languages.get(current, {}).has(key)
+
+
 static func parse(content: String) -> Dictionary:
 	var texts := {}
 	for raw in content.trim_prefix("﻿").split("\n"):

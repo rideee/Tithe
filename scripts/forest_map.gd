@@ -2,38 +2,58 @@ class_name ForestMap
 extends RefCounted
 ## Layout of the world: the village in the south and the forest north of its
 ## gate. The forest is a winding main path of square cells leading north to its
-## end, with a few short side branches. Joined cells have a gap in the wall
-## between them; deeper cells hold stronger enemies. Everything comes from the
-## given random generator, so all players get the same forest.
+## end, with a few short side branches; one of them hides the bear's cave.
+## Joined cells have a wide opening in the wall between them; deeper cells hold
+## stronger enemies. Walls wander a little, so the forest has no straight edges.
+## Everything comes from the given random generator, so all players get the
+## same forest.
 
-const CELL := 24.0
+const CELL := 48.0
 ## The village (x, z); its gate is in the middle of the northern fence.
-const VILLAGE := Rect2(-22, -14, 44, 34)
+const VILLAGE := Rect2(-28, -14, 56, 44)
 const GATE := Vector3(0, 0, -14)
 ## Cells of the main path, counted from the gate, and how far it may wander sideways.
-const PATH_LENGTH := 8
-const MAX_SIDE := 3
+const PATH_LENGTH := 6
+const MAX_SIDE := 2
 ## The end lies at least this many rows north of the gate.
-const MIN_ROWS := 5
+const MIN_ROWS := 4
 ## Side branches: how many and how long.
 const BRANCHES := 3
 const BRANCH_LENGTH := [1, 2]
 ## Chance that two neighbouring cells that are not joined get a way anyway.
 const LOOP_CHANCE := 0.25
 ## Width of the opening between two joined cells.
-const GAP := 8.0
-## Kind of a cell: chance and number of trees and rocks inside.
+const GAP := 14.0
+## How far the walls wander from a straight line, and the length of their pieces.
+const WALL_WOBBLE := 2.6
+const WALL_PIECE := 6.0
+## Kind of a cell: chance and number of clumps of trees and rocks inside.
 const KINDS := {
 	"clearing": {"chance": 0.3, "obstacles": 9},
-	"woods": {"chance": 0.45, "obstacles": 26},
-	"rocks": {"chance": 0.25, "obstacles": 16},
+	"woods": {"chance": 0.45, "obstacles": 22},
+	"rocks": {"chance": 0.25, "obstacles": 15},
 }
 ## The last cell of the main path; later the gate of the monastery.
 const END_KIND := {"obstacles": 12}
+const CAVE_KIND := {"obstacles": 10}
 ## Kinds of enemies in the groups, picked at random.
 const PACK_KINDS := ["thug", "thug", "knifer", "crossbowman"]
-## Trees and rocks keep this far from the middle of a cell, where groups stand.
-const OPEN_MIDDLE := 5.0
+## Kind of group -> chance. Pairs talk, ambushes wait hidden until a hero is close.
+const PACK_STYLES := {"group": 0.5, "wolves": 0.22, "pair": 0.14, "ambush": 0.14}
+## Groups in a cell (not counting the first one next to the gate) and how far apart they keep.
+const PACKS_PER_CELL := [2, 4]
+const PACK_SPACING := 13.0
+## Trees and rocks keep this far from the middle of a cell.
+const OPEN_MIDDLE := 7.0
+## Things worth finding: kind -> chance per cell.
+const POI_CHANCES := {"cabin": 0.25, "wagon": 0.3, "chest": 0.35}
+## The cave: where it lies in its cell, how big the ring of rocks is.
+const CAVE_OFFSET := Vector3(-8, 0, -8)
+const CAVE_RADIUS := 6.0
+## Waypoint of the village, south-east of the campfire.
+const VILLAGE_WAYPOINT := Vector3(7.0, 0, 6.5)
+## Waypoints in the forest: cell of the main path (index) and offset from its middle.
+const FOREST_WAYPOINTS := [[2, Vector3(5, 0, 5)], [-1, Vector3(6, 0, 6)]]
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## Cell -> kind, for every cell of the forest. Cell (0, 0) lies just north of the gate.
@@ -44,6 +64,11 @@ var depth: Dictionary = {}
 var gaps: Dictionary = {}
 ## Cells of the main path in order, from the gate to the end.
 var path: Array[Vector2i] = []
+## The cell of the bear's cave and the middle of the cave (the ring lies there).
+var cave := Vector2i(0, -99)
+var cave_spot := Vector3.INF
+## Things worth finding: { kind, pos, turn, cell }
+var pois: Array[Dictionary] = []
 
 ## Host's enemy groups: { pos, cell, size, spawned }
 var packs: Array[Dictionary] = []
@@ -56,11 +81,99 @@ func _init(rng: RandomNumberGenerator) -> void:
 	_measure_depth()
 	for cell: Vector2i in kinds:
 		kinds[cell] = "end" if cell == path.back() else _roll_kind(rng)
-	for cell: Vector2i in all_cells():
-		var count := 1 if depth[cell] == 0 else (3 if kinds[cell] == "end" else 2)
-		for i in count:
-			var spot := center(cell) + Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3))
-			packs.append({"pos": spot, "cell": cell, "size": rng.randi_range(3, 5), "spawned": false})
+	_place_cave(rng)
+	var cells := all_cells()
+	cells.sort()
+	for cell: Vector2i in cells:
+		_place_pois(rng, cell)
+		_place_packs(rng, cell)
+
+
+## Waypoints, the village first: { id, pos }. The same on every machine.
+func waypoints() -> Array[Dictionary]:
+	var result: Array[Dictionary] = [{"id": "village", "pos": VILLAGE_WAYPOINT}]
+	for entry: Array in FOREST_WAYPOINTS:
+		var index: int = entry[0] if entry[0] >= 0 else path.size() + entry[0]
+		result.append({"id": "path_%d" % index if entry[0] >= 0 else "end", "pos": center(path[index]) + entry[1]})
+	return result
+
+
+## A dead end of a side branch, as far from the gate as possible.
+func _place_cave(rng: RandomNumberGenerator) -> void:
+	var best := -1
+	var cells := all_cells()
+	cells.sort()
+	for cell: Vector2i in cells:
+		if cell in path or openings(cell).size() != 1:
+			continue
+		var score: int = depth[cell] * 10 + rng.randi_range(0, 5)
+		if score > best:
+			best = score
+			cave = cell
+	if best < 0:
+		cave = path[path.size() - 2]
+	kinds[cave] = "cave"
+	cave_spot = center(cave) + CAVE_OFFSET
+
+
+func _place_pois(rng: RandomNumberGenerator, cell: Vector2i) -> void:
+	if cell == Vector2i.ZERO or kinds[cell] in ["end", "cave"]:
+		return
+	for kind: String in POI_CHANCES:
+		if rng.randf() >= POI_CHANCES[kind]:
+			continue
+		var reach := CELL / 2.0 - 7.0
+		for attempt in 10:
+			var spot := center(cell) + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
+			if spot.distance_to(center(cell)) < 10.0 or pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < 10.0) \
+					or on_way(cell, spot, 5.0):
+				continue
+			# Fronts face the camera (south or east), so nothing hides behind them.
+			pois.append({"kind": kind, "pos": spot, "turn": [0.0, 90.0][rng.randi() % 2] + rng.randf_range(-15, 15), "cell": cell})
+			break
+
+
+func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
+	if cell == cave:
+		packs.append({"pos": cave_spot + Vector3(6, 0, 6), "cell": cell, "size": 3, "spawned": false, "style": "cave"})
+		return
+	var count := 2 if depth[cell] == 0 else rng.randi_range(PACKS_PER_CELL[0], PACKS_PER_CELL[1]) + (1 if kinds[cell] == "end" else 0)
+	var reach := CELL / 2.0 - 6.0
+	var placed: Array[Vector3] = []
+	for i in count:
+		var spot := center(cell)
+		for attempt in 12:
+			spot = center(cell) + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
+			if not placed.any(func(other: Vector3) -> bool: return other.distance_to(spot) < PACK_SPACING) \
+					and not pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < 5.0):
+				break
+		# Next to the village only plain groups, so the first fight is fair.
+		var style := "group" if depth[cell] == 0 else _roll(rng, PACK_STYLES)
+		var size := rng.randi_range(3, 5)
+		if style == "pair":
+			size = 2
+		elif style == "wolves":
+			size = rng.randi_range(3, 4)
+		placed.append(spot)
+		packs.append({"pos": spot, "cell": cell, "size": size, "spawned": false, "style": style, "turn": rng.randf() * TAU})
+
+
+## Kinds of enemies of a group, the first one first.
+static func pack_kinds(pack: Dictionary, count: int) -> Array[String]:
+	var result: Array[String] = []
+	for i in count:
+		match pack.get("style", "group"):
+			"wolves": result.append("wolf")
+			"cave": result.append("bear" if i == 0 else "bear_cub")
+			_: result.append(PACK_KINDS[randi() % PACK_KINDS.size()])
+	return result
+
+
+## True when a spot lies on the way between the middle of a cell and one of its openings.
+func on_way(cell: Vector2i, spot: Vector3, width: float) -> bool:
+	var middle := center(cell)
+	return openings(cell).any(func(gap: Vector3) -> bool:
+			return Geometry3D.get_closest_point_to_segment(spot, middle, gap).distance_to(spot) < width)
 
 
 func all_cells() -> Array[Vector2i]:
@@ -136,17 +249,37 @@ func walls() -> Array[Array]:
 				if joined(cell, other):
 					var along := (to - from).normalized()
 					var gap: Vector3 = gaps[key(cell, other)]
-					result.append([from, gap - along * GAP / 2.0])
-					result.append([gap + along * GAP / 2.0, to])
+					result.append_array(_wobbly(from, gap - along * GAP / 2.0))
+					result.append_array(_wobbly(gap + along * GAP / 2.0, to))
 				else:
-					result.append([from, to])
+					result.append_array(_wobbly(from, to))
 			elif i == 0 and cell.y == 0:
 				# Along the village fence only the part beyond it needs trees.
 				for piece: Array in [[minf(from.x, to.x), VILLAGE.position.x], [VILLAGE.end.x, maxf(from.x, to.x)]]:
 					if piece[1] - piece[0] > 0.5:
 						result.append([Vector3(piece[0], 0, from.z), Vector3(piece[1], 0, from.z)])
 			else:
-				result.append([from, to])
+				result.append_array(_wobbly(from, to))
+	return result
+
+
+## A straight wall cut into pieces whose joints wander to the sides. The ends stay,
+## so walls still meet at the corners and openings keep their width. The wander
+## depends only on the place, so a shared wall looks the same from both cells.
+static func _wobbly(from: Vector3, to: Vector3) -> Array[Array]:
+	var length := from.distance_to(to)
+	var count := maxi(roundi(length / WALL_PIECE), 1)
+	var across := (to - from).normalized().cross(Vector3.UP)
+	var points: Array[Vector3] = []
+	for i in count + 1:
+		var point := from.lerp(to, float(i) / count)
+		if i > 0 and i < count:
+			var noise := fposmod(sin(point.x * 12.9898 + point.z * 78.233) * 43758.5453, 1.0)
+			point += across * (noise * 2.0 - 1.0) * WALL_WOBBLE
+		points.append(point)
+	var result: Array[Array] = []
+	for i in count:
+		result.append([points[i], points[i + 1]])
 	return result
 
 
@@ -249,9 +382,16 @@ func _measure_depth() -> void:
 
 
 func _roll_kind(rng: RandomNumberGenerator) -> String:
-	var roll := rng.randf()
+	var chances := {}
 	for kind: String in KINDS:
-		if roll < KINDS[kind].chance:
+		chances[kind] = KINDS[kind].chance
+	return _roll(rng, chances)
+
+
+static func _roll(rng: RandomNumberGenerator, chances: Dictionary) -> String:
+	var roll := rng.randf()
+	for kind: String in chances:
+		if roll < chances[kind]:
 			return kind
-		roll -= KINDS[kind].chance
-	return "woods"
+		roll -= chances[kind]
+	return chances.keys()[0]

@@ -9,6 +9,8 @@ var bar: ActionBar
 var minimap: Minimap
 var big_map: Minimap
 var chat: Chat
+var quests: QuestPanel
+var region_map: RegionMap
 
 var _info: Label
 var _fps: Label
@@ -88,6 +90,20 @@ func _ready() -> void:
 	overlay.windows = windows
 	minimap.windows = windows
 	big_map.windows = windows
+	quests = QuestPanel.new()
+	quests.world = world
+	quests.minimap = minimap
+	quests.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(quests)
+	region_map = RegionMap.new()
+	region_map.world = world
+	region_map.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(region_map)
+	loot_labels.region_map = region_map
+	world.greeted.connect(func(person: Dictionary, page: String) -> void:
+		if not windows.is_open():
+			windows.talk_to(person, page))
+	world.notice.connect(windows.show_message)
 	chat = Chat.new()
 	chat.windows = windows
 	chat.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -119,7 +135,7 @@ func _process(_delta: float) -> void:
 	get_tree().paused = not Net.online and windows.menu_open()
 	var player := world.local_player()
 	# The chat frees the mouse so its messages can be moved.
-	_capture_mouse(Settings.third_person and player != null and not player.downed and not windows.is_open() and not chat.is_typing() \
+	_capture_mouse(Settings.third_person and player != null and not player.downed and not windows.is_open() and not chat.is_typing() 			and not quests.log_open and not region_map.shown \
 			and not bar.is_picking() and Save.inventory != null and Save.inventory.held.is_empty())
 	if player:
 		_death.visible = player.downed
@@ -130,7 +146,7 @@ func _process(_delta: float) -> void:
 		if Settings.mouse_captured:
 			player.mouse_blocked = false
 		elif not pressed:
-			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse()
+			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse() 					or quests.owns_mouse() or region_map.owns_mouse()
 		player.input_enabled = not windows.is_typing()
 
 
@@ -141,7 +157,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if windows.go_back():
 			return
-		if windows.is_open():
+		if region_map.shown or quests.log_open:
+			region_map.shown = false
+			quests.log_open = false
+		elif windows.is_open():
 			windows.close_all()
 		else:
 			windows.toggle_options()
@@ -155,6 +174,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		world.camera.reset()
 	elif event.is_action_pressed("map", false, true):
 		Settings.map_shown = not Settings.map_shown
+	elif event.is_action_pressed("region_map", false, true):
+		region_map.toggle()
+	elif event.is_action_pressed("quests", false, true):
+		quests.toggle_log()
 	elif event.is_action_pressed("labels") and not Settings.labels_hold:
 		Settings.labels_shown = not Settings.labels_shown
 	elif event.is_action_pressed("inventory", false, true):

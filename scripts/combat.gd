@@ -9,6 +9,20 @@ const VITALS_INTERVAL := 0.1
 const ENEMIES_PER_PACKET := 40
 ## Enemy groups wake up when a hero comes this close.
 const WAKE_RANGE := 32.0
+## Hidden groups jump out when a hero comes this close, from this far around.
+const AMBUSH_RANGE := 11.0
+const AMBUSH_RING := Vector2(7.0, 10.0)
+## A shout of alarm wakes enemies this close to the one who saw a hero.
+const ALARM_RANGE := 13.0
+## Chance that a group called by the alarm also brings runners from out of sight.
+const RUNNER_CHANCE := 0.5
+const RUNNER_DISTANCE := 24.0
+## The ring of the monk heals its wearer and allies around.
+const AURA_RANGE := 10.0
+const AURA_HEAL := 2.0
+const AURA_HEAL_SHARE := 0.006
+## A waypoint or chest can be used from this far.
+const USE_RANGE := 4.0
 const PACK_CHECK := 0.5
 const CLOUD_TICK := 0.5
 const BLAST_RADIUS := 2.8
@@ -45,8 +59,13 @@ var _next_id := 1
 var _state_timer := 0.0
 var _vitals_timer := 0.0
 var _pack_timer := 0.0
-## Enemies of woken groups that have not appeared yet: [kind, position].
+## Enemies of woken groups that have not appeared yet: [kind, position, setup].
 var _spawn_queue: Array[Array] = []
+## Host only: packs that have already raised the alarm, chests opened by each player,
+## players who got the ring of the cave this session.
+var _alarmed: Dictionary = {}
+var _opened: Dictionary = {}
+var _ring_given: Dictionary = {}
 
 
 func _ready() -> void:
@@ -54,6 +73,12 @@ func _ready() -> void:
 	Net.request_received.connect(_on_request)
 	# Load enemy models now instead of during the first fight.
 	for kind: String in Data.ENEMIES:
+		if Data.ENEMIES[kind].look.has("animal"):
+			var beast := AnimalModel.new()
+			add_child(beast)
+			beast.build(Data.ENEMIES[kind].look)
+			beast.queue_free()
+			continue
 		var model := CharacterModel.new()
 		add_child(model)
 		model.build(Data.ENEMIES[kind].look)
@@ -158,11 +183,24 @@ func _update_vitals(delta: float) -> void:
 			if v.fury_hold <= 0.0:
 				v.resource = maxf(v.resource - Data.FURY_DECAY / v.totals.resource_factor * delta, 0.0)
 		v.resource = minf(v.resource + v.totals.resource_regen * delta, v.totals.max_resource)
+	_update_aura(delta)
 	_vitals_timer -= delta
 	if _vitals_timer <= 0.0:
 		_vitals_timer = VITALS_INTERVAL
 		for id: int in _vitals:
 			_send_vitals(id)
+
+
+## The ring of the monk: its wearer and every ally near heal a little all the time.
+func _update_aura(delta: float) -> void:
+	for id: int in _vitals:
+		if _vitals[id].downed or not _vitals[id].totals.powers.has("monks_ring"):
+			continue
+		var center: Vector3 = world.players[id].sim_position
+		for other: int in _vitals:
+			var v: Dictionary = _vitals[other]
+			if not v.downed and world.players[other].sim_position.distance_to(center) < AURA_RANGE:
+				v.life = minf(v.life + (AURA_HEAL + v.totals.max_life * AURA_HEAL_SHARE) * delta, v.totals.max_life)
 
 
 func _stand_up(id: int, life_part: float) -> void:
@@ -195,21 +233,104 @@ func _send_enemy_states() -> void:
 func _update_packs(delta: float) -> void:
 	# One per step: building a character takes several milliseconds.
 	if not _spawn_queue.is_empty():
-		var next: Array = _spawn_queue.pop_back()
-		spawn_enemy(next[0], next[1])
+		var next: Array = _spawn_queue.pop_front()
+		var enemy: Enemy = enemies.get(spawn_enemy(next[0], next[1]))
+		if enemy:
+			enemy.prepare(next[2])
+			if next[2].get("shout", false):
+				_alarmed[enemy.pack] = true
+				say(enemy, "shout.ambush")
 		return
 	_pack_timer -= delta
 	if not packs_enabled or _pack_timer > 0.0:
 		return
 	_pack_timer = PACK_CHECK
-	for pack: Dictionary in world.map.packs:
-		if pack.spawned or not world.players.values().any(func(player: Player) -> bool:
-				return not player.downed and player.sim_position.distance_to(pack.pos) < WAKE_RANGE):
+	for index in world.map.packs.size():
+		var pack: Dictionary = world.map.packs[index]
+		var style: String = pack.get("style", "group")
+		var reach := AMBUSH_RANGE if style == "ambush" else WAKE_RANGE
+		var near: Player = null
+		for player: Player in world.players.values():
+			if not player.downed and player.sim_position.distance_to(pack.pos) < reach:
+				near = player
+		if pack.spawned or near == null:
 			continue
 		pack.spawned = true
-		for i in pack.size + Net.players.size() - 1:
-			var kind: String = ForestMap.PACK_KINDS.pick_random()
-			_spawn_queue.append([kind, pack.pos + Vector3(randf_range(-1.5, 1.5), 0.1, randf_range(-1.5, 1.5))])
+		var count: int = pack.size + (0 if style in ["pair", "cave"] else Net.players.size() - 1)
+		var kinds := ForestMap.pack_kinds(pack, count)
+		for i in count:
+			var setup := {"pack": index, "turn": float(pack.get("turn", 0.0)) + randf_range(-1.0, 1.0)}
+			var spot: Vector3 = pack.pos + Vector3(randf_range(-3.0, 3.0), 0.1, randf_range(-3.0, 3.0))
+			match style:
+				"pair":
+					# Two of them stand face to face and talk.
+					var side := Vector3(0.9, 0, 0).rotated(Vector3.UP, pack.turn) * (1.0 if i == 0 else -1.0)
+					spot = pack.pos + side + Vector3.UP * 0.1
+					setup.turn = atan2(side.x, side.z)
+					setup.chatty = true
+				"ambush":
+					spot = _hidden_spot(near.sim_position, i, count)
+					setup.target = near.id
+					setup.shout = i == 0
+				"cave":
+					spot = pack.pos + (Vector3.ZERO if i == 0 else Vector3(2.2, 0, 0).rotated(Vector3.UP, i * 2.4)) + Vector3.UP * 0.1
+					setup.turn = PI * 0.75
+			_spawn_queue.append([kinds[i], spot, setup])
+
+
+## A place around a hero to jump out from, behind trees if possible.
+func _hidden_spot(around: Vector3, index: int, count: int) -> Vector3:
+	var best := around + Vector3(AMBUSH_RING.x, 0.1, 0)
+	for attempt in 8:
+		var angle := TAU * (index + attempt * 0.37) / count
+		var spot := around + Vector3(randf_range(AMBUSH_RING.x, AMBUSH_RING.y), 0, 0).rotated(Vector3.UP, angle)
+		if not wall_between(around, spot) and world.map.bounds().has_point(Vector2(spot.x, spot.z)) and not World.in_camp(spot):
+			best = spot
+			if not has_line_of_sight(around, spot):
+				break
+	return Vector3(best.x, 0.1, best.z)
+
+
+## An enemy saw a hero: it shouts, wakes everyone near and maybe calls runners
+## from beyond the edge of the screen.
+func raise_alarm(source: Enemy, player_id: int) -> void:
+	for enemy: Enemy in enemies.values():
+		if enemy.global_position.distance_to(source.global_position) < ALARM_RANGE:
+			enemy.alert(player_id)
+	var pack := source.pack
+	if pack < 0 or _alarmed.has(pack):
+		return
+	_alarmed[pack] = true
+	var style: String = world.map.packs[pack].get("style", "group")
+	if not source.is_beast():
+		say(source, "shout.ambush" if style == "ambush" else "shout.alarm")
+	var player: Player = world.players.get(player_id)
+	if player == null or style not in ["group", "pair"] or world.map.depth.get(world.map.packs[pack].cell, 0) == 0 or randf() >= RUNNER_CHANCE:
+		return
+	var spot := _out_of_sight(player.sim_position)
+	if spot.is_finite():
+		for i in 2:
+			_spawn_queue.append([ForestMap.PACK_KINDS.pick_random(), spot + Vector3(i * 1.2, 0.1, 0), {"pack": -1, "target": player_id}])
+
+
+## A place far enough to be off the screen, in the forest and not behind a wall.
+func _out_of_sight(around: Vector3) -> Vector3:
+	var forward := Vector3.FORWARD.rotated(Vector3.UP, GameCamera.YAW)
+	for angle: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI]:
+		var spot := around + forward.rotated(Vector3.UP, angle) * RUNNER_DISTANCE
+		var cell := ForestMap.cell_at(spot)
+		if world.map.has_cell(cell) and ForestMap.cell_rect(cell).grow(-3.0).has_point(Vector2(spot.x, spot.z)) \
+				and not wall_between(around, spot) and not World.in_camp(spot):
+			return spot
+	return Vector3.INF
+
+
+## A line said aloud above an enemy; `key` names a group of texts key_1, key_2...
+func say(enemy: Enemy, key: String) -> void:
+	var count := 1
+	while Lang.has("%s_%d" % [key, count + 1]):
+		count += 1
+	Net.send_event("say", [enemy.id, "%s_%d" % [key, randi_range(1, count)]])
 
 
 func spawn_enemy(kind: String, pos: Vector3) -> int:
@@ -362,12 +483,6 @@ func enemy_shoots(enemy: Enemy, speed: float) -> void:
 			Data.enemy_damage(enemy.kind, ng_level, enemy.level), 0.0, 0)
 
 
-func alert_group(source: Enemy, player_id: int) -> void:
-	for enemy: Enemy in enemies.values():
-		if enemy.global_position.distance_to(source.global_position) < 6.0:
-			enemy.alert(player_id)
-
-
 ## Push that keeps enemies from standing inside each other or the players.
 func separation(enemy: Enemy) -> Vector3:
 	var push := Vector3.ZERO
@@ -502,10 +617,49 @@ func _on_request(id: int, request: String, args: Array) -> void:
 		"dev":
 			if id == 1 and args.size() == 1 and args[0] is String:
 				_use_dev_tool(args[0])
+		"waypoint":
+			var here: Vector3 = world.players[id].sim_position
+			if args.size() == 1 and args[0] is int and args[0] >= 0 and args[0] < world.waypoints.size() and not v.downed \
+					and world.waypoints.any(func(point: Dictionary) -> bool: return point.pos.distance_to(here) < USE_RANGE):
+				Net.send_event("teleport", [id, world.waypoints[args[0]].pos + Vector3(1.6, 0.1, 1.6)])
+		"chest":
+			if args.size() == 1 and args[0] is int and args[0] >= 0 and args[0] < world.map.pois.size() and not v.downed:
+				_open_chest(id, args[0])
+		"cave_ring":
+			_give_ring(id)
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
 				Net.send_event("teleport", [id, World.spawn_point(Net.players[id].slot)])
+
+
+func _open_chest(id: int, index: int) -> void:
+	var poi: Dictionary = world.map.pois[index]
+	var opened: Array = _opened.get(index, [])
+	if poi.kind != "chest" or id in opened or world.players[id].sim_position.distance_to(poi.pos) > USE_RANGE:
+		return
+	opened.append(id)
+	_opened[index] = opened
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var level := area_level(poi.pos) + 1
+	for i in rng.randi_range(2, 3):
+		world.loot.place(Items.roll(level, rng), poi.pos + Vector3(1.4, 0, 0).rotated(Vector3.UP, PI * 0.25 + i * 0.9), id)
+	Net.send_event_private(id, "chest_opened", [index])
+
+
+## The ring lies in the cave of the bear; each hero who comes for it after the
+## bear is dead finds one (only once in a session).
+func _give_ring(id: int) -> void:
+	var spot: Vector3 = world.map.cave_spot
+	if _ring_given.has(id) or not spot.is_finite() or world.players[id].sim_position.distance_to(spot) > ForestMap.CAVE_RADIUS + 2.0:
+		return
+	var guards := world.map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "cave")
+	if guards.any(func(pack: Dictionary) -> bool: return not pack.spawned) \
+			or enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "bear" and enemy.life > 0.0):
+		return
+	_ring_given[id] = true
+	world.loot.place(Items.create_unique("monks_ring", area_level(spot)), spot + Vector3(0.6, 0, 0.6), id)
 
 
 ## Testing tools; the request is accepted from the host's own machine only.
@@ -691,6 +845,11 @@ func _on_event(event: String, args: Array) -> void:
 		"teleport":
 			if world.players.has(args[0]):
 				world.players[args[0]].teleport(args[1])
+		"say":
+			if enemies.has(args[0]) and args[1] is String and Lang.has(args[1]):
+				enemies[args[0]].say(Lang.t(args[1]))
+		"chest_opened":
+			world.open_chest(args[0])
 
 
 func _show_spawn(id: int, kind: String, pos: Vector3, life: float, max_life: float, level: int) -> void:
