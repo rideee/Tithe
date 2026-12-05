@@ -70,7 +70,7 @@ func _on_request(id: int, request: String, args: Array) -> void:
 func _free_spot(stand: Vector3) -> Vector3:
 	for i in 8:
 		var spot := stand + Vector3(1.5, 0, 0).rotated(Vector3.UP, GameCamera.YAW + i * TAU / 8.0)
-		if world.combat.has_line_of_sight(stand, spot) and ForestMap.bounds().grow(-1.0).has_point(Vector2(spot.x, spot.z)):
+		if world.combat.has_line_of_sight(stand, spot) and world.map.bounds().grow(-1.0).has_point(Vector2(spot.x, spot.z)):
 			return Vector3(spot.x, 0, spot.z)
 	return Vector3(stand.x, 0, stand.z)
 

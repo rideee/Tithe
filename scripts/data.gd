@@ -55,6 +55,20 @@ const ENEMIES := {
 
 const MONK_LOOK := {"female": false, "weapon": "none", "hair": Color("6a645c"), "tint": Color(0.3, 0.24, 0.2),
 	"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Peasant_Feet", "Male_Ranger_Head_Hood", "Hair_Beard"]}
+## Looks of the people in the village.
+const PEOPLE_LOOKS := {
+	"monk": MONK_LOOK,
+	"merchant": {"female": false, "weapon": "none", "hair": Color("4a3020"), "tint": Color(0.5, 0.42, 0.3),
+		"parts": [["Male_Peasant_Body", Color(0.42, 0.5, 0.36)], "Male_Peasant_Legs", "Male_Peasant_Arms", "Male_Peasant_Feet",
+			"Hair_SimpleParted", "Hair_Beard"]},
+	"smith": {"female": false, "weapon": "none", "scale": 1.08, "hair": Color("1e1814"), "tint": Color(0.36, 0.3, 0.26),
+		"parts": [["Male_Peasant_Body", Color(0.3, 0.26, 0.24)], "Male_Peasant_Legs", "Male_Peasant_Arms", "Male_Ranger_Feet_Boots", "Hair_Beard"]},
+	"elder": {"female": false, "weapon": "none", "hair": Color("b4b0a8"), "tint": Color(0.42, 0.4, 0.46),
+		"parts": [["Male_Peasant_Body", Color(0.36, 0.38, 0.5)], "Male_Peasant_Legs", "Male_Peasant_Arms", "Male_Peasant_Feet",
+			"Hair_SimpleParted", "Hair_Beard"]},
+	"hunter": {"female": true, "weapon": "none", "hair": Color("6b3a22"), "tint": Color(0.4, 0.46, 0.34),
+		"parts": ["Female_Ranger_Body", "Female_Ranger_Legs", "Female_Ranger_Arms", "Female_Ranger_Feet", "Hair_Long"]},
+}
 
 ## Growth of enemies with every level of the area.
 const ENEMY_LIFE_GROWTH := 0.13
@@ -73,7 +87,7 @@ const FURY_HOLD := 4.0
 const POTION_COOLDOWN := 6.0
 const POTION_LIMIT := 5
 const SCROLL_LIMIT := 20
-const PORTAL_CAST_TIME := 1.5
+const PORTAL_CAST_TIME := 0.75
 ## Part of the maximum fury or focus restored by a potion.
 const TONIC_POWER := 0.5
 const POTION_HEAL := 0.35

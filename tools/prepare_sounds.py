@@ -12,6 +12,8 @@ The folder holds (all CC0, see ASSETS.md):
   medieval/          English Longbow Shoot.wav, Scythian Recurve Shoot.wav and
                      Crossbow Shoot.wav from medieval_sfx_textures_1_of_2.7z
                      (Still North Media, OpenGameArt)
+  portal/            magical_1_0.ogg (JaggedStone) and teleport.wav (Ogrebane),
+                     OpenGameArt
   female/            female_scream_1, female_hurt_grunts_groans_1 (AuraVoice) and
                      screams_0 (WuxiaScrub), OpenGameArt; their ogg files are
                      first decoded to wav with tools/ogg_to_wav.gd
@@ -45,8 +47,8 @@ COPY = {
     "poison": ["slime_000_48kHz_16bit_0.5s_691d3d6e_s04.wav"],
     "roll": ["cloth1.ogg", "cloth2.ogg", "cloth3.ogg"],
     "level_up": ["Healing Spell Impact 1_s08.wav"],
-    "portal_open": ["magic1.wav"],
-    "portal_use": ["spell.wav"],
+    "portal_open": ["magical_1_0.ogg"],
+    "portal_use": ["teleport.wav"],
     "potion": ["bubble.wav", "bubble2.wav"],
     "tonic": ["bottle.wav"],
     "gold": ["handleCoins.ogg", "handleCoins2.ogg"],

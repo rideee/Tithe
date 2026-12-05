@@ -26,15 +26,14 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
 | Fixes after the author's playtest (dev15–dev23) | Waiting for the author's opinion |
 | Basic sounds and music (dev24–dev28) | Waiting for the author's opinion |
-| **5. Random maps, camp, merchant** | **In progress:** forest from a seed with placed enemy groups (dev29); next merchant and blacksmith, then a small monastery |
+| **5. Random maps, camp, merchant** | **In progress:** forest from a seed with enemy groups (dev29); village with people, merchant and smith, forest as a path north (dev30); next a small monastery at the end of the path |
 
-Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, a 5×5 forest maze around the camp from the host's seed (walls of trees between parts, enemy groups that wake when a hero comes near and grow stronger deeper in; the corner shows the place and its level), saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat (hero voices: men's and women's hurt and death; real bow and crossbow shots), loot, portals and menu clicks (no window open/close sound, the author did not like it) with a campfire and forest in the background, quiet music with pauses between tracks (Esc → Sound sets five volumes; no footsteps, the author did not want them), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, a fenced village (houses from modules, monk, merchant, smith, elder, huntress; trade: buy, sell, buy back, potions and scrolls, unknown items as a gamble) with a gate to the forest from the host's seed: a winding main path north to its end with short side branches (walls of trees between parts, enemy groups that wake when a hero comes near and grow stronger deeper in; the corner shows the place and its level; the map shows the ground, passages and the village), saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat (hero voices: men's and women's hurt and death; real bow and crossbow shots), loot, portals and menu clicks (no window open/close sound, the author did not like it) with a campfire and forest in the background, quiet music with pauses between tracks (Esc → Sound sets five volumes; no footsteps, the author did not want them), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
-- Done: the forest (`ForestMap` layout, `Scenery` builds it, `Combat._update_packs` makes groups near heroes). Level of a place: `Combat.place_level(pos)` for enemies, `area_level(pos)` with NG+ for loot; enemies keep their own `level`.
-- Next: merchant and blacksmith in the dialog window (buy, sell, potions, gambling), so gold has a use.
-- Then a small monastery from modules behind a gate of the forest, and the tax collector as a temporary boss (step 6).
+- Done: the forest (`ForestMap` layout: path, branches, loops; `Scenery` builds it; `Combat._update_packs` makes groups near heroes), the village (`Village`: houses, fence, people; `World.camp_area` is the safe area), trade (`Shop`, window `shop` in `ItemWindows`), people's talks (`Dialogs.TALKS`). Level of a place: `Combat.place_level(pos)` for enemies, `area_level(pos)` with NG+ for loot; enemies keep their own `level`.
+- Next: a small monastery from modules at the end of the path (cell kind `end`), and the tax collector as a temporary boss (step 6). The elder and the huntress hint at the first quests.
 - Ideas to judge in play: paths drawn on the ground, more kinds of parts (ruins, a stream), groups coming back after a while.
 
 ### Testing tools
@@ -45,8 +44,8 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 
 - Skill tree: only the first place of each branch exists (6 of 18 skills). Both kinds of points can be reset for free at any time (author's decision).
 - Leap and lunge do not pass over trees and rocks.
-- Groups do not come back once killed (until a new session). No merchant, so gold has no use.
-- Camp equipment is decoration except the stash. The monk has topics but no quests.
+- Groups do not come back once killed (until a new session). Trade is local like the bag (not cheat-proof); goods change every 5 minutes.
+- Village people have topics but no quests yet.
 - No deleting of characters, ground name filter or shared gold.
 - Later (author's notes): own models for legendary weapons, a new fire explosion animation.
 - Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
@@ -66,7 +65,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `main.gd`, `main_menu.gd`, `hud.gd` | Screens |
 | `ui_style.gd` | Fonts, colours, panels and theme of the whole interface |
 | `action_bar.gd`, `item_windows.gd`, `loot_overlay.gd`, `health_overlay.gd` | Bottom bar; all windows; ground names; health bars |
-| `world.gd`, `forest_map.gd`, `scenery.gd`, `fire_light.gd` | World and players; forest layout (maze of cells, levels, enemy groups); look of the map (walls of trees on layer `WALL_LAYER` hide heroes from enemies); campfire |
+| `world.gd`, `forest_map.gd`, `scenery.gd`, `village.gd`, `fire_light.gd` | World and players; forest layout (path of cells north of the village gate, levels, enemy groups); look of the map (walls of trees on layer `WALL_LAYER` hide heroes from enemies; dense forest outside as MultiMesh pieces without shadows); village (houses from `assets/village` modules, fence, people); campfire |
 | `minimap.gd` | Minimap in the corner and the large Tab map (same class) |
 | `chat.gd` | Chat for everyone; the host adds the author's name |
 | `player.gd`, `enemy.gd`, `combat.gd` | Hero, enemy AI, host combat |
@@ -76,7 +75,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `portals.gd`, `portal_model.gd` | Player portals, kept by the host |
 | `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
 | `death_screen.gd`, `dev_tools.gd` | Death screen; testing tools |
-| `dialogs.gd` | Conversations; quests will go here |
+| `dialogs.gd`, `shop.gd` | Conversations (quests will go here); trade with the merchant and the smith |
 | `character_model.gd`, `pose_modifier.gd`, `weapon_grip.gd` | Modular person, pose corrections (cyclone arms, aiming, block). Prefer animation clips and Godot's IK modifiers over code poses. Two-handed weapons: `WeaponGrip` places the weapon in the fist from the measured shape of the hand (haft along the knuckles, edge where the knuckles face); the left hand reaches its place by `TwoBoneIK3D` + `CopyTransformModifier3D` (`_add_grip`), whose targets `PoseModifier` moves; it lets go where the haft swings out of reach (`LET_GO`). Their arms use `TwoHand_*` clips (ready pose in the `hold` node, two-handed attacks) baked by `tools/make_poses.gd`. One-handed blades only change their angle in the fist (`CARRY_TURN`) and turn edge first (`EDGE_TURN`). Unused clips of the Quaternius packs are listed in `tools/prepare_assets.gd` sources |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
 | `tools/prepare_sounds.py`, `tools/ogg_to_wav.gd` | Picks and shrinks sounds from the unpacked sound packs (list inside); ogg recordings to cut are decoded first |
@@ -125,6 +124,8 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `legend` | Legendary items, requirements, both views from behind, target, trails |
 | `details` | Helmets and hoods, potions, blood |
 | `forest` | Forest parts, a wall opening, Tab map, frames per second |
+| `perf` | Frame time in the village and the forest with shadows, fog, SSAO, plants, trees or enemies switched off, plus draw calls |
+| `village` | Also headless (in the suite): people, texts, fence, trade; with a folder screenshots of the village, trade and the map |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 
 Always look at screenshots after visual changes. Before changing the save format run role `check_saves` (headless) on a copy of real saves in `user://test_save_copy`. Maps are random: repeat combat tests after AI changes.

@@ -8,6 +8,7 @@
 | Universal Animation Library 2 (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-animation-library-2 | `assets/characters/animations.res` |
 | Stylized Nature MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/stylized-nature-megakit | `assets/nature` |
 | Fantasy Props MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/fantasy-props-megakit | `assets/props` |
+| Medieval Village MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/medieval-village-megakit | `assets/village` |
 | Ground037, Ground106, Rock030, Bark012, Fabric045 (1K-JPG) | ambientCG | CC0 1.0 | https://ambientcg.com | `assets/textures` |
 | Impact Sounds, RPG Audio, Interface Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets | `assets/sounds` |
 | RPG Sound Pack | artisticdude | CC0 1.0 | https://opengameart.org/content/rpg-sound-pack | `assets/sounds` |
@@ -17,6 +18,8 @@
 | Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*`, `war_cry` |
 | Medieval sound effects – Weapon Textures | Ben Jaszczak & Brian Nelson (Still North Media) | CC0 1.0 | https://opengameart.org/content/medieval-sound-effects-weapon-textures | `assets/sounds/arrow_shot_*`, `bolt_shot_*` |
 | Female Scream 1, Female Hurt Grunts & Groans | AuraVoice (Nocturnal_Vanguard) | CC0 1.0 | https://opengameart.org/content/female-scream-1, https://opengameart.org/content/female-hurt-grunts-groans | `assets/sounds/death_female_1`, `hurt_female_*` |
+| Magic Spell SFX | JaggedStone | CC0 1.0 | https://opengameart.org/content/magic-spell-sfx | `assets/sounds/portal_open.ogg` |
+| Teleport Spell | Ogrebane | CC0 1.0 | https://opengameart.org/content/teleport-spell | `assets/sounds/portal_use.wav` |
 | Female high-pitched scream SFX | WuxiaScrub | CC0 1.0 | https://opengameart.org/content/female-high-pitched-scream-sfx | `assets/sounds/death_female_2..4` |
 | Dark Forest Theme (muzyka) | cynicmusic | CC0 1.0 | https://opengameart.org/content/dark-forest-theme | `assets/music/dark_forest.mp3` |
 | Lament for a Warrior's Soul, Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul, https://opengameart.org/content/medieval-exploration | `assets/music/lament.mp3`, `exploration.mp3` |

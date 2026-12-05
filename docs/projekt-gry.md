@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-05. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15–dev23) oraz podstawowe dźwięki i muzyka (dev24–dev28) czekają na ocenę; trwa krok 5: las z losowych części z grupami wrogów jest gotowy (dev29), następni są handlarz i kowal. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-05. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15–dev23) oraz podstawowe dźwięki i muzyka (dev24–dev28) czekają na ocenę; trwa krok 5: las z losowych części z grupami wrogów (dev29), wioska z ludźmi, handlarzem i kowalem oraz las jako ścieżka na północ z odnogami (dev30); następny jest mały klasztor na końcu ścieżki. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -145,7 +145,8 @@ Każda klasa to konkretna, unikatowa postać o stałej płci. Kobiety mają dłu
 
 ## 6. Obóz
 
-- Handlarz i kowal: kupno, sprzedaż, mikstury.
+- **Wioska zamiast obozu (P, dev30):** ogrodzona wieś z bramą na północ, domy z modułów, ognisko pośrodku. Mieszkają w niej mnich, kupiec, kowal, sołtys i myśliwa. Sołtys i myśliwa zapowiadają pierwsze zadania (poborca, zaginieni, obóz zbójów na końcu drogi).
+- Handlarz (kupiec: mikstury, zwoje, biżuteria, hazard) i kowal (broń i pancerze): kupno, sprzedaż i odkupienie sprzedanej rzeczy. Towar zmienia się co kilka minut i pasuje do poziomu postaci (P).
 - Skrzynka.
 - Portal do obozu i z powrotem, także dla drużyny, bez zużywania zwojów (P).
 - Hazard: kupowanie niezidentyfikowanych przedmiotów w ciemno.
@@ -198,7 +199,8 @@ Do tego wersje elitarne, 2 minibossowie (poborca i dowódca straży) oraz 2 boss
 
 ## 9. Mapy
 
-- Obóz stały.
+- Obóz (wioska) stały.
+- **Las (P, dev30):** z bramy wioski prowadzi kręta ścieżka części 24 × 24 m na północ, do końca drogi (później brama klasztoru). Od niej odchodzą krótkie ślepe odnogi, czasem dwie sąsiednie części łączy dodatkowe przejście. Wokół rośnie gęsty las, przez który nie da się przejść.
 - Las, klasztor i kopalnia układane losowo z modułów. Host wysyła graczom ziarno mapy.
 - Areny finału stałe (P).
 - Nowa sesja losuje mapy od nowa (P).
@@ -292,7 +294,7 @@ Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymcza
 2. Walka obu klas i pierwsi wrogowie (działa, poprawione po uwagach autora, balans do oceny)
 3. Łup, ekwipunek, skrzynka i zapis (działa, czeka na ocenę autora)
 4. Poziomy, statystyki i pierwsze umiejętności (działa, czeka na ocenę autora)
-5. Losowe mapy, obóz i handlarz (w toku: las z labiryntu części 24 × 24 m wokół obozu, z grupami wrogów silniejszymi w głębi)
+5. Losowe mapy, obóz i handlarz (w toku: wioska z ludźmi, handlarzem i kowalem; las jako ścieżka części 24 × 24 m na północ z odnogami i grupami wrogów silniejszymi w głębi)
 6. Poborca, dźwięk i testy w 4 osoby
 
 Narzędzia testowe (poziomy, punkty, nieśmiertelność i inne) odblokowuje wpisanie /marvin na czacie, potem otwiera je klawisz Home. W gotowej grze ich nie będzie.

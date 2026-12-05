@@ -47,6 +47,9 @@ func _ready() -> void:
 	var role: String = args[0]
 	if role in ["host", "mover", "watcher", "watcher2", "extra", "oldversion", "solo", "skills", "quit_write", "quit_check"]:
 		Scenery.clear_area = TEST_GROUND
+	# The scripted fights happen near the fire, so only its square counts as the safe village.
+	if role not in ["packs", "forest", "village"]:
+		World.camp_area = Rect2(-6, -6, 12, 12)
 	Settings.player_name = role
 	Settings.hero = "rogue" if role in ["mover", "combat"] else "warrior"
 	match role:
@@ -85,6 +88,7 @@ func _ready() -> void:
 			_check(Save.character.get("gold", 0) == 77 and Save.stash.size() == 1, "gold and stash were saved on quitting")
 		"windows": await _windows(args[1])
 		"packs": await _packs()
+		"village": await _village(args[1] if args.size() > 1 else "")
 		"smooth": await _smooth()
 		"look": await _look(args[1])
 		"models": await _models(args[1])
@@ -99,6 +103,7 @@ func _ready() -> void:
 		"trees": await _tree_fade(args[1])
 		"shot": await _shot(args[1])
 		"forest": await _forest(args[1])
+		"perf": await _perf(Vector3.INF)
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
 	Save.close()
@@ -269,7 +274,7 @@ func _solo() -> void:
 	Input.action_press("move_right")
 	await _wait(9.0)
 	var pos := player.global_position
-	_check(ForestMap.bounds().has_point(Vector2(pos.x, pos.z)), "player stays on the map")
+	_check(world.map.bounds().has_point(Vector2(pos.x, pos.z)), "player stays on the map")
 	_check(pos.y > -0.1, "player does not fall")
 
 
@@ -354,12 +359,12 @@ func _packs() -> void:
 	Net.start_solo()
 	await _wait(0.5)
 	var map := world.map
-	_check(map.depth.size() == ForestMap.COLS * ForestMap.ROWS, "every part of the forest can be reached from the camp")
+	_check(map.depth.size() == map.kinds.size(), "every part of the forest can be reached from the village")
+	_check(map.path.back().y >= ForestMap.MIN_ROWS and map.kinds[map.path.back()] == "end", "the path leads north to its end")
 	var again := ForestMap.new(_seeded(Net.world_seed))
 	_check(again.gaps == map.gaps and again.kinds == map.kinds, "the same seed gives the same forest")
-	_check(map.level_at(Vector3.ZERO) == 1, "the camp is level 1")
-	# The far corner is at least six steps away whatever the maze.
-	var deepest := Vector2i(0, ForestMap.ROWS - 1)
+	_check(map.level_at(Vector3.ZERO) == 1, "the village is level 1")
+	var deepest: Vector2i = map.path.back()
 	_check(map.level_at(ForestMap.center(deepest)) > 2, "deep forest is stronger")
 	await _wait(3.0)
 	var combat := world.combat
@@ -1107,9 +1112,9 @@ func _items() -> void:
 	world.combat.damage_player(1, 99999.0)
 	_check(Save.character.gold == 90, "death costs a tenth of the gold")
 	Net.send_request("respawn", [])
-	for i in 100:
+	for i in 200:
 		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
-	_check(world.loot.visible_items.size() > 35 and world.loot.visible_items.size() < 85, "enemies drop some items: %d" % world.loot.visible_items.size())
+	_check(world.loot.visible_items.size() > 8 and world.loot.visible_items.size() < 40, "enemies drop some items: %d" % world.loot.visible_items.size())
 	for junk: Array in [[], [1, 2], [{}, "x"], [{"head": {"base": "hood", "rarity": 0, "level": 1, "known": 3}}, true], ["x"], [NAN], [-5], [{}]]:
 		for request: String in ["take", "drop", "gear", "portal_use"]:
 			if request != "gear" or not junk.is_empty():
@@ -1579,15 +1584,22 @@ func _windows(folder: String) -> void:
 	_check(not player.downed, "immortality works")
 	var life_row := DevTools.TUNING.keys().find("enemy_life")
 	await _click(hud.windows._dev_track(life_row).end + Vector2(0, -4), MOUSE_BUTTON_LEFT)
-	_check(is_equal_approx(DevTools.tuning.enemy_life, 10.0), "slider raises enemy life")
+	_check(is_equal_approx(DevTools.tuning.enemy_life, 100.0), "slider raises enemy life up to ×100")
 	await _click(hud.windows._dev_slider_row(life_row).get_center(), MOUSE_BUTTON_RIGHT)
 	_check(is_equal_approx(DevTools.tuning.enemy_life, 1.0), "right button resets a slider")
 	var items_row := DevTools.TUNING.keys().find("drop_items")
 	await _click(hud.windows._dev_track(items_row).position + hud.windows._dev_track(items_row).size * Vector2(0.25, 0.5), MOUSE_BUTTON_LEFT)
-	_check(is_equal_approx(DevTools.tuning.drop_items, 2.5) and hud.windows._dev_value_text("drop_items").contains("(100.0%)"), "drop slider shows the chance (at most 100%)")
+	_check(absf(DevTools.tuning.drop_items - 0.1) < 0.011 and hud.windows._dev_value_text("drop_items").begins_with("0.6"), "drop slider shows the chance (%s)" % hud.windows._dev_value_text("drop_items"))
+	var field: LineEdit = hud.windows._dev_fields["drop_gold"]
+	await _click(field.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	field.text = "3,5"
+	field.text_submitted.emit(field.text)
+	await _wait(0.1)
+	_check(is_equal_approx(DevTools.tuning.drop_gold, 3.5) and not hud.windows.is_typing(), "a typed multiplier counts")
 	await _wait(0.3)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dev.png"))
 	DevTools.tune("drop_items", 1.0)
+	DevTools.tune("drop_gold", 1.0)
 	DevTools.run("god", world)
 	DevTools.run("skill_points", world)
 	_check(Progress.free_skill_points(Save.character.build) == old_level + 11, "extra skill points")
@@ -1930,6 +1942,94 @@ func _shot(folder: String) -> void:
 	print("fps: ", Engine.get_frames_per_second())
 
 
+## The village: houses, fence, people with their conversations, and trade.
+func _village(folder: String) -> void:
+	Net.start_solo()
+	await _wait(0.5)
+	var player := world.local_player()
+	_check(World.in_camp(player.global_position), "heroes start in the village")
+	var people := {}
+	for target: Dictionary in world.interactables:
+		people[target.kind] = target
+	for kind: String in ["monk", "merchant", "smith", "elder", "hunter"]:
+		_check(people.has(kind), "%s stands in the village" % kind)
+		for language: String in ["en", "pl"]:
+			_check(Lang.languages[language].has("person." + kind) and Lang.languages[language].has("interact." + kind), "%s has a name (%s)" % [kind, language])
+		for page: String in Dialogs.PEOPLE[kind]:
+			for language: String in ["en", "pl"]:
+				_check(Lang.languages[language].has(Dialogs.PEOPLE[kind][page].text), "text of %s/%s (%s)" % [kind, page, language])
+			for option: Dictionary in Dialogs.PEOPLE[kind][page].options:
+				_check(Lang.languages.en.has(option.text) and Lang.languages.pl.has(option.text), "option " + option.text)
+	_check(world.scenery.obstacles.all(func(spot: Vector3) -> bool:
+		return not ForestMap.VILLAGE.has_point(Vector2(spot.x, spot.z))), "no forest trees inside the village")
+	for house: Rect2 in Village.footprints():
+		_check(ForestMap.VILLAGE.encloses(house), "house inside the fence")
+		for other: Rect2 in Village.footprints():
+			_check(house == other or not house.intersects(other), "houses do not overlap")
+	# The fence holds everywhere except the gate.
+	var space := world.get_world_3d().direct_space_state
+	var blocked := func(from: Vector3, to: Vector3) -> bool:
+		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, to + Vector3.UP)).is_empty()
+	_check(blocked.call(Vector3(-2, 0, 18), Vector3(-2, 0, 23)), "the southern fence is closed")
+	_check(blocked.call(Vector3(19, 0, 2), Vector3(25, 0, 2)), "the eastern fence is closed")
+	_check(not blocked.call(Vector3(0, 0, -11), Vector3(0, 0, -17)), "the gate is open")
+	_check(blocked.call(Vector3(-8, 0, -12), Vector3(-8, 0, -17)), "the fence beside the gate is closed")
+	# Trade with the merchant.
+	Save.character.gold = 5000
+	player.global_position = people.merchant.pos + Vector3(1.6, 0.1, 0)
+	await _wait(0.2)
+	hud.windows.talk_to(people.merchant)
+	hud.windows._choose({"text": "dialog.merchant.ask_trade", "action": "trade"})
+	_check(hud.windows.shop == "merchant" and hud.windows.inventory_open and hud.windows.partner.is_empty(), "trade opens the goods and the bag")
+	var goods := Shop.goods("merchant")
+	_check(goods.size() == Shop.GOODS.merchant + Shop.GAMBLES, "merchant has goods")
+	_check(goods.filter(func(item: Dictionary) -> bool: return not item.known).size() == Shop.GAMBLES, "some goods are a gamble")
+	_check(goods.all(func(item: Dictionary) -> bool: return item.level <= Save.character.build.level), "goods fit the hero's level")
+	var item: Dictionary = goods[0]
+	var cost := Shop.price(item)
+	_check(Shop.buy("merchant", item).is_empty() and Save.character.gold == 5000 - cost, "buying costs gold")
+	var entry: Dictionary = {}
+	for bag_entry: Dictionary in Save.inventory.bag:
+		if bag_entry.item.uid == item.uid:
+			entry = bag_entry
+	_check(not entry.is_empty() and not Shop.goods("merchant").has(item), "bought item is in the bag")
+	var gold: int = Save.character.gold
+	Save.inventory.take(entry)
+	hud.windows._sell_held()
+	_check(Save.character.gold == gold + Shop.sell_price(item) and Shop.goods("merchant").has(item), "selling gives gold, the item can be bought back")
+	_check(Shop.sell_price(item) < cost, "traders buy cheaper than they sell")
+	var scrolls: int = Save.character.scrolls
+	Save.character.scrolls = 0
+	_check(Shop.buy_supply("scrolls", Data.SCROLL_LIMIT).is_empty() and Save.character.scrolls == 1, "merchant sells scrolls")
+	Save.character.scrolls = scrolls
+	Save.character.gold = 0
+	_check(Shop.buy("merchant", Shop.goods("merchant")[0]) == "shop.no_gold", "no gold, no goods")
+	var smith := Shop.goods("smith")
+	_check(smith.all(func(thing: Dictionary) -> bool: return thing.known and Items.BASES[thing.base].slot not in ["amulet", "ring"]), "smith sells known weapons and armour")
+	if not folder.is_empty():
+		Save.character.gold = 800
+		await _wait(0.5)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("village_shop.png"))
+	player.global_position = Vector3(0, 0.1, 3)
+	await _wait(0.3)
+	_check(hud.windows.shop.is_empty(), "walking away closes trade")
+	if not folder.is_empty():
+		hud.windows.talk_to(people.elder)
+		player.global_position = people.elder.pos + Vector3(1.8, 0.1, 0)
+		await _wait(0.6)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("village_elder.png"))
+		hud.windows.close_all()
+		for spot: Vector3 in [Vector3(0, 0.1, 2), Vector3(0, 0.1, -16), Vector3(-6, 0.1, -6), Vector3(7, 0.1, -5)]:
+			player.global_position = spot
+			await _wait(1.0)
+			get_viewport().get_texture().get_image().save_png(folder.path_join("village_%d_%d.png" % [spot.x, spot.z]))
+		Settings.map_shown = true
+		await _wait(0.4)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("village_map.png"))
+		Settings.map_shown = false
+		print("fps in the village: ", Engine.get_frames_per_second())
+
+
 ## Screenshots of the forest: a group in the middle of a deep part, a wall with
 ## its opening, and the Tab map; frames per second with the whole forest built.
 func _forest(folder: String) -> void:
@@ -1937,7 +2037,7 @@ func _forest(folder: String) -> void:
 	Net.start_solo()
 	await _wait(0.5)
 	var map := world.map
-	var cell := Vector2i(0, ForestMap.ROWS - 1)
+	var cell: Vector2i = map.path.back()
 	var player := world.local_player()
 	player.global_position = ForestMap.center(cell) + Vector3(0, 0.1, 10)
 	world.combat.dev["god"] = true
@@ -1993,3 +2093,66 @@ func _check(ok: bool, what: String) -> void:
 	if not ok:
 		_failed = true
 		print("  FAIL: ", what)
+
+
+## Frame time with parts of the picture switched off, to find what costs the most.
+func _perf(forest_spot: Vector3) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Combat.packs_enabled = true
+	Net.start_solo()
+	await _wait(1.0)
+	var player := world.local_player()
+	if forest_spot == Vector3.INF:
+		forest_spot = ForestMap.center(world.map.path[4]) + Vector3(0, 0.1, 6)
+	world.combat.dev["god"] = true
+	var moon: DirectionalLight3D = world.find_children("*", "DirectionalLight3D", true, false)[0]
+	var env: Environment = world._environment
+	var multis := world.scenery.find_children("*", "MultiMeshInstance3D", true, false)
+	var plants := 0
+	for node: MultiMeshInstance3D in multis:
+		plants += node.multimesh.instance_count
+	print("scenery nodes: ", world.scenery.get_child_count(), ", multimesh nodes: ", multis.size(), ", instances: ", plants, ", trees: ", world.scenery.trees.size())
+	for place: String in ["camp", "forest"]:
+		player.global_position = Vector3(0, 0.1, 3) if place == "camp" else forest_spot
+		await _measure(place + " all")
+		moon.shadow_enabled = false
+		await _measure(place + " no shadows")
+		moon.shadow_enabled = true
+		env.volumetric_fog_enabled = false
+		await _measure(place + " no fog")
+		env.volumetric_fog_enabled = true
+		env.ssao_enabled = false
+		await _measure(place + " no ssao")
+		env.ssao_enabled = true
+		for node: MultiMeshInstance3D in multis:
+			node.visible = false
+		await _measure(place + " no plants")
+		for node: MultiMeshInstance3D in multis:
+			node.visible = true
+		for tree: Dictionary in world.scenery.trees:
+			for mesh: MeshInstance3D in tree.meshes:
+				mesh.visible = false
+		await _measure(place + " no trees")
+		for tree: Dictionary in world.scenery.trees:
+			for mesh: MeshInstance3D in tree.meshes:
+				mesh.visible = true
+		print("  enemies: ", world.combat.enemies.size())
+		if place == "forest":
+			Combat.packs_enabled = false
+			for enemy: Enemy in world.combat.enemies.values():
+				world.combat._damage_enemy(enemy, 99999.0, Vector3.FORWARD, 0.0, 1)
+			await _measure(place + " no enemies")
+
+
+func _measure(label: String) -> void:
+	await _wait(1.2)
+	var frames := 0
+	var start := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - start < 2000000:
+		await get_tree().process_frame
+		frames += 1
+	var ms := (Time.get_ticks_usec() - start) / 1000.0 / frames
+	print("%-20s %6.2f ms %5.0f fps  draws %5d  primitives %8d  objects %5d" % [label, ms, 1000.0 / ms,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])

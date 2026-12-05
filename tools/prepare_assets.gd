@@ -1,12 +1,15 @@
 extends SceneTree
 ## Copies the needed Quaternius files into assets: shrinks textures,
 ## fixes broken texture names and builds one animation library.
-## Usage: godot --headless --path . -s tools/prepare_assets.gd -- <folder with unpacked packs>
+## Usage: godot --headless --path . -s tools/prepare_assets.gd -- <folder with unpacked packs> [groups]
+## Groups (comma separated: characters, nature, props, village) limit the work to
+## those folders and skip photos and animations.
 
 const TEXTURES := "res://assets/textures"
 const CHARACTERS := "res://assets/characters"
 const NATURE := "res://assets/nature"
 const PROPS := "res://assets/props"
+const VILLAGE := "res://assets/village"
 const TEXTURE_SIZE := 1024
 const PARTS: Array[String] = [
 	"Superhero_Male_FullBody", "Superhero_Female_FullBody",
@@ -30,11 +33,22 @@ const NATURE_PARTS: Array[String] = [
 const PROP_PARTS: Array[String] = [
 	"Sword_Bronze", "Axe_Bronze", "Shield_Wooden", "Scroll_1", "Barrel", "Crate_Wooden", "Chest_Wood", "Bench", "Stool",
 	"Anvil_Log", "WeaponStand", "Stall_Cart_Empty", "Cauldron", "Torch_Metal", "Bag", "Workbench",
+	"Anvil", "Whetstone", "Stall_Empty", "Barrel_Apples", "FarmCrate_Apple", "FarmCrate_Carrot", "Table_Large",
+	"Banner_1", "Banner_2", "Lantern_Wall", "Shelf_Simple", "Dummy", "Bucket_Wooden_1", "Potion_1", "Potion_2",
+]
+## Pieces of houses from the Medieval Village MegaKit (2 m grid, walls 3 m high).
+const VILLAGE_PARTS: Array[String] = [
+	"Wall_Plaster_Straight", "Wall_Plaster_Window_Wide_Round", "Wall_Plaster_Door_Round",
+	"Wall_UnevenBrick_Straight", "Wall_UnevenBrick_Window_Wide_Round", "Wall_UnevenBrick_Door_Round",
+	"Corner_Exterior_Wood", "Corner_Exterior_Brick", "Door_1_Round", "Window_Wide_Round1",
+	"WindowShutters_Wide_Round_Open", "Roof_RoundTiles_4x6", "Roof_RoundTiles_6x6", "Roof_RoundTiles_6x8",
+	"Roof_Front_Brick4", "Roof_Front_Brick6", "Prop_Chimney", "Prop_WoodenFence_Single",
+	"Prop_WoodenFence_Extension1", "Prop_Wagon", "Prop_Crate", "Floor_WoodDark",
 ]
 ## Photographed materials from ambientCG.
 const PHOTO_TEXTURES: Array[String] = ["Ground037", "Ground106", "Rock030", "Bark012", "Fabric045"]
 ## Less saturated colours for a grim world.
-const SATURATION := {NATURE: 0.4, PROPS: 0.5, CHARACTERS: 0.65}
+const SATURATION := {NATURE: 0.4, PROPS: 0.5, CHARACTERS: 0.65, VILLAGE: 0.55}
 const CLIPS := {
 	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack", "Punch_Jab", "Punch_Cross"],
 	"UAL2_Standard.glb": ["Sword_Regular_A", "Sword_Regular_B"],
@@ -50,12 +64,18 @@ var _done: Dictionary = {}
 func _init() -> void:
 	var source: String = OS.get_cmdline_user_args()[0]
 	_source = source
-	var groups := {CHARACTERS: PARTS, NATURE: NATURE_PARTS, PROPS: PROP_PARTS}
+	var groups := {CHARACTERS: PARTS, NATURE: NATURE_PARTS, PROPS: PROP_PARTS, VILLAGE: VILLAGE_PARTS}
+	var only: PackedStringArray = OS.get_cmdline_user_args()[1].split(",") if OS.get_cmdline_user_args().size() > 1 else PackedStringArray()
 	for out: String in groups:
+		if not only.is_empty() and not out.get_file() in only:
+			continue
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 		_done.clear()
 		for part: String in groups[out]:
 			_copy_part(_find(source, part + ".gltf"), out)
+	if not only.is_empty():
+		quit()
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEXTURES))
 	for photo in PHOTO_TEXTURES:
 		for kind: String in ["Color", "NormalGL"]:
@@ -79,8 +99,7 @@ func _copy_part(path: String, out: String) -> void:
 		if _done.has(wanted):
 			continue
 		_done[wanted] = true
-		var picture := Image.load_from_file(
-				_find(_source, REPLACED_TEXTURES[wanted]) if REPLACED_TEXTURES.has(wanted) else folder.path_join(wanted))
+		var picture := Image.load_from_file(_texture_path(folder, wanted))
 		if picture.get_width() > TEXTURE_SIZE:
 			picture.resize(TEXTURE_SIZE, TEXTURE_SIZE * picture.get_height() / picture.get_width(), Image.INTERPOLATE_LANCZOS)
 		if not ("Normal" in wanted or "ORM" in wanted or "Roughness" in wanted):
@@ -89,6 +108,19 @@ func _copy_part(path: String, out: String) -> void:
 	var target := FileAccess.open(out.path_join(path.get_file()), FileAccess.WRITE)
 	target.store_string(text)
 	print("copied ", path.get_file())
+
+
+## Next to the model, or (village kit) in its Textures folder, with normals
+## made for Godot preferred.
+func _texture_path(folder: String, wanted: String) -> String:
+	if REPLACED_TEXTURES.has(wanted):
+		return _find(_source, REPLACED_TEXTURES[wanted])
+	if FileAccess.file_exists(folder.path_join(wanted)):
+		return folder.path_join(wanted)
+	var textures := folder.get_base_dir().path_join("Textures")
+	if "Normal" in wanted and FileAccess.file_exists(textures.path_join("Normals Godot-Unity").path_join(wanted)):
+		return textures.path_join("Normals Godot-Unity").path_join(wanted)
+	return textures.path_join(wanted)
 
 
 func _build_animations(source: String) -> void:

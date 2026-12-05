@@ -5,16 +5,24 @@ class_name DevTools
 const CODE := "marvin"
 ## Flags kept by Combat; the rest are single actions.
 const FLAGS := ["god", "resource", "cooldown"]
-const ACTIONS := ["god", "resource", "cooldown", "level", "level10", "skill_points", "stat_points",
-		"spawn", "kill", "stronger", "items", "legendary", "supplies", "gold", "restore"]
+## Buttons in groups, in the order they are shown.
+const GROUPS := {
+	"hero": ["god", "resource", "cooldown", "level", "level10", "skill_points", "stat_points", "restore"],
+	"enemies": ["spawn", "kill", "stronger"],
+	"loot": ["items", "legendary", "supplies", "gold"],
+}
+const ACTIONS := ["god", "resource", "cooldown", "level", "level10", "skill_points", "stat_points", "restore",
+		"spawn", "kill", "stronger", "items", "legendary", "supplies", "gold"]
 const HOST_ONLY := ["god", "resource", "cooldown", "spawn", "kill", "stronger", "items", "legendary"]
 
-## Multipliers tried out with sliders: [lowest, highest, step]. The host's values
-## count; they are forgotten when the game is closed.
+## Multipliers tried out with sliders or typed in: [lowest, highest]. The sliders
+## go from ×0.01 to the highest in equal steps of proportion, with 0 at the very
+## left. The host's values count; they are forgotten when the game is closed.
 const TUNING := {
-	"drop_items": [0.0, 10.0, 0.1], "drop_gold": [0.0, 10.0, 0.1], "drop_potions": [0.0, 10.0, 0.1],
-	"drop_scrolls": [0.0, 10.0, 0.1], "enemy_life": [0.1, 10.0, 0.1], "enemy_damage": [0.0, 5.0, 0.1],
+	"drop_items": [0.0, 100.0], "drop_gold": [0.0, 100.0], "drop_potions": [0.0, 100.0],
+	"drop_scrolls": [0.0, 100.0], "enemy_life": [0.01, 100.0], "enemy_damage": [0.0, 100.0],
 }
+const SLIDER_LOW := 0.01
 
 ## Until the game is closed.
 static var unlocked := false
@@ -24,7 +32,20 @@ static var tuning := {"drop_items": 1.0, "drop_gold": 1.0, "drop_potions": 1.0, 
 
 static func tune(key: String, value: float) -> void:
 	var limits: Array = TUNING[key]
-	tuning[key] = clampf(snappedf(value, limits[2]), limits[0], limits[1])
+	tuning[key] = clampf(snappedf(value, 0.01 if value < 10.0 else 0.1), limits[0], limits[1])
+
+
+## Place of a value on its slider, 0..1.
+static func slider_part(key: String, value: float) -> float:
+	if value < SLIDER_LOW:
+		return 0.0
+	return clampf(log(value / SLIDER_LOW) / log(TUNING[key][1] / SLIDER_LOW), 0.0, 1.0)
+
+
+static func slider_value(key: String, part: float) -> float:
+	if part <= 0.005:
+		return TUNING[key][0]
+	return SLIDER_LOW * pow(TUNING[key][1] / SLIDER_LOW, part)
 
 
 static func run(action: String, world: World) -> void:

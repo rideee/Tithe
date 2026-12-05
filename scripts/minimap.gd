@@ -2,8 +2,8 @@ class_name Minimap
 extends Control
 ## Map of the surroundings, turned like the camera so that up is where the camera
 ## looks. The small one sits in a corner and can be dragged; the large one (Tab) is
-## drawn over the game or in a window. Shows obstacles, the camp, portals, enemies
-## and allies.
+## drawn over the game or in a window. Shows the ground of the forest with its
+## passages, the village, obstacles, portals, people, enemies and allies.
 
 const SMALL_SIZE := 220.0
 const SMALL_MIN := 120.0
@@ -16,12 +16,16 @@ const ALLY := Color("5fd36a")
 const PORTAL := Color("6fa8ff")
 const PLACE := Color("e8c66a")
 const LINE := Color("c9b48a")
+const FOREST_GROUND := Color(0.36, 0.42, 0.3, 0.22)
+const VILLAGE_GROUND := Color(0.6, 0.48, 0.3, 0.28)
+const HOUSE := Color("7a5a3c")
 
 var world: World
 var windows: ItemWindows
 ## true for the large map shown with Tab.
 var large := false
 
+var _forest_shape: Array[PackedVector2Array] = []
 var _dragging := false
 var _grab := Vector2.ZERO
 
@@ -102,13 +106,31 @@ func _draw() -> void:
 	var inside := func(point: Vector2) -> bool: return area.grow(-6).has_point(point)
 	var fade := func(color: Color, alpha := 1.0) -> Color: return Color(color, color.a * alpha * opacity)
 
-	# Walls of trees between the parts of the forest, and its edge.
-	for wall: Array in world.scenery.walls:
-		_clipped_line(area.grow(-4), to_screen.call(wall[0]), to_screen.call(wall[1]), fade.call(LINE, 0.85), 3.0 if large else 2.0)
-	# Camp and campfire.
+	var inner := area.grow(-4)
+	# Ground where one can walk: parts of the forest and the village, without borders.
+	if _forest_shape.is_empty():
+		_forest_shape = _merged_cells()
+	for shape: PackedVector2Array in _forest_shape:
+		_ground(inner, shape, to_screen, fade.call(FOREST_GROUND))
+	var village := ForestMap.VILLAGE
+	_ground(inner, _corners(village), to_screen, fade.call(VILLAGE_GROUND))
+	for house: Rect2 in Village.footprints():
+		_ground(inner, _corners(house), to_screen, fade.call(HOUSE, 0.85))
+	# The fence with its gate.
+	var gate := Village.GATE_HALF
+	var corners := [Vector3(-gate, 0, village.position.y), Vector3(village.position.x, 0, village.position.y),
+			Vector3(village.position.x, 0, village.end.y), Vector3(village.end.x, 0, village.end.y),
+			Vector3(village.end.x, 0, village.position.y), Vector3(gate, 0, village.position.y)]
+	for i in corners.size() - 1:
+		_clipped_line(inner, to_screen.call(corners[i]), to_screen.call(corners[i + 1]), fade.call(LINE, 0.6), 2.0 if large else 1.2)
+	# Passages between the parts of the forest: a soft bar across each opening.
+	for passage: Array in world.map.passages():
+		var half: Vector3 = passage[1] * ForestMap.GAP * 0.3
+		_clipped_line(inner, to_screen.call(passage[0] - half), to_screen.call(passage[0] + half),
+				fade.call(LINE, 0.45), 5.0 if large else 3.0)
+	# Campfire.
 	var camp: Vector2 = to_screen.call(Vector3.ZERO)
 	if inside.call(camp):
-		draw_arc(camp, World.CAMP_RADIUS * scale, 0, TAU, 48, fade.call(LINE, 0.6), 2.5 if large else 1.5, true)
 		draw_circle(camp, 6.0 if large else 3.0, fade.call(Color.BLACK, 0.6))
 		draw_circle(camp, 4.5 if large else 2.5, fade.call(Color("ff9a3c")))
 	for spot: Vector3 in world.scenery.obstacles:
@@ -133,6 +155,13 @@ func _draw() -> void:
 			draw_circle(point, 6.0 if large else 3.2, fade.call(Color.BLACK, 0.6))
 			draw_circle(point, 4.5 if large else 2.6, fade.call(ENEMY))
 	var font := get_theme_default_font()
+	if large:
+		var label := Lang.t("map.village")
+		var spot: Vector2 = to_screen.call(Vector3(village.get_center().x, 0, village.get_center().y + 9.0))
+		if inside.call(spot):
+			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			draw_string_outline(font, spot - Vector2(width / 2.0, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, fade.call(Color.BLACK, 0.8))
+			draw_string(font, spot - Vector2(width / 2.0, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, fade.call(PLACE))
 	for id: int in world.players:
 		var hero: Player = world.players[id]
 		if hero == me:
@@ -153,6 +182,45 @@ func _draw() -> void:
 	var arrow := PackedVector2Array([middle + tip * length, middle - tip * length * 0.6 + side, middle - tip * length * 0.25, middle - tip * length * 0.6 - side])
 	draw_colored_polygon(arrow, fade.call(Color("f4ecd8")))
 	draw_polyline(arrow + PackedVector2Array([arrow[0]]), fade.call(Color.BLACK, 0.7), 1.0, true)
+
+
+## Outline of all parts of the forest as one shape (x, z), so that no borders
+## between them show.
+func _merged_cells() -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	for cell: Vector2i in world.map.all_cells():
+		var next := _corners(ForestMap.cell_rect(cell))
+		var joined := false
+		for i in result.size():
+			var merged := Geometry2D.merge_polygons(result[i], next)
+			# Separate shapes give two outlines; a ring of parts gives one outline
+			# and a hole, which simply stays filled.
+			if merged.size() == 2 and Geometry2D.is_point_in_polygon(merged[1][0], merged[0]):
+				merged = [merged[0]]
+			elif merged.size() == 2 and Geometry2D.is_point_in_polygon(merged[0][0], merged[1]):
+				merged = [merged[1]]
+			if merged.size() == 1:
+				result[i] = merged[0]
+				joined = true
+				break
+		if not joined:
+			result.append(next)
+	return result
+
+
+static func _corners(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+
+
+## A shape of the ground (x, z), turned with the map and cut to the frame.
+func _ground(frame_area: Rect2, outline: PackedVector2Array, to_screen: Callable, color: Color) -> void:
+	var shape := PackedVector2Array()
+	for corner: Vector2 in outline:
+		shape.append(to_screen.call(Vector3(corner.x, 0, corner.y)))
+	var window := PackedVector2Array([frame_area.position, Vector2(frame_area.end.x, frame_area.position.y),
+			frame_area.end, Vector2(frame_area.position.x, frame_area.end.y)])
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(shape, window):
+		draw_colored_polygon(piece, color)
 
 
 ## Line cut to the rectangle, so the edge of the area never spills out of the frame.

@@ -1,9 +1,9 @@
 class_name Scenery
 extends Node3D
-## Builds the look of the forest from its layout (ForestMap): ground, walls of
-## trees and rocks between the cells, trees and rocks inside them, plants and the
-## camp. Everything comes from the given random generator, so all players see
-## the same.
+## Builds the look of the world from its layout (ForestMap): ground, walls of
+## trees and rocks between the cells, trees and rocks inside them, plants, the
+## dense forest around everything and the village (Village). Everything comes
+## from the given random generator, so all players see the same.
 
 const PHOTOS := "res://assets/textures/"
 const NATURE := "res://assets/nature/"
@@ -30,21 +30,25 @@ const PLANTS := [
 ## Prop, position around the campfire, rotation in degrees.
 const STASH_POSITION := Vector3(-5.8, 0, 1.4)
 const CAMP := [
-	["Stall_Cart_Empty", Vector3(-4.6, 0, -4.2), 45.0],
-	["Workbench", Vector3(4.9, 0, -3.9), -50.0],
-	["Anvil_Log", Vector3(5.4, 0, -1.9), 20.0],
-	["WeaponStand", Vector3(3.2, 0, -5.4), -20.0],
 	["Chest_Wood", STASH_POSITION, 80.0],
 	["Crate_Wooden", Vector3(-5.6, 0, -1.6), 15.0],
 	["Barrel", Vector3(-6.1, 0, -0.6), 0.0],
-	["Barrel", Vector3(6.1, 0, -3.0), 0.0],
 	["Bench", Vector3(-1.5, 0, 4.7), 12.0],
 	["Stool", Vector3(2.6, 0, 4.2), 0.0],
 	["Cauldron", Vector3(4.6, 0, 2.9), 0.0],
 	["Bag", Vector3(-4.7, 0, 3.2), 30.0],
 ]
-## Plants are counted for this much ground (m²) and scaled to the map.
+## Plants are counted for this much ground (m²) and scaled to each part.
 const PLANT_AREA := 3600.0
+## The village has fewer plants: people walk there.
+const VILLAGE_PLANTS := 0.35
+## Dense forest around the map: how far it reaches, distance between trees,
+## how far it keeps from the walls, size of the pieces drawn at once.
+const OUTER_REACH := 16.0
+const OUTER_STEP := 4.2
+const OUTER_KEEP := 2.5
+const OUTER_CHUNK := 32.0
+const OUTER_TREES := ["Pine_1", "Pine_2", "Pine_4", "DeadTree_1", "DeadTree_3"]
 ## Distance between trees in the walls between cells.
 const WALL_STEP := 2.3
 ## Collision layer of the walls between cells (besides layer 1), which hide heroes from enemies.
@@ -73,31 +77,23 @@ static var _materials: Dictionary = {}
 static var _faded_materials: Dictionary = {}
 
 
-func build(rng: RandomNumberGenerator, map: ForestMap, camp_radius: float) -> void:
-	var area := ForestMap.bounds()
+func build(rng: RandomNumberGenerator, map: ForestMap) -> void:
+	var area := map.bounds()
 	_ground(rng, area)
-	_border(rng, area)
+	_border(area)
 	_camp()
+	Village.new().build(self)
 	var bushes: Array[Transform3D] = []
 	for wall: Array in map.walls():
 		walls.append(wall)
-		if not _on_edge(wall, area):
-			_wall(rng, wall[0], wall[1], bushes)
+		_wall(rng, wall[0], wall[1], bushes)
 	_many("Bush_Common", bushes)
-	for cell: Vector2i in ForestMap.all_cells():
-		_fill_cell(rng, map, cell, camp_radius)
-	for plant: Array in PLANTS:
-		_plants(rng, plant[0], roundi(plant[1] * area.get_area() / PLANT_AREA), plant[2], area)
-
-
-static func _on_edge(wall: Array, area: Rect2) -> bool:
-	var a := Vector2(wall[0].x, wall[0].z)
-	var b := Vector2(wall[1].x, wall[1].z)
-	for axis in 2:
-		for edge: float in [area.position[axis], area.end[axis]]:
-			if is_equal_approx(a[axis], edge) and is_equal_approx(b[axis], edge):
-				return true
-	return false
+	for cell: Vector2i in map.all_cells():
+		_fill_cell(rng, map, cell)
+	for cell: Vector2i in map.all_cells():
+		_plants(rng, ForestMap.cell_rect(cell), 1.0)
+	_plants(rng, ForestMap.VILLAGE, VILLAGE_PLANTS)
+	_outer_forest(rng, map)
 
 
 ## A thick line of trees, rocks and bushes with an invisible wall inside, dense
@@ -138,10 +134,10 @@ func _wall(rng: RandomNumberGenerator, from: Vector3, to: Vector3, bushes: Array
 
 
 ## Trees and rocks inside one cell, off the paths between its openings.
-func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i, camp_radius: float) -> void:
+func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i) -> void:
 	var middle := ForestMap.center(cell)
 	var kind: String = map.kinds[cell]
-	var count: int = 6 if kind == "camp" else ForestMap.KINDS[kind].obstacles
+	var count: int = ForestMap.KINDS.get(kind, ForestMap.END_KIND).obstacles
 	var rock_share := 0.65 if kind == "rocks" else 0.25
 	var paths := map.openings(cell)
 	var reach := ForestMap.CELL / 2.0 - 2.0
@@ -152,7 +148,7 @@ func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i, camp
 		var turn := rng.randf() * TAU
 		var tree_kind := rng.randf()
 		var variant := rng.randi()
-		if _kept_clear(spot) or spot.distance_to(middle) < (camp_radius + 1.5 if kind == "camp" else ForestMap.OPEN_MIDDLE):
+		if _kept_clear(spot) or spot.distance_to(middle) < ForestMap.OPEN_MIDDLE:
 			continue
 		if paths.any(func(gap: Vector3) -> bool:
 				return Geometry3D.get_closest_point_to_segment(spot, middle, gap).distance_to(spot) < PATH_WIDTH):
@@ -201,7 +197,7 @@ func _ground(rng: RandomNumberGenerator, area: Rect2) -> void:
 		material.set_shader_parameter(layer[0] + "_color", load(PHOTOS + layer[1] + "_Color.jpg"))
 		material.set_shader_parameter(layer[0] + "_normal", load(PHOTOS + layer[1] + "_NormalGL.jpg"))
 	var plane := PlaneMesh.new()
-	plane.size = area.size + Vector2.ONE * 60.0
+	plane.size = area.size + Vector2.ONE * OUTER_REACH * 3.0
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = plane
 	mesh.material_override = material
@@ -211,29 +207,44 @@ func _ground(rng: RandomNumberGenerator, area: Rect2) -> void:
 	_solid_box(Vector3(plane.size.x, 1, plane.size.y), middle + Vector3(0, -0.5, 0))
 
 
-## Boulders and dense forest hide the invisible edge of the map.
-func _border(rng: RandomNumberGenerator, area: Rect2) -> void:
+## Invisible walls around everything; the walls of trees and the fence normally
+## stop heroes long before.
+func _border(area: Rect2) -> void:
 	var middle := Vector3(area.get_center().x, 0, area.get_center().y)
 	for side in 4:
 		var turn := Basis(Vector3.UP, side * PI / 2.0)
-		# Half of the side along the edge and the distance of the edge from the middle.
 		var half := (area.size.x if side % 2 == 0 else area.size.y) / 2.0
 		var out := (area.size.y if side % 2 == 0 else area.size.x) / 2.0
 		var wall := _solid_box(Vector3(half * 2.0 + 4.0, 6, 2), middle + turn * Vector3(0, 3, -out - 1.0))
 		wall.basis = turn
-		var x := -half
-		while x < half:
-			var rock := _model(NATURE, ROCKS[rng.randi() % ROCKS.size()])
-			rock.position = middle + turn * Vector3(x, 0, -out - rng.randf_range(1.2, 2.2))
-			rock.rotation.y = rng.randf() * TAU
-			rock.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
-			add_child(rock)
-			var tree := _model(NATURE, TREES[0].names[rng.randi() % 5])
-			tree.position = middle + turn * Vector3(x + 1.5, 0, -out - rng.randf_range(4.5, 9.0))
-			tree.rotation.y = rng.randf() * TAU
-			tree.scale = Vector3.ONE * rng.randf_range(0.7, 1.0)
-			add_child(tree)
-			x += 2.8
+
+
+## Dense trees outside the walls and the fence, drawn in pieces so that only
+## what the camera sees is drawn. No shadows and nothing solid: nobody gets there.
+func _outer_forest(rng: RandomNumberGenerator, map: ForestMap) -> void:
+	var area := map.bounds().grow(OUTER_REACH)
+	var inside: Array[Rect2] = [ForestMap.VILLAGE.grow(OUTER_KEEP + 1.0)]
+	for cell: Vector2i in map.all_cells():
+		inside.append(ForestMap.cell_rect(cell).grow(OUTER_KEEP))
+	var chunks: Dictionary = {}
+	var x := area.position.x
+	while x < area.end.x:
+		var z := area.position.y
+		while z < area.end.y:
+			var spot := Vector3(x + rng.randf_range(-1.6, 1.6), 0, z + rng.randf_range(-1.6, 1.6))
+			var kind := rng.randi() % OUTER_TREES.size()
+			var size := rng.randf_range(0.65, 1.0) if kind < 3 else rng.randf_range(0.4, 0.55)
+			var turn := rng.randf() * TAU
+			z += OUTER_STEP
+			if inside.any(func(rect: Rect2) -> bool: return rect.has_point(Vector2(spot.x, spot.z))):
+				continue
+			var chunk := Vector3i(floori(spot.x / OUTER_CHUNK), floori(spot.z / OUTER_CHUNK), kind)
+			if not chunks.has(chunk):
+				chunks[chunk] = [] as Array[Transform3D]
+			chunks[chunk].append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), spot))
+		x += OUTER_STEP
+	for chunk: Vector3i in chunks:
+		_many(OUTER_TREES[chunk.z], chunks[chunk])
 
 
 func _camp() -> void:
@@ -361,32 +372,46 @@ func _rock(pos: Vector3, variant: int, size: float, turn: float) -> void:
 	_solid_cylinder(Vector3(center.x, 0, center.z), 1.35 * size)
 
 
-func _plants(rng: RandomNumberGenerator, plant: String, amount: int, sizes: Array, area: Rect2) -> void:
-	var places: Array[Transform3D] = []
-	for i in amount:
-		var spot := _random_spot(rng, area)
-		# Keep the trampled camp ground mostly bare.
-		if spot.length() < 5.5:
-			spot = spot.normalized() * (5.5 + rng.randf() * 6.0)
-		var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(sizes[0], sizes[1]))
-		places.append(Transform3D(place, spot))
-	_many(plant, places)
+## Plants of one part of the map, drawn together. In the village they keep off
+## the houses, the road from the gate and the campfire.
+func _plants(rng: RandomNumberGenerator, area: Rect2, share: float) -> void:
+	var houses := Village.footprints()
+	for plant: Array in PLANTS:
+		var places: Array[Transform3D] = []
+		for i in roundi(plant[1] * share * area.get_area() / PLANT_AREA):
+			var spot := _random_spot(rng, area)
+			var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(plant[2][0], plant[2][1]))
+			if share < 1.0 and (spot.length() < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
+					or houses.any(func(house: Rect2) -> bool: return house.grow(0.3).has_point(Vector2(spot.x, spot.z)))):
+				continue
+			places.append(Transform3D(place, spot))
+		_many(plant[0], places)
 
 
-## Many copies of one small model drawn at once.
-func _many(plant: String, places: Array[Transform3D]) -> void:
-	var source := _model(NATURE, plant)
+## Many copies of one model drawn at once, with all its materials.
+func _many(model_name: String, places: Array[Transform3D], folder := NATURE, shadows := false) -> void:
+	if places.is_empty():
+		return
+	var source := _model(folder, model_name)
 	var instance: MeshInstance3D = source.find_children("*", "MeshInstance3D", true, false)[0]
+	var mesh: Mesh = instance.mesh
+	if mesh.get_surface_count() > 1:
+		# A copy that carries the darkened materials itself.
+		var copy: ArrayMesh = mesh.duplicate()
+		for surface in copy.get_surface_count():
+			copy.surface_set_material(surface, instance.get_surface_override_material(surface))
+		mesh = copy
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = instance.mesh
+	multi.mesh = mesh
 	multi.instance_count = places.size()
 	for i in places.size():
-		multi.set_instance_transform(i, places[i])
+		multi.set_instance_transform(i, places[i] * instance.transform)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
-	node.material_override = instance.get_surface_override_material(0)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if mesh.get_surface_count() == 1:
+		node.material_override = instance.get_surface_override_material(0)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	source.free()
 

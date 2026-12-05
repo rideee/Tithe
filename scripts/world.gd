@@ -1,12 +1,10 @@
 class_name World
 extends Node3D
-## The forest with the camp, built from the host's seed, plus all players in the session.
+## The village and the forest, built from the host's seed, plus all players in the session.
 
 ## The local hero went through a portal or rose in the camp.
 signal local_teleported
 
-## Enemies do not start fights this close to the campfire.
-const CAMP_RADIUS := 7.0
 ## Trees this close to the hero are checked for hiding someone.
 const TREE_CHECK_RANGE := 22.0
 const TREE_CHECK_INTERVAL := 0.1
@@ -22,6 +20,9 @@ var loot: Loot
 var portals: Portals
 ## People and objects used with F: { kind, pos, reach, height }
 var interactables: Array[Dictionary] = []
+
+## Enemies do not start fights here. Tests make it smaller to fight near the fire.
+static var camp_area := ForestMap.VILLAGE
 
 var _tree_timer := 0.0
 var _environment: Environment
@@ -72,14 +73,19 @@ func nearest_interactable(pos: Vector3) -> Dictionary:
 
 func _build_camp_people() -> void:
 	interactables.append({"kind": "stash", "pos": Scenery.STASH_POSITION, "reach": 2.4, "height": 1.3})
-	var spot := Vector3(0.6, 0, -4.9)
-	var monk := CharacterModel.new()
-	monk.position = spot
-	monk.rotation.y = PI
-	add_child(monk)
-	monk.build(Data.MONK_LOOK)
-	scenery.block(spot, 0.4)
-	interactables.append({"kind": "monk", "pos": spot, "reach": 2.4, "height": 2.3})
+	var people := [{"kind": "monk", "pos": Vector3(0.6, 0, -4.9), "look_at": Vector3(0.6, 0, 0)}]
+	people.append_array(Village.PEOPLE)
+	for person: Dictionary in people:
+		if Scenery._kept_clear(person.pos) and person.kind != "monk":
+			continue
+		var model := CharacterModel.new()
+		model.position = person.pos
+		var facing: Vector3 = person.look_at - person.pos
+		model.rotation.y = atan2(-facing.x, -facing.z)
+		add_child(model)
+		model.build(Data.PEOPLE_LOOKS[person.kind])
+		scenery.block(person.pos, 0.4)
+		interactables.append({"kind": person.kind, "pos": person.pos, "reach": 2.8, "height": 2.3})
 
 
 func local_player() -> Player:
@@ -123,7 +129,7 @@ func _find_hiding_trees() -> void:
 
 
 static func in_camp(pos: Vector3) -> bool:
-	return Vector2(pos.x, pos.z).length() < CAMP_RADIUS
+	return camp_area.has_point(Vector2(pos.x, pos.z))
 
 
 static func spawn_point(slot: int) -> Vector3:
@@ -206,7 +212,7 @@ func _build_map() -> void:
 	map = ForestMap.new(rng)
 	scenery = Scenery.new()
 	add_child(scenery)
-	scenery.build(rng, map, CAMP_RADIUS)
+	scenery.build(rng, map)
 	Sound.loop("forest", self, -8.0)
 	Sound.start_music()
 	tree_exiting.connect(Sound.stop_music)

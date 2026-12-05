@@ -21,6 +21,10 @@ const STASH_COLUMNS := 8
 const STASH_ROWS := 9
 ## Space for the two rows of controls above the stash items.
 const STASH_TOP := 138
+## Trade window: rows of goods, where they start, the supply buttons above them.
+const SHOP_ROWS := 5
+const SHOP_TOP := 112
+const SHOP_SUPPLY := Vector2(160, 34)
 const SORT_ORDERS := ["kind", "rarity", "level"]
 const EDGE := Color("5a4a38")
 const TEXT := UiStyle.TEXT
@@ -48,6 +52,9 @@ const SLIDERS := {
 	"volume_ambience": [0.0, 1.0, 0.05], "volume_interface": [0.0, 1.0, 0.05], "volume_music": [0.0, 1.0, 0.05],
 }
 const DEV_SLIDER_ROW := 34
+const DEV_WIDTH := 540.0
+const DEV_BUTTON := Vector2(160, 28)
+const DEV_GROUP_TITLE := 24.0
 const SLIDER_FIELDS := {"sensitivity": "mouse_sensitivity"}
 const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity",
 		"volume_master", "volume_effects", "volume_ambience", "volume_interface", "volume_music"]
@@ -72,6 +79,9 @@ var world: World
 var bar: ActionBar
 var inventory_open := false
 var stash_open := false
+## Kind of the person whose goods are shown, "" when trade is closed.
+var shop := ""
+var _shop_pos := Vector3.ZERO
 var sheet_open := false
 var options_open := false
 var settings_open := false
@@ -89,6 +99,8 @@ var _search: LineEdit
 var _resolution_pick: OptionButton
 var _resolutions: Array[Vector2i] = []
 var _fps_field: LineEdit
+## Typed multipliers of the testing tools, one per slider.
+var _dev_fields: Dictionary = {}
 ## Slider being dragged: [window, option], [] for none.
 var _sliding: Array = []
 ## Testing tool slider being dragged.
@@ -104,7 +116,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "settings", "camera", "display", "map", "sound", "keys", "skills", "dev"]
+var _order: Array[String] = ["sheet", "stash", "shop", "inventory", "dialog", "options", "settings", "camera", "display", "map", "sound", "keys", "skills", "dev"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -303,7 +315,7 @@ func _stored_on(page: int) -> void:
 
 
 func is_open() -> bool:
-	return inventory_open or stash_open or sheet_open or menu_open() or skills_open or dev_open or not partner.is_empty()
+	return inventory_open or stash_open or not shop.is_empty() or sheet_open or menu_open() or skills_open or dev_open or not partner.is_empty()
 
 
 ## The Esc menu or any of the settings windows; solo is paused while one is open.
@@ -312,7 +324,7 @@ func menu_open() -> bool:
 
 
 func is_typing() -> bool:
-	return _search.has_focus() or _page_name.has_focus() or _fps_field.has_focus() or (chat != null and chat.is_typing()) or not _capturing.is_empty() or _capture_pause > 0.0
+	return _search.has_focus() or _page_name.has_focus() or _fps_field.has_focus() or _dev_fields.values().any(func(field: LineEdit) -> bool: return field.has_focus()) or (chat != null and chat.is_typing()) or not _capturing.is_empty() or _capture_pause > 0.0
 
 
 ## True when a click belongs to the windows and not to the game world.
@@ -335,7 +347,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open,
+	return {"inventory": inventory_open, "stash": stash_open, "shop": not shop.is_empty(), "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open,
 			"camera": submenu == "camera", "display": submenu == "display", "map": submenu == "map", "sound": submenu == "sound"}[window]
 
 
@@ -377,7 +389,10 @@ func talk_to(person: Dictionary) -> void:
 
 
 func _choose(option: Dictionary) -> void:
-	if option.has("action"):
+	if option.get("action", "") == "trade":
+		open_shop(partner)
+		partner = {}
+	elif option.has("action"):
 		var result := Dialogs.run(option.action)
 		_page = result[0]
 		_page_values = result[1]
@@ -442,11 +457,23 @@ func open_stash() -> void:
 	_update_visibility()
 
 
-## Closes the inventory and the stash.
+## Goods of a person of the village next to the bag.
+func open_shop(person: Dictionary) -> void:
+	shop = person.kind
+	_shop_pos = person.pos
+	stash_open = false
+	inventory_open = true
+	_raise("shop")
+	_raise("inventory")
+	_update_visibility()
+
+
+## Closes the inventory, the stash and trade.
 func close() -> void:
 	_stop_drag()
 	inventory_open = false
 	stash_open = false
+	shop = ""
 	_search.release_focus()
 	var inventory := Save.inventory
 	if inventory and not inventory.held.is_empty():
@@ -461,6 +488,8 @@ func close() -> void:
 func _close_window(window: String) -> void:
 	match window:
 		"inventory": close()
+		"shop":
+			shop = ""
 		"stash":
 			stash_open = false
 			_update_visibility()
@@ -525,6 +554,8 @@ func _process(delta: float) -> void:
 	var player := world.local_player()
 	if not partner.is_empty() and (player == null or player.downed or player.global_position.distance_to(partner.pos) > DIALOG_REACH):
 		partner = {}
+	if not shop.is_empty() and (player == null or player.downed or player.global_position.distance_to(_shop_pos) > DIALOG_REACH):
+		close()
 	if not _dragged.is_empty():
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			Settings.windows[_dragged] = get_local_mouse_position() - _drag_offset
@@ -548,6 +579,7 @@ func _process(delta: float) -> void:
 		# These controls are drawn above everything, so hide them under other windows.
 		_stash_controls.visible = not _covered("stash", Rect2(_stash_controls.position, _stash_controls.size))
 	_place_display_controls()
+	_place_dev_fields()
 	queue_redraw()
 
 
@@ -588,6 +620,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if window == "stash":
 		_click_stash(mouse, button.button_index)
+	elif window == "shop":
+		_click_shop(mouse, button.button_index)
 	elif window == "inventory":
 		_click_inventory(mouse, button.button_index, button.ctrl_pressed)
 	elif window == "dialog" and button.button_index == MOUSE_BUTTON_LEFT:
@@ -686,7 +720,10 @@ func _click_inventory(mouse: Vector2, button: MouseButton, with_ctrl: bool) -> v
 		elif not entry.is_empty():
 			inventory.take(entry)
 	elif button == MOUSE_BUTTON_RIGHT and not entry.is_empty() and inventory.held.is_empty():
-		if stash_open:
+		if not shop.is_empty():
+			inventory.take(entry)
+			_sell_held()
+		elif stash_open:
 			_stored_on(Save.bag_to_stash(entry, _stash_page))
 		elif not entry.item.known:
 			if Save.use_supply("scrolls"):
@@ -720,6 +757,54 @@ func _click_stash(mouse: Vector2, button: MouseButton) -> void:
 		if not item.is_empty() and not Save.stash_to_bag(item):
 			show_message(Lang.t("loot.full"))
 	_refresh_stash()
+
+
+## Buys what was clicked; an item held by the mouse is sold instead.
+func _click_shop(mouse: Vector2, button: MouseButton) -> void:
+	if button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	if not Save.inventory.held.is_empty():
+		_sell_held()
+		return
+	var failed := ""
+	var bought := false
+	for i in _shop_supplies().size():
+		if _supply_rect(i).has_point(mouse):
+			var kind: String = _shop_supplies()[i]
+			var limit := Data.SCROLL_LIMIT if kind == "scrolls" else Items.max_potions(world.local_player().totals)
+			failed = Shop.buy_supply(kind, limit)
+			bought = failed.is_empty()
+	var item := _good_at(mouse)
+	if not item.is_empty():
+		failed = Shop.buy(shop, item)
+		bought = failed.is_empty()
+	if not failed.is_empty():
+		show_message(Lang.t(failed))
+		Sound.play("ui_error", -6.0)
+	elif bought:
+		Sound.play("gold", -4.0)
+
+
+func _sell_held() -> void:
+	var inventory := Save.inventory
+	var item := inventory.held
+	inventory.held = {}
+	Shop.sell(shop, item)
+	inventory.changed.emit()
+	show_message(Lang.t("shop.sold", {"value": Shop.sell_price(item)}))
+	Sound.play("gold", -4.0)
+
+
+func _shop_supplies() -> Array:
+	return Shop.SUPPLIES.keys() if shop == "merchant" else []
+
+
+func _good_at(mouse: Vector2) -> Dictionary:
+	var goods := Shop.goods(shop)
+	for i in mini(goods.size(), SHOP_ROWS * STASH_COLUMNS):
+		if _good_rect(i).has_point(mouse):
+			return goods[i]
+	return {}
 
 
 func _refresh_stash() -> void:
@@ -756,6 +841,22 @@ func _inventory_rect() -> Rect2:
 func _stash_rect() -> Rect2:
 	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + STASH_TOP + 34)
 	return _placed("stash", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+
+
+func _shop_rect() -> Rect2:
+	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, SHOP_ROWS * STASH_CELL + SHOP_TOP + 34)
+	return _placed("shop", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+
+
+func _good_rect(index: int) -> Rect2:
+	var cell := Vector2(index % STASH_COLUMNS, index / STASH_COLUMNS)
+	return Rect2(_shop_rect().position + Vector2(PAD, SHOP_TOP) + cell * STASH_CELL, Vector2.ONE * (STASH_CELL - 3))
+
+
+func _supply_rect(index: int) -> Rect2:
+	var area := _shop_rect()
+	var gap := (area.size.x - PAD * 2 - SHOP_SUPPLY.x * 3) / 2.0
+	return Rect2(area.position + Vector2(PAD + index * (SHOP_SUPPLY.x + gap), 58), SHOP_SUPPLY)
 
 
 func _sheet_rect() -> Rect2:
@@ -826,26 +927,91 @@ func _check_rect(window: String, option: String) -> Rect2:
 	return Rect2(row.position.x + 14, row.position.y + 8, 18, 18)
 
 
+## Height of the buttons with their group titles.
+func _dev_buttons_height() -> float:
+	var height := 0.0
+	for group: String in DevTools.GROUPS:
+		height += DEV_GROUP_TITLE + ceili(DevTools.GROUPS[group].size() / 3.0) * (DEV_BUTTON.y + 6)
+	return height
+
+
 func _dev_area() -> Rect2:
-	var panel := Vector2(500, 80 + ceili(DevTools.ACTIONS.size() / 2.0) * 42 + DevTools.TUNING.size() * DEV_SLIDER_ROW + 24)
+	var panel := Vector2(DEV_WIDTH, 62 + _dev_buttons_height() + DEV_GROUP_TITLE + DevTools.TUNING.size() * DEV_SLIDER_ROW + 36)
 	return _placed("dev", panel, Vector2(size.x - panel.x - 24, 60))
 
 
+## Top of a group's title.
+func _dev_group_top(group: String) -> float:
+	var top := _dev_area().position.y + 58
+	for other: String in DevTools.GROUPS:
+		if other == group:
+			break
+		top += DEV_GROUP_TITLE + ceili(DevTools.GROUPS[other].size() / 3.0) * (DEV_BUTTON.y + 6)
+	return top
+
+
+## Button of DevTools.ACTIONS[index], three in a row under its group's title.
 func _dev_rect(index: int) -> Rect2:
-	var area := _dev_area()
-	return Rect2(area.position.x + PAD + (index % 2) * 234, area.position.y + 62 + (index / 2) * 42, 228, 35)
+	var tool: String = DevTools.ACTIONS[index]
+	for group: String in DevTools.GROUPS:
+		var place: int = DevTools.GROUPS[group].find(tool)
+		if place >= 0:
+			var gap := (DEV_WIDTH - PAD * 2 - DEV_BUTTON.x * 3) / 2.0
+			return Rect2(_dev_area().position.x + PAD + (place % 3) * (DEV_BUTTON.x + gap),
+					_dev_group_top(group) + DEV_GROUP_TITLE + (place / 3) * (DEV_BUTTON.y + 6), DEV_BUTTON.x, DEV_BUTTON.y)
+	return Rect2()
 
 
 ## Row of a testing tool slider, below the buttons.
 func _dev_slider_row(index: int) -> Rect2:
 	var area := _dev_area()
-	var top := area.position.y + 62 + ceili(DevTools.ACTIONS.size() / 2.0) * 42 + 10
+	var top := area.position.y + 58 + _dev_buttons_height() + DEV_GROUP_TITLE
 	return Rect2(area.position.x + PAD, top + index * DEV_SLIDER_ROW, area.size.x - PAD * 2, DEV_SLIDER_ROW - 4)
 
 
 func _dev_track(index: int) -> Rect2:
 	var row := _dev_slider_row(index)
-	return Rect2(row.position.x + 210, row.position.y + 14, row.size.x - 340, 8)
+	return Rect2(row.position.x + 175, row.position.y + 13, row.size.x - 175 - 150, 8)
+
+
+## Field for typing the multiplier, right of the slider.
+func _dev_field_rect(index: int) -> Rect2:
+	var track := _dev_track(index)
+	return Rect2(track.end.x + 14, track.position.y - 11, 66, 28)
+
+
+func _place_dev_fields() -> void:
+	var keys := DevTools.TUNING.keys()
+	for i in keys.size():
+		var key: String = keys[i]
+		if not _dev_fields.has(key):
+			var field := LineEdit.new()
+			field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			field.max_length = 6
+			field.add_theme_font_size_override("font_size", 14)
+			field.text_submitted.connect(func(_text: String) -> void: field.release_focus())
+			field.focus_exited.connect(func() -> void: _type_dev_value(key, field.text))
+			field.hide()
+			add_child(field)
+			_dev_fields[key] = field
+		var field: LineEdit = _dev_fields[key]
+		var place := _dev_field_rect(i)
+		field.visible = dev_open and not _covered("dev", place)
+		if not field.visible:
+			if field.has_focus():
+				field.release_focus()
+			continue
+		field.position = place.position
+		field.size = place.size
+		field.editable = Net.is_host()
+		if not field.has_focus():
+			field.text = String.num(DevTools.tuning[key], 2)
+
+
+func _type_dev_value(key: String, text: String) -> void:
+	var cleaned := text.replace(",", ".").replace("×", "").replace("x", "").strip_edges()
+	if cleaned.is_valid_float() and Net.is_host():
+		DevTools.tune(key, cleaned.to_float())
 
 
 func _click_dev_slider(mouse: Vector2, button: MouseButton) -> void:
@@ -856,7 +1022,8 @@ func _click_dev_slider(mouse: Vector2, button: MouseButton) -> void:
 		if not Net.is_host():
 			show_message(Lang.t("dev.host_only"))
 		elif button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			DevTools.tune(keys[i], DevTools.tuning[keys[i]] + DevTools.TUNING[keys[i]][2] * (1.0 if button == MOUSE_BUTTON_WHEEL_UP else -1.0))
+			var now: float = maxf(DevTools.tuning[keys[i]], DevTools.SLIDER_LOW)
+			DevTools.tune(keys[i], now * (1.1 if button == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1))
 		elif button == MOUSE_BUTTON_RIGHT:
 			DevTools.tune(keys[i], 1.0)
 		elif button == MOUSE_BUTTON_LEFT and _dev_track(i).grow_individual(10, 14, 10, 14).has_point(mouse):
@@ -866,19 +1033,16 @@ func _click_dev_slider(mouse: Vector2, button: MouseButton) -> void:
 
 func _dev_slide_to(key: String, x: float) -> void:
 	var track := _dev_track(DevTools.TUNING.keys().find(key))
-	var limits: Array = DevTools.TUNING[key]
-	DevTools.tune(key, lerpf(limits[0], limits[1], clampf((x - track.position.x) / track.size.x, 0.0, 1.0)))
+	DevTools.tune(key, DevTools.slider_value(key, clampf((x - track.position.x) / track.size.x, 0.0, 1.0)))
 
 
-## "×1.5", and for drops also the chance per enemy that it gives.
+## For drops the chance per enemy that the multiplier gives, like "6%".
 func _dev_value_text(key: String) -> String:
-	var value: float = DevTools.tuning[key]
 	var base: float = {"drop_items": Loot.ITEM_CHANCE, "drop_gold": Loot.GOLD_CHANCE,
 			"drop_potions": Loot.POTION_CHANCE, "drop_scrolls": Loot.SCROLL_CHANCE}.get(key, 0.0)
-	var text := "×%.1f" % value
-	if base > 0.0:
-		text += "  (%s%%)" % String.num(minf(base * value, 1.0) * 100.0, 1)
-	return text
+	if base <= 0.0:
+		return ""
+	return "%s%%" % String.num(minf(base * DevTools.tuning[key], 1.0) * 100.0, 2)
 
 
 func _skills_rect() -> Rect2:
@@ -1090,6 +1254,7 @@ func _rect(window: String) -> Rect2:
 	match window:
 		"inventory": return _inventory_rect()
 		"stash": return _stash_rect()
+		"shop": return _shop_rect()
 		"dialog": return _dialog_rect()
 		"options", "settings", "camera", "display", "map", "sound": return _menu_rect(window)
 		"keys": return _keys_rect()
@@ -1149,6 +1314,7 @@ func _draw() -> void:
 		match window:
 			"inventory": found = _draw_inventory(pointer)
 			"stash": found = _draw_stash(pointer)
+			"shop": found = _draw_shop(pointer)
 			"sheet": _draw_sheet(pointer)
 			"dialog": _draw_dialog(pointer)
 			"options", "settings", "camera", "display", "map", "sound": _draw_menu(window, pointer)
@@ -1184,6 +1350,36 @@ func _draw_stash(mouse: Vector2) -> Dictionary:
 				hovered = _shown[index]
 				draw_style_box(UiStyle.box(Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.25), 5, 1), place)
 	_text(area.position + Vector2(area.size.x / 2.0, area.size.y - 14), Lang.t("stash.hint"), HINT, 16,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	return hovered
+
+
+func _draw_shop(mouse: Vector2) -> Dictionary:
+	var area := _shop_rect()
+	_panel(area, Lang.t("shop.title_" + shop))
+	var gold := Lang.t("stats.gold", {"value": Save.character.gold})
+	_text(area.position + Vector2(PAD, 40), gold, Color("e3c04f"), 16)
+	var supplies := _shop_supplies()
+	for i in supplies.size():
+		var place := _supply_rect(i)
+		var kind: String = supplies[i]
+		UiStyle.draw_slot(self, place, UiStyle.GOLD if place.has_point(mouse) else UiStyle.GOLD_DIM, Color(0.1, 0.085, 0.075, 0.92))
+		draw_circle(place.position + Vector2(16, place.size.y / 2.0), 7.0, ItemModel.supply_color(kind))
+		_text(place.position + Vector2(30, 22), Lang.t("shop.supply_" + kind, {"value": Shop.SUPPLIES[kind]}), TEXT, 15)
+	var hovered := {}
+	var goods := Shop.goods(shop)
+	for i in SHOP_ROWS * STASH_COLUMNS:
+		var place := _good_rect(i)
+		UiStyle.draw_slot(self, place)
+		if i < goods.size():
+			_draw_item(goods[i], place)
+			var cost := Shop.price(goods[i])
+			_text(place.end - Vector2(4 + UiStyle.text_width(str(cost), 13), 4), str(cost),
+					Color("e3c04f") if cost <= Save.character.gold else Color("b0503c"), 13)
+			if place.has_point(mouse):
+				hovered = goods[i]
+				draw_style_box(UiStyle.box(Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.25), 5, 1), place)
+	_text(area.position + Vector2(area.size.x / 2.0, area.size.y - 14), Lang.t("shop.hint"), HINT, 15,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	return hovered
 
@@ -1327,38 +1523,95 @@ func _draw_slider(window: String, option: String, place: Rect2) -> void:
 
 
 func _draw_dev(mouse: Vector2) -> void:
-	_panel(_dev_area(), Lang.t("dev.title"))
+	var area := _dev_area()
+	_panel(area, Lang.t("dev.title"))
+	for group: String in DevTools.GROUPS:
+		_dev_title(Lang.t("dev.group_" + group), _dev_group_top(group))
 	for i in DevTools.ACTIONS.size():
 		var tool: String = DevTools.ACTIONS[i]
 		var place := _dev_rect(i)
 		var is_on: bool = tool in DevTools.FLAGS and world.combat.dev.get(tool, false)
 		draw_style_box(UiStyle.box(Color(0.12, 0.26, 0.12, 0.95) if is_on else Color(0.1, 0.085, 0.075, 0.95),
-				UiStyle.GOLD if place.has_point(mouse) else UiStyle.GOLD_DIM, 7, 1), place)
-		var text := Lang.t("dev." + tool)
-		if tool in DevTools.FLAGS:
-			text += ": " + Lang.t("options.on" if is_on else "options.off")
-		_text(Vector2(place.get_center().x, place.position.y + 23), text, TEXT, 17, HORIZONTAL_ALIGNMENT_CENTER)
+				UiStyle.GOLD if place.has_point(mouse) else UiStyle.GOLD_DIM, 6, 1), place)
+		_dev_icon(tool, Vector2(place.position.x + 15, place.get_center().y))
+		_text(Vector2(place.position.x + 30, place.position.y + 19), Lang.t("dev." + tool), Color("9fe39a") if is_on else TEXT, 13)
 	var keys := DevTools.TUNING.keys()
+	_dev_title(Lang.t("dev.group_tuning"), _dev_slider_row(0).position.y - DEV_GROUP_TITLE)
 	for i in keys.size():
 		var key: String = keys[i]
 		var row := _dev_slider_row(i)
-		_text(row.position + Vector2(4, 22), Lang.t("dev." + key), TEXT, 16)
+		_text(row.position + Vector2(4, 20), Lang.t("dev." + key), TEXT, 14)
 		var value := _dev_value_text(key)
-		_text(Vector2(row.end.x - 4 - UiStyle.text_width(value, 16), row.position.y + 22), value, UiStyle.GOLD, 16)
+		_text(Vector2(row.end.x - 2 - UiStyle.text_width(value, 14), row.position.y + 20), value, UiStyle.GOLD, 14)
 		var track := _dev_track(i)
-		var limits: Array = DevTools.TUNING[key]
-		var part := clampf((DevTools.tuning[key] - limits[0]) / (limits[1] - limits[0]), 0.0, 1.0)
+		var part := DevTools.slider_part(key, DevTools.tuning[key])
 		draw_style_box(UiStyle.box(Color(0.03, 0.025, 0.02, 0.95), Color(UiStyle.GOLD_DIM, 0.8), 4, 1), track)
 		if part > 0.0:
 			draw_style_box(UiStyle.box(Color(UiStyle.GOLD, 0.55), Color(0, 0, 0, 0), 4, 0), Rect2(track.position, Vector2(track.size.x * part, track.size.y)))
 		# Mark where ×1 is.
-		var one: float = track.position.x + track.size.x * (1.0 - limits[0]) / (limits[1] - limits[0])
+		var one: float = track.position.x + track.size.x * DevTools.slider_part(key, 1.0)
 		draw_line(Vector2(one, track.position.y - 4), Vector2(one, track.end.y + 4), Color(UiStyle.GOLD_DIM, 0.9), 1.0)
 		var knob := Vector2(track.position.x + track.size.x * part, track.get_center().y)
 		draw_circle(knob, 7.0, Color(0, 0, 0, 0.6), true, -1.0, true)
 		draw_circle(knob, 5.5, Color("f0dca8"), true, -1.0, true)
-	var hint_y := _dev_slider_row(keys.size() - 1).end.y + 18
-	_text(Vector2(_dev_area().get_center().x, hint_y), Lang.t("dev.tuning_hint"), HINT, 14, HORIZONTAL_ALIGNMENT_CENTER)
+	var hint_y := _dev_slider_row(keys.size() - 1).end.y + 20
+	_text(Vector2(area.get_center().x, hint_y), Lang.t("dev.tuning_hint"), HINT, 13, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _dev_title(text: String, top: float) -> void:
+	var area := _dev_area()
+	_text(Vector2(area.position.x + PAD + 2, top + 17), text, UiStyle.GOLD, 14)
+	var start := area.position.x + PAD + 10 + UiStyle.text_width(text, 14)
+	draw_line(Vector2(start, top + 12), Vector2(area.end.x - PAD, top + 12), Color(UiStyle.GOLD_DIM, 0.5), 1.0)
+
+
+## Small drawn sign of what a testing tool does.
+func _dev_icon(tool: String, c: Vector2) -> void:
+	var gold := Color("e8c66a")
+	var red := Color("e0574a")
+	match tool:
+		"god":
+			var shield := PackedVector2Array([c + Vector2(-7, -8), c + Vector2(7, -8), c + Vector2(7, 0), c + Vector2(0, 9), c + Vector2(-7, 0)])
+			draw_colored_polygon(shield, Color("6fa8ff"))
+			draw_polyline(shield + PackedVector2Array([shield[0]]), Color.BLACK, 1.0, true)
+		"resource":
+			draw_circle(c + Vector2(0, 2), 6.0, Color("5fb0ff"), true, -1.0, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(0, -9), c + Vector2(5, 0)]), Color("5fb0ff"))
+		"cooldown":
+			draw_arc(c, 8.0, 0, TAU, 20, gold, 2.0, true)
+			draw_line(c, c + Vector2(0, -6), gold, 2.0, true)
+			draw_line(c, c + Vector2(4, 2), gold, 2.0, true)
+		"level", "level10", "stronger":
+			var color := red if tool == "stronger" else Color("8fe08a")
+			for step in (2 if tool != "level" else 1):
+				var y := 4.0 - step * 6.0 + (3.0 if tool == "level" else 0.0)
+				draw_polyline(PackedVector2Array([c + Vector2(-7, y + 3), c + Vector2(0, y - 4), c + Vector2(7, y + 3)]), color, 2.5, true)
+		"skill_points", "legendary":
+			var points := PackedVector2Array()
+			for k in 10:
+				points.append(c + Vector2.UP.rotated(k * TAU / 10.0) * (9.0 if k % 2 == 0 else 4.0))
+			draw_colored_polygon(points, Color("ffa040") if tool == "legendary" else gold)
+		"stat_points":
+			draw_rect(Rect2(c - Vector2(7, 2), Vector2(14, 4)), Color("8fe08a"))
+			draw_rect(Rect2(c - Vector2(2, 7), Vector2(4, 14)), Color("8fe08a"))
+		"restore":
+			draw_arc(c, 7.0, -PI * 0.2, PI * 1.4, 16, gold, 2.0, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(4, -9), c + Vector2(10, -4), c + Vector2(3, -2)]), gold)
+		"spawn":
+			draw_circle(c + Vector2(0, -5), 3.5, red, true, -1.0, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 9), c + Vector2(-4, 0), c + Vector2(4, 0), c + Vector2(6, 9)]), red)
+		"kill":
+			draw_line(c + Vector2(-6, -6), c + Vector2(6, 6), red, 3.0, true)
+			draw_line(c + Vector2(6, -6), c + Vector2(-6, 6), red, 3.0, true)
+		"items":
+			draw_rect(Rect2(c + Vector2(-7, -3), Vector2(14, 11)), Color("b08a5a"))
+			draw_arc(c + Vector2(0, -3), 4.0, PI, TAU, 8, Color("b08a5a"), 2.0, true)
+		"supplies":
+			draw_circle(c + Vector2(0, 3), 6.0, red, true, -1.0, true)
+			draw_rect(Rect2(c + Vector2(-2, -9), Vector2(4, 7)), Color("c8b89a"))
+		"gold":
+			draw_circle(c, 7.5, gold, true, -1.0, true)
+			draw_arc(c, 4.5, 0, TAU, 14, Color("8a6a20"), 1.5, true)
 
 
 func _draw_keys(mouse: Vector2) -> void:
@@ -1513,6 +1766,11 @@ func _draw_tooltip(item: Dictionary, mouse: Vector2) -> void:
 	var equipment := Save.inventory.equipment
 	var is_worn := equipment.values().any(func(worn: Dictionary) -> bool: return worn.uid == item.uid)
 	var cards: Array[Dictionary] = [{"lines": Items.describe(item, hero, Save.character.build), "worn": is_worn, "legendary": item.rarity == Items.Rarity.UNIQUE}]
+	if not shop.is_empty():
+		if Shop.goods(shop).has(item):
+			cards[0].lines.append([Lang.t("shop.price", {"value": Shop.price(item)}), Color("e3c04f")])
+		elif Save.inventory.bag.any(func(entry: Dictionary) -> bool: return entry.item.uid == item.uid):
+			cards[0].lines.append([Lang.t("shop.sell", {"value": Shop.sell_price(item)}), Color("e3c04f")])
 	if not is_worn:
 		for slot in Items.slots_for(item):
 			if equipment.has(slot):
