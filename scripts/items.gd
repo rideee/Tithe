@@ -391,7 +391,7 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 		var base: Dictionary = BASES[equipment[slot].base] if equipment.has(slot) else {}
 		var unique: String = equipment[slot].get("unique", "") if equipment.has(slot) else ""
 		if UNIQUE_PARTS.has(unique):
-			parts.append([UNIQUE_PARTS[unique] + ("_Female" if gender else "_Male"), Color.WHITE])
+			parts.append([UNIQUE_PARTS[unique] + ("_Female" if gender else "_Male"), Color.WHITE, true])
 			continue
 		parts.append([PARTS[slot][base.get("style", "Peasant")][gender], base.get("tint", BARE_TINT)])
 		if base.get("shoulders", false):
@@ -399,7 +399,7 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 	var head: Dictionary = BASES[equipment.head.base] if equipment.has("head") and not hide_helmet else {}
 	var head_unique: String = equipment.head.get("unique", "") if equipment.has("head") and not hide_helmet else ""
 	if UNIQUE_PARTS.has(head_unique):
-		parts.append([UNIQUE_PARTS[head_unique] + ("_Female" if gender else "_Male"), Color.WHITE])
+		parts.append([UNIQUE_PARTS[head_unique] + ("_Female" if gender else "_Male"), Color.WHITE, true])
 	elif head.get("style", "") == "Ranger":
 		parts.append([PARTS.head.Ranger[gender], head.tint])
 	if not head.is_empty():

@@ -89,14 +89,16 @@ func build(look: Dictionary) -> void:
 	female = look.female
 	_cap_offset = CAP_OFFSETS[1 if look.female else 0]
 	for entry: Variant in look.parts:
-		# Worn clothes come as [part, colour], everything else as a name.
+		# Worn clothes come as [part, colour, optional keep_own_materials].
 		var part: String = entry[0] if entry is Array else entry
 		var color: Color = look.get("tint", Color.WHITE)
+		var keep_own_materials := false
 		if entry is Array:
 			color = entry[1]
+			keep_own_materials = entry.size() > 2 and entry[2]
 		elif part.begins_with("Hair"):
 			color = look.get("hair", Color("4a3524"))
-		_add_part(part, color, false)
+		_add_part(part, color, false, keep_own_materials)
 	_add_part("Superhero_Female_FullBody" if look.female else "Superhero_Male_FullBody",
 			look.get("hair", Color("4a3524")), true)
 	_flash_material = StandardMaterial3D.new()
@@ -306,7 +308,7 @@ func sever() -> RigidBody3D:
 	return body
 
 
-func _add_part(part: String, tint: Color, head_only: bool) -> void:
+func _add_part(part: String, tint: Color, head_only: bool, keep_own_materials := false) -> void:
 	var scene: Node = (load(FOLDER + part + ".gltf") as PackedScene).instantiate()
 	var source: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var instances := source.find_children("*", "MeshInstance3D", true, false)
@@ -333,7 +335,8 @@ func _add_part(part: String, tint: Color, head_only: bool) -> void:
 		_skeleton.add_child(instance)
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
-		dress(instance, tint)
+		if not keep_own_materials:
+			dress(instance, tint)
 	scene.free()
 
 

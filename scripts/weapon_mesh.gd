@@ -43,7 +43,8 @@ static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := 
 				var original: BaseMaterial3D = mesh.mesh.surface_get_material(surface)
 				if original.emission_enabled:
 					continue  # The model's own glow (slot line, gems, halo) stays.
-				mesh.set_surface_override_material(surface, _material(original, Color.WHITE, true))
+				# Keep the model's own albedo; WHITE would erase steel, wood, leather and brass.
+				mesh.set_surface_override_material(surface, _material(original, original.albedo_color, true))
 		root.add_child(model)
 		_add_embers(root, kind, size)
 		return root
