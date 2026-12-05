@@ -63,8 +63,6 @@ COPY = {
 # Background music, copied as it is: name in the game -> file.
 MUSIC = {
     "dark_forest": "GameMusic_ForestTheme_24_0.mp3",
-    "lament": "Lament_for_a_Warriors_Soul.mp3",
-    "cathedral": "forest_2_0.ogg",
     "exploration": "Exploration_0.mp3",
 }
 # Single sounds cut out of recordings with many takes: name -> [(file, start, end seconds)].

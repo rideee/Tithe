@@ -1896,7 +1896,7 @@ func _windows(folder: String) -> void:
 	_check(hud.windows.sheet_open != sheet_was, "C alone does not")
 	await _click(hud.windows._menu_row("options", "sound_menu").get_center(), MOUSE_BUTTON_LEFT)
 	_check(hud.windows.submenu == "sound", "sound window opens")
-	_check(Sound._music_on and Sound._tracks.size() >= 4, "music plays in the game")
+	_check(Sound._music_on and Sound._tracks.size() == Sound.PLAYLIST.size(), "music plays in the game")
 	var volume_track: Rect2 = hud.windows._slider_rect("sound", "volume_effects")
 	await _click(Vector2(volume_track.position.x - 4.0, volume_track.get_center().y), MOUSE_BUTTON_LEFT)
 	var effects_bus := AudioServer.get_bus_index("Effects")

@@ -8,6 +8,8 @@ extends Node
 const FOLDER := "res://assets/sounds"
 const BUSES := ["Effects", "Ambience", "Interface", "Music"]
 const MUSIC_FOLDER := "res://assets/music"
+## The tracks play one after another in this order (the author's choice).
+const PLAYLIST := ["exploration.mp3", "dark_forest.mp3"]
 const MUSIC_VOLUME := -10.0
 ## Seconds of silence between two tracks, and of fading in and out.
 const MUSIC_PAUSE := Vector2(20.0, 60.0)
@@ -24,7 +26,7 @@ var _listener: AudioListener3D
 var _tracks: Array[AudioStream] = []
 var _music: AudioStreamPlayer
 var _music_on := false
-var _last_track: AudioStream
+var _track_index := -1
 var _music_tween: Tween
 ## Raised whenever music is started or stopped, so that timers and fades of an
 ## earlier session never stop or skip the music of the next one.
@@ -46,9 +48,8 @@ func _ready() -> void:
 			if not _streams.has(name):
 				_streams[name] = []
 			_streams[name].append(load(FOLDER.path_join(file)))
-	for file in ResourceLoader.list_directory(MUSIC_FOLDER):
-		if file.get_extension() in ["ogg", "mp3"]:
-			_tracks.append(load(MUSIC_FOLDER.path_join(file)))
+	for file: String in PLAYLIST:
+		_tracks.append(load(MUSIC_FOLDER.path_join(file)))
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	_music.finished.connect(_pause_music)
@@ -206,9 +207,8 @@ func is_music_playing() -> bool:
 func _next_track() -> void:
 	if not _music_on or _music.playing:
 		return
-	var choices := _tracks.filter(func(track: AudioStream) -> bool: return track != _last_track)
-	_last_track = (choices if not choices.is_empty() else _tracks).pick_random()
-	_music.stream = _last_track
+	_track_index = (_track_index + 1) % _tracks.size()
+	_music.stream = _tracks[_track_index]
 	_music.volume_db = -60.0
 	_music.play()
 	_fade_music(MUSIC_VOLUME)

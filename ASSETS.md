@@ -24,8 +24,7 @@
 | Teleport Spell | Ogrebane | CC0 1.0 | https://opengameart.org/content/teleport-spell | `assets/sounds/portal_use.wav` |
 | Female high-pitched scream SFX | WuxiaScrub | CC0 1.0 | https://opengameart.org/content/female-high-pitched-scream-sfx | `assets/sounds/death_female_2..4` |
 | Dark Forest Theme (muzyka) | cynicmusic | CC0 1.0 | https://opengameart.org/content/dark-forest-theme | `assets/music/dark_forest.mp3` |
-| Lament for a Warrior's Soul, Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul, https://opengameart.org/content/medieval-exploration | `assets/music/lament.mp3`, `exploration.mp3` |
-| Cathedral in the forest (muzyka) | congusbongus | CC0 1.0 | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | `assets/music/cathedral.ogg` |
+| Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/medieval-exploration | `assets/music/exploration.mp3` |
 | Alegreya, Alegreya SC | Juan Pablo del Peral, Huerta Tipográfica | SIL OFL 1.1 (`assets/fonts/OFL.txt`) | https://github.com/google/fonts | `assets/fonts` |
 
 Pobrano 2026-12-03. Tekstury modeli zmniejszono do 1024 px i odbarwiono, a z animacji wybrano potrzebne klipy. Pliki przygotowuje `tools/prepare_assets.gd`.
