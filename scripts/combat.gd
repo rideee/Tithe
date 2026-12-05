@@ -11,6 +11,9 @@ const WAVE_DELAY := 6.0
 const CLOUD_TICK := 0.5
 const BLAST_RADIUS := 2.8
 const LEGENDARY_COLOR := Color("ffa040")
+## Where a hero's arrows start: the bow in the left fist while aiming
+## (measured on the model, facing -Z).
+const BOW_HOLD := Vector3(-0.18, 1.4, -0.6)
 
 ## Tests switch the automatic waves off.
 static var waves_enabled := true
@@ -231,8 +234,8 @@ func _resolve_player_attack(blow: Dictionary) -> void:
 			_launch(origin + Vector3.UP * 1.1 + way * 0.8, way, 20.0, 8.0, randf_range(damage[0], damage[1]) * 0.5, 0.0, player.id)
 		return
 	if attack.type == "arrow":
-		_launch(origin + Vector3.UP * 1.1 + forward * 0.5, forward, attack.speed, attack.range,
-				randf_range(damage[0], damage[1]), attack.knockback, player.id, attack.get("pierce", false))
+		_launch(origin + BOW_HOLD.rotated(Vector3.UP, blow.yaw), forward, attack.speed, attack.range,
+				randf_range(damage[0], damage[1]), attack.knockback, player.id, attack.get("pierce", false), -BOW_HOLD.z)
 		return
 	if blow.get("shock", false):
 		Net.send_event("blast", [origin, attack.range])
@@ -370,15 +373,17 @@ func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
 	return _ray(from + Vector3.UP * 1.1, to + Vector3.UP * 1.1).is_empty()
 
 
-## An owner of 0 means an enemy fired the projectile.
+## An owner of 0 means an enemy fired the projectile. `behind` is how far the
+## shooter's body stands behind the start: its first step reaches back there,
+## so an enemy pressed against the shooter is still hit.
 func _launch(pos: Vector3, direction: Vector3, speed: float, reach: float,
-		damage: float, knockback: float, owner_id: int, pierce := false) -> void:
+		damage: float, knockback: float, owner_id: int, pierce := false, behind := 0.0) -> void:
 	var id := _next_id
 	_next_id += 1
 	_projectiles.append({
 		"id": id, "pos": pos, "velocity": direction * speed, "left": reach / speed,
 		"damage": damage, "knockback": knockback, "owner": owner_id,
-		"pierce": pierce, "hit": {},
+		"pierce": pierce, "hit": {}, "behind": behind,
 	})
 	Net.send_event("missile", [id, pos, direction * speed, reach / speed, owner_id == 0])
 
@@ -388,6 +393,9 @@ func _update_projectiles(delta: float) -> void:
 		var p: Dictionary = _projectiles[i]
 		var from: Vector3 = p.pos
 		var to: Vector3 = from + p.velocity * delta
+		if p.behind > 0.0:
+			from -= p.velocity.normalized() * p.behind
+			p.behind = 0.0
 		p.pos = to
 		p.left -= delta
 		if _projectile_hits(p, from, to) or p.left <= 0.0:
@@ -714,7 +722,7 @@ func _show_player_hit(id: int, amount: float) -> void:
 
 
 func _show_missile(id: int, pos: Vector3, velocity: Vector3, left: float, hostile: bool) -> void:
-	Sound.play_at("bolt_shot", pos, -6.0)
+	Sound.play_at("bolt_shot" if hostile else "arrow_shot", pos, -6.0 if hostile else -8.0)
 	_missiles[id] = {
 		"node": Fx.missile(self, pos, velocity.normalized(), hostile),
 		"velocity": velocity, "left": left + 0.5,

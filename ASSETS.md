@@ -15,6 +15,7 @@
 | Fire Crackling | AntumDeluge | CC0 1.0 | https://opengameart.org/content/fire-crackling | `assets/sounds/campfire.ogg` |
 | Forest Ambience | (Ludum Dare 29) | CC0 1.0 | https://opengameart.org/content/forest-ambience | `assets/sounds/forest.mp3` |
 | Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*`, `war_cry` |
+| Medieval sound effects – Weapon Textures | Ben Jaszczak & Brian Nelson (Still North Media) | CC0 1.0 | https://opengameart.org/content/medieval-sound-effects-weapon-textures | `assets/sounds/arrow_shot_*`, `bolt_shot_*` |
 | Dark Forest Theme (muzyka) | cynicmusic | CC0 1.0 | https://opengameart.org/content/dark-forest-theme | `assets/music/dark_forest.mp3` |
 | Lament for a Warrior's Soul, Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul, https://opengameart.org/content/medieval-exploration | `assets/music/lament.mp3`, `exploration.mp3` |
 | Cathedral in the forest (muzyka) | congusbongus | CC0 1.0 | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | `assets/music/cathedral.ogg` |

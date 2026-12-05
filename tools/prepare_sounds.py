@@ -9,6 +9,9 @@ The folder holds (all CC0, see ASSETS.md):
   rpg_sound_pack/    rpg_sound_pack.zip (artisticdude, OpenGameArt)
   combat150/         150gameeffectsounds.zip (OpenGameArt)
   fire-1_0.ogg, Forest_Ambience.mp3, death pain grunts.wav (OpenGameArt)
+  medieval/          English Longbow Shoot.wav, Scythian Recurve Shoot.wav and
+                     Crossbow Shoot.wav from medieval_sfx_textures_1_of_2.7z
+                     (Still North Media, OpenGameArt)
   music/             the music tracks named in MUSIC (OpenGameArt)
 
 Ogg and mp3 files are copied as they are. Wav files become mono 16-bit at
@@ -34,7 +37,6 @@ COPY = {
     "hit_heavy": ["impactPunch_heavy_000.ogg", "impactPunch_heavy_001.ogg", "impactPunch_heavy_002.ogg"],
     "punch": ["impactPunch_medium_000.ogg", "impactPunch_medium_001.ogg", "impactPunch_medium_002.ogg"],
     "block": ["impactPlank_medium_000.ogg", "impactPlank_medium_001.ogg", "impactWood_heavy_001.ogg"],
-    "bolt_shot": ["metalClick.ogg"],
     "bolt_hit": ["impactWood_heavy_002.ogg", "impactWood_heavy_003.ogg"],
     "fire_blast": ["Fire Spell Impact 1_s06.wav", "Fire Spell Impact 2_s06.wav"],
     "poison": ["slime_000_48kHz_16bit_0.5s_691d3d6e_s04.wav"],
@@ -49,8 +51,6 @@ COPY = {
     "item_drop": ["dropLeather.ogg"],
     "equip": ["armor-light.wav", "chainmail1.wav", "cloth-heavy.wav"],
     "ui_click": ["click_001.ogg", "click_002.ogg"],
-    "ui_open": ["open_001.ogg"],
-    "ui_close": ["close_001.ogg"],
     "ui_error": ["error_004.ogg"],
     "campfire": ["fire-1_0.ogg"],
     "forest": ["Forest_Ambience.mp3"],
@@ -62,11 +62,16 @@ MUSIC = {
     "cathedral": "forest_2_0.ogg",
     "exploration": "Exploration_0.mp3",
 }
-# Single voices cut out of one recording: name -> (file, [(start, end) seconds]).
+# Single sounds cut out of recordings with many takes: name -> [(file, start, end seconds)].
+GRUNTS = "death pain grunts.wav"
 CUT = {
-    "hurt": ("death pain grunts.wav", [(6.9, 7.4), (8.3, 9.15), (27.55, 28.5), (29.8, 30.35), (38.8, 39.35), (42.9, 43.45)]),
-    "death": ("death pain grunts.wav", [(0.45, 1.95), (14.4, 16.15), (17.4, 18.65), (20.35, 21.95)]),
-    "war_cry": ("death pain grunts.wav", [(3.9, 6.15)]),
+    "hurt": [(GRUNTS, 6.9, 7.4), (GRUNTS, 8.3, 9.15), (GRUNTS, 27.55, 28.5), (GRUNTS, 29.8, 30.35),
+             (GRUNTS, 38.8, 39.35), (GRUNTS, 42.9, 43.45)],
+    "death": [(GRUNTS, 0.45, 1.95), (GRUNTS, 14.4, 16.15), (GRUNTS, 17.4, 18.65), (GRUNTS, 20.35, 21.95)],
+    "war_cry": [(GRUNTS, 3.9, 6.15)],
+    "arrow_shot": [("English Longbow Shoot.wav", 1.2, 1.6), ("Scythian Recurve Shoot.wav", 0.17, 0.57),
+                   ("Scythian Recurve Shoot.wav", 3.22, 3.62)],
+    "bolt_shot": [("Crossbow Shoot.wav", 0.27, 0.67), ("Crossbow Shoot.wav", 2.41, 2.81), ("Crossbow Shoot.wav", 2.89, 3.29)],
 }
 
 
@@ -154,9 +159,12 @@ def main() -> None:
         source = find(root, file)
         shutil.copyfile(source, MUSIC_OUT / f"{name}{source.suffix}")
         print(name + source.suffix)
-    for name, (file, parts) in CUT.items():
-        samples, rate = read_mono(find(root, file))
-        for number, (start, end) in enumerate(parts, 1):
+    recordings = {}
+    for name, parts in CUT.items():
+        for number, (file, start, end) in enumerate(parts, 1):
+            if file not in recordings:
+                recordings[file] = read_mono(find(root, file))
+            samples, rate = recordings[file]
             piece = resample(samples[int(start * rate):int(end * rate)], rate)
             target = OUT / (f"{name}_{number}.wav" if len(parts) > 1 else f"{name}.wav")
             write(target, fade(trim(piece)))

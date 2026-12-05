@@ -346,7 +346,6 @@ func _raise(window: String) -> void:
 
 func toggle_inventory() -> void:
 	inventory_open = not inventory_open
-	Sound.play("ui_open" if inventory_open else "ui_close", -6.0)
 	if inventory_open:
 		_raise("inventory")
 	else:
@@ -356,19 +355,16 @@ func toggle_inventory() -> void:
 
 func toggle_sheet() -> void:
 	sheet_open = not sheet_open
-	Sound.play("ui_open" if sheet_open else "ui_close", -6.0)
 	_raise("sheet")
 
 
 func toggle_skills() -> void:
 	skills_open = not skills_open
-	Sound.play("ui_open" if skills_open else "ui_close", -6.0)
 	_raise("skills")
 
 
 func toggle_options() -> void:
 	options_open = not options_open
-	Sound.play("ui_open" if options_open else "ui_close", -6.0)
 	_raise("options")
 
 
