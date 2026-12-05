@@ -6,8 +6,8 @@ const CODE := "marvin"
 ## Flags kept by Combat; the rest are single actions.
 const FLAGS := ["god", "resource", "cooldown"]
 const ACTIONS := ["god", "resource", "cooldown", "level", "level10", "skill_points", "stat_points",
-		"spawn", "kill", "wave", "items", "legendary", "supplies", "gold", "restore"]
-const HOST_ONLY := ["god", "resource", "cooldown", "spawn", "kill", "wave", "items", "legendary"]
+		"spawn", "kill", "stronger", "items", "legendary", "supplies", "gold", "restore"]
+const HOST_ONLY := ["god", "resource", "cooldown", "spawn", "kill", "stronger", "items", "legendary"]
 
 ## Multipliers tried out with sliders: [lowest, highest, step]. The host's values
 ## count; they are forgotten when the game is closed.
@@ -32,7 +32,7 @@ static func run(action: String, world: World) -> void:
 	if action in ["level", "level10", "skill_points", "stat_points", "gold"]:
 		Save.remember_before_tools()
 	match action:
-		"god", "resource", "cooldown", "spawn", "kill", "wave", "items", "legendary":
+		"god", "resource", "cooldown", "spawn", "kill", "stronger", "items", "legendary":
 			Net.send_request("dev", [action])
 		"level", "level10":
 			for i in (1 if action == "level" else 10):

@@ -1,11 +1,10 @@
 class_name World
 extends Node3D
-## Test clearing built from the host's seed, plus all players in the session.
+## The forest with the camp, built from the host's seed, plus all players in the session.
 
 ## The local hero went through a portal or rose in the camp.
 signal local_teleported
 
-const HALF_SIZE := 30.0
 ## Enemies do not start fights this close to the campfire.
 const CAMP_RADIUS := 7.0
 ## Trees this close to the hero are checked for hiding someone.
@@ -17,6 +16,8 @@ var players: Dictionary = {}
 var camera: GameCamera
 var combat: Combat
 var scenery: Scenery
+## Layout of the forest; the host places enemy groups from it.
+var map: ForestMap
 var loot: Loot
 var portals: Portals
 ## People and objects used with F: { kind, pos, reach, height }
@@ -129,16 +130,6 @@ static func spawn_point(slot: int) -> Vector3:
 	return Vector3(3, 0.1, 0).rotated(Vector3.UP, slot * TAU / Net.MAX_PLAYERS)
 
 
-## Random place between two distances from the campfire, clear of trees and rocks.
-func random_open_spot(min_radius: float, max_radius: float) -> Vector3:
-	var spot := Vector3.ZERO
-	for attempt in 20:
-		spot = Vector3(0, 0, randf_range(min_radius, max_radius)).rotated(Vector3.UP, randf() * TAU)
-		if scenery.obstacles.all(func(o: Vector3) -> bool: return o.distance_to(spot) > 2.5):
-			break
-	return spot
-
-
 func _spawn(id: int) -> void:
 	if players.has(id):
 		return
@@ -212,9 +203,10 @@ func _apply_quality() -> void:
 func _build_map() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Net.world_seed
+	map = ForestMap.new(rng)
 	scenery = Scenery.new()
 	add_child(scenery)
-	scenery.build(rng, HALF_SIZE, CAMP_RADIUS)
+	scenery.build(rng, map, CAMP_RADIUS)
 	Sound.loop("forest", self, -8.0)
 	Sound.start_music()
 	tree_exiting.connect(Sound.stop_music)

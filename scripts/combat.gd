@@ -7,7 +7,9 @@ extends Node3D
 const STATE_INTERVAL := 0.05
 const VITALS_INTERVAL := 0.1
 const ENEMIES_PER_PACKET := 40
-const WAVE_DELAY := 6.0
+## Enemy groups wake up when a hero comes this close.
+const WAKE_RANGE := 32.0
+const PACK_CHECK := 0.5
 const CLOUD_TICK := 0.5
 const BLAST_RADIUS := 2.8
 const LEGENDARY_COLOR := Color("ffa040")
@@ -15,8 +17,8 @@ const LEGENDARY_COLOR := Color("ffa040")
 ## (measured on the model, facing -Z).
 const BOW_HOLD := Vector3(-0.18, 1.4, -0.6)
 
-## Tests switch the automatic waves off.
-static var waves_enabled := true
+## Tests switch the enemy groups of the map off.
+static var packs_enabled := true
 
 var _arrow_frame := -1
 var world: World
@@ -24,7 +26,8 @@ var enemies: Dictionary = {}
 var ng_level := 0
 ## Testing tools switched on by the host; they only affect the host's hero.
 var dev: Dictionary = {}
-var wave := 0
+## Testing tools: extra levels of enemies and loot everywhere.
+var bonus_level := 0
 
 ## Host only: player id -> health and timers.
 var _vitals: Dictionary = {}
@@ -41,8 +44,8 @@ var _missiles: Dictionary = {}
 var _next_id := 1
 var _state_timer := 0.0
 var _vitals_timer := 0.0
-var _wave_timer := 1.5
-## Enemies of the current wave that have not appeared yet: [kind, position].
+var _pack_timer := 0.0
+## Enemies of woken groups that have not appeared yet: [kind, position].
 var _spawn_queue: Array[Array] = []
 
 
@@ -76,18 +79,23 @@ func add_player(id: int) -> void:
 		"blocking": false,
 	}
 	if id != Net.my_id():
-		Net.send_event_to(id, "wave", [wave])
+		Net.send_event_to(id, "bonus_level", [bonus_level])
 		for enemy: Enemy in enemies.values():
 			Net.send_event_to(id, "enemy_spawn",
-					[enemy.id, enemy.kind, enemy.global_position, enemy.life, enemy.max_life])
+					[enemy.id, enemy.kind, enemy.global_position, enemy.life, enemy.max_life, enemy.level])
 		for other: int in world.players:
 			if other != id:
 				Net.send_event_to(id, "gear", [other, world.players[other].equipment, world.players[other].hide_helmet, world.players[other].build])
 
 
-## Enemies and loot get stronger with every wave and NG+ level.
-func area_level() -> int:
-	return 1 + wave / 2 + ng_level * 15
+## Level of the enemies of a place: higher deeper in the forest.
+func place_level(pos: Vector3) -> int:
+	return world.map.level_at(pos) + bonus_level
+
+
+## Level of loot and armor checks at a place, NG+ included.
+func area_level(pos: Vector3) -> int:
+	return place_level(pos) + ng_level * 15
 
 
 func was_hit_recently(id: int) -> bool:
@@ -116,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	_update_projectiles(delta)
 	_update_clouds(delta)
 	_update_blasts(delta)
-	_update_waves(delta)
+	_update_packs(delta)
 	_state_timer -= delta
 	if _state_timer <= 0.0:
 		_state_timer = STATE_INTERVAL
@@ -182,34 +190,34 @@ func _send_enemy_states() -> void:
 		Net.send_event("enemy_states", [values], false)
 
 
-func _update_waves(delta: float) -> void:
+## Groups placed on the map stand there from the start, but are only made when
+## a hero comes near, so a large forest costs nothing until it is explored.
+func _update_packs(delta: float) -> void:
 	# One per step: building a character takes several milliseconds.
 	if not _spawn_queue.is_empty():
 		var next: Array = _spawn_queue.pop_back()
 		spawn_enemy(next[0], next[1])
 		return
-	if not waves_enabled or not enemies.is_empty():
+	_pack_timer -= delta
+	if not packs_enabled or _pack_timer > 0.0:
 		return
-	_wave_timer -= delta
-	if _wave_timer > 0.0:
-		return
-	_wave_timer = WAVE_DELAY
-	wave += 1
-	Net.send_event("wave", [wave])
-	var count := mini(4 + wave * 2 + Net.players.size() * 2, 30)
-	while count > 0:
-		var center := world.random_open_spot(15.0, World.HALF_SIZE - 4.0)
-		for i in mini(count, randi_range(3, 5)):
-			var kind: String = ["thug", "thug", "knifer", "crossbowman"].pick_random()
-			_spawn_queue.append([kind, center + Vector3(randf_range(-2, 2), 0.1, randf_range(-2, 2))])
-			count -= 1
+	_pack_timer = PACK_CHECK
+	for pack: Dictionary in world.map.packs:
+		if pack.spawned or not world.players.values().any(func(player: Player) -> bool:
+				return not player.downed and player.sim_position.distance_to(pack.pos) < WAKE_RANGE):
+			continue
+		pack.spawned = true
+		for i in pack.size + Net.players.size() - 1:
+			var kind: String = ForestMap.PACK_KINDS.pick_random()
+			_spawn_queue.append([kind, pack.pos + Vector3(randf_range(-1.5, 1.5), 0.1, randf_range(-1.5, 1.5))])
 
 
 func spawn_enemy(kind: String, pos: Vector3) -> int:
 	var id := _next_id
 	_next_id += 1
-	var life: float = Data.enemy_life(kind, Net.players.size(), ng_level, 1 + wave / 2) * DevTools.tuning.enemy_life
-	Net.send_event("enemy_spawn", [id, kind, pos, life, life])
+	var level := place_level(pos)
+	var life: float = Data.enemy_life(kind, Net.players.size(), ng_level, level) * DevTools.tuning.enemy_life
+	Net.send_event("enemy_spawn", [id, kind, pos, life, life, level])
 	return id
 
 
@@ -292,10 +300,10 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	var left := maxf(enemy.life - amount, 0.0)
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
-		world.loot.drop_from_enemy(pos, area_level())
+		world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
 		if _vitals.has(attacker) and _vitals[attacker].totals.powers.has("broken_vow"):
 			_blasts.append({"pos": pos, "damage": enemy.max_life * 0.4, "owner": attacker, "left": 0.18})
-		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), area_level())
+		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), enemy.level + ng_level * 15)
 		for id: int in _vitals:
 			Net.send_event_private(id, "xp", [xp])
 
@@ -322,7 +330,7 @@ func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
 	if v.downed or player.sim_dodging or (id == 1 and dev.get("god", false)):
 		return
 	v.hit_at = _now()
-	amount *= Items.damage_taken(v.totals.armor, area_level())
+	amount *= Items.damage_taken(v.totals.armor, area_level(player.sim_position))
 	if v.blocking and (not from.is_finite() or _in_arc(player.sim_position, player.facing(), from, 999.0, Data.BLOCK_ARC)):
 		amount *= 1.0 - Data.BLOCK_SHIELD
 		v.resource = minf(v.resource + Data.BLOCK_FURY, v.totals.max_resource)
@@ -345,13 +353,13 @@ func enemy_melee(enemy: Enemy, reach: float, arc: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	for id: int in world.players:
 		if _in_arc(enemy.global_position, forward, world.players[id].sim_position, reach + 0.3, arc):
-			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2) * DevTools.tuning.enemy_damage, enemy.global_position)
+			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, enemy.level) * DevTools.tuning.enemy_damage, enemy.global_position)
 
 
 func enemy_shoots(enemy: Enemy, speed: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	_launch(enemy.global_position + Vector3.UP * 1.1 + forward * 0.5, forward, speed, 20.0,
-			Data.enemy_damage(enemy.kind, ng_level, 1 + wave / 2), 0.0, 0)
+			Data.enemy_damage(enemy.kind, ng_level, enemy.level), 0.0, 0)
 
 
 func alert_group(source: Enemy, player_id: int) -> void:
@@ -369,6 +377,12 @@ func separation(enemy: Enemy) -> Vector3:
 	for player: Player in world.players.values():
 		push += _push_from(enemy.global_position, player.sim_position, 0.9)
 	return push.limit_length(1.5)
+
+
+## True when a wall of the forest (not a single tree) stands between two places.
+func wall_between(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.1, to + Vector3.UP * 1.1, Scenery.WALL_LAYER)
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
@@ -505,19 +519,19 @@ func _use_dev_tool(tool: String) -> void:
 		"kill":
 			for enemy: Enemy in enemies.values():
 				_damage_enemy(enemy, enemy.life + 1.0, Vector3.ZERO, 0.0, 1)
-		"wave":
-			wave += 5
-			Net.send_event("wave", [wave])
+		"stronger":
+			bonus_level += 5
+			Net.send_event("bonus_level", [bonus_level])
 		"items":
 			var rng := RandomNumberGenerator.new()
 			rng.randomize()
 			for i in 10:
-				world.loot.place(Items.roll(area_level(), rng), here + Vector3(0, 0, 1.6).rotated(Vector3.UP, i * TAU / 10.0), 1)
+				world.loot.place(Items.roll(area_level(here), rng), here + Vector3(0, 0, 1.6).rotated(Vector3.UP, i * TAU / 10.0), 1)
 		"legendary":
 			var hero: String = Net.players[1].hero
 			var names := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", hero) == hero)
 			for i in names.size():
-				world.loot.place(Items.create_unique(names[i], area_level()), here + Vector3(0, 0, 2.4).rotated(Vector3.UP, i * TAU / names.size()), 1)
+				world.loot.place(Items.create_unique(names[i], area_level(here)), here + Vector3(0, 0, 2.4).rotated(Vector3.UP, i * TAU / names.size()), 1)
 
 
 func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool, build: Dictionary) -> void:
@@ -623,8 +637,8 @@ func _update_clouds(delta: float) -> void:
 
 func _on_event(event: String, args: Array) -> void:
 	match event:
-		"enemy_spawn": _show_spawn(args[0], args[1], args[2], args[3], args[4])
-		"wave": wave = args[0]
+		"enemy_spawn": _show_spawn(args[0], args[1], args[2], args[3], args[4], args[5])
+		"bonus_level": bonus_level = args[0]
 		"enemy_states": _show_states(args[0])
 		"enemy_attack":
 			if enemies.has(args[0]):
@@ -679,11 +693,12 @@ func _on_event(event: String, args: Array) -> void:
 				world.players[args[0]].teleport(args[1])
 
 
-func _show_spawn(id: int, kind: String, pos: Vector3, life: float, max_life: float) -> void:
+func _show_spawn(id: int, kind: String, pos: Vector3, life: float, max_life: float, level: int) -> void:
 	if enemies.has(id):
 		return
 	var enemy := Enemy.new()
 	enemy.combat = self
+	enemy.level = level
 	enemy.setup(id, kind, pos, life, max_life)
 	enemies[id] = enemy
 	add_child(enemy)

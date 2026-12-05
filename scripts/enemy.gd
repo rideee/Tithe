@@ -14,6 +14,8 @@ var id := 0
 var kind := ""
 var life := 1.0
 var max_life := 1.0
+## Level of the place it was made at (without NG+).
+var level := 1
 var combat: Combat
 ## Host only: when the next poison tick may hurt.
 var poison_ready := 0.0
@@ -219,7 +221,8 @@ func _pick_target() -> Player:
 	var best_distance := AGGRO_RANGE
 	for player: Player in combat.world.players.values():
 		var distance := player.sim_position.distance_to(global_position)
-		if not player.downed and distance < best_distance and not World.in_camp(player.sim_position):
+		# The walls of the forest hide heroes in the next part.
+		if not player.downed and distance < best_distance and not World.in_camp(player.sim_position) 				and not combat.wall_between(global_position, player.sim_position):
 			best = player
 			best_distance = distance
 	if best:

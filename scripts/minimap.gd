@@ -102,13 +102,9 @@ func _draw() -> void:
 	var inside := func(point: Vector2) -> bool: return area.grow(-6).has_point(point)
 	var fade := func(color: Color, alpha := 1.0) -> Color: return Color(color, color.a * alpha * opacity)
 
-	# Edge of the area.
-	var edge := World.HALF_SIZE
-	var corners: Array[Vector2] = []
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1)]:
-		corners.append(to_screen.call(Vector3(corner.x * edge, 0, corner.y * edge)))
-	for i in 4:
-		_clipped_line(area.grow(-4), corners[i], corners[i + 1], fade.call(LINE, 0.85), 3.0 if large else 2.0)
+	# Walls of trees between the parts of the forest, and its edge.
+	for wall: Array in world.scenery.walls:
+		_clipped_line(area.grow(-4), to_screen.call(wall[0]), to_screen.call(wall[1]), fade.call(LINE, 0.85), 3.0 if large else 2.0)
 	# Camp and campfire.
 	var camp: Vector2 = to_screen.call(Vector3.ZERO)
 	if inside.call(camp):

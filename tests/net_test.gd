@@ -4,6 +4,8 @@ extends Main
 
 const PORT := 24599
 const OPEN_GROUND := Rect2(-5, -24, 10, 21)
+## The network and solo checks walk and fight around the camp: no forest walls there.
+const TEST_GROUND := Rect2(-24, -30, 48, 40)
 const QUIT_FOLDER := "user://test_save_quit"
 
 var _failed := false
@@ -39,10 +41,12 @@ func _ready() -> void:
 	# Never touch the real saves of the person running the tests.
 	Save.folder = "user://test_save_%d" % OS.get_process_id()
 	super()
-	Combat.waves_enabled = false
+	Combat.packs_enabled = false
 	Net.session_ended.connect(func(reason: String) -> void: _reason = reason)
 	var args := OS.get_cmdline_user_args()
 	var role: String = args[0]
+	if role in ["host", "mover", "watcher", "watcher2", "extra", "oldversion", "solo", "skills", "quit_write", "quit_check"]:
+		Scenery.clear_area = TEST_GROUND
 	Settings.player_name = role
 	Settings.hero = "rogue" if role in ["mover", "combat"] else "warrior"
 	match role:
@@ -80,7 +84,7 @@ func _ready() -> void:
 			_check(Save.list_characters().size() == 1 and Save.open(Save.list_characters()[0].id), "character was saved on quitting")
 			_check(Save.character.get("gold", 0) == 77 and Save.stash.size() == 1, "gold and stash were saved on quitting")
 		"windows": await _windows(args[1])
-		"waves": await _waves()
+		"packs": await _packs()
 		"smooth": await _smooth()
 		"look": await _look(args[1])
 		"models": await _models(args[1])
@@ -94,6 +98,7 @@ func _ready() -> void:
 		"feet": await _feet()
 		"trees": await _tree_fade(args[1])
 		"shot": await _shot(args[1])
+		"forest": await _forest(args[1])
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
 	Save.close()
@@ -264,7 +269,7 @@ func _solo() -> void:
 	Input.action_press("move_right")
 	await _wait(9.0)
 	var pos := player.global_position
-	_check(maxf(absf(pos.x), absf(pos.z)) < World.HALF_SIZE, "player stays on the map")
+	_check(ForestMap.bounds().has_point(Vector2(pos.x, pos.z)), "player stays on the map")
 	_check(pos.y > -0.1, "player does not fall")
 
 
@@ -317,7 +322,9 @@ func _combat() -> void:
 	var candidates := world.scenery.trees.filter(func(entry: Dictionary) -> bool:
 		var spot: Vector3 = entry.base
 		var near := world.scenery.obstacles.filter(func(o: Vector3) -> bool: return Vector2(o.x - spot.x, o.z - spot.z).length() < 4.0)
-		return spot.length() > 11.0 and maxf(absf(spot.x), absf(spot.z)) < 23.0 and near.size() == 1)
+		var walls := world.scenery.walls.filter(func(wall: Array) -> bool:
+			return Geometry3D.get_closest_point_to_segment(Vector3(spot.x, 0, spot.z), wall[0], wall[1]).distance_to(Vector3(spot.x, 0, spot.z)) < 3.5)
+		return spot.length() > 11.0 and spot.length() < 45.0 and near.size() == 1 and walls.is_empty())
 	if candidates.is_empty():
 		print("  no lone tree on this map, skipped")
 		candidates = [{"base": Vector3(0, 0, -14)}]
@@ -341,21 +348,42 @@ func _combat() -> void:
 	_check(Data.enemy_life("thug", 3, 1) == 135.0, "life scales with players and NG+")
 
 
-func _waves() -> void:
-	Combat.waves_enabled = true
+## The forest layout and its enemy groups, woken by a hero coming near.
+func _packs() -> void:
+	Combat.packs_enabled = true
 	Net.start_solo()
-	await _wait(2.0)
+	await _wait(0.5)
+	var map := world.map
+	_check(map.depth.size() == ForestMap.COLS * ForestMap.ROWS, "every part of the forest can be reached from the camp")
+	var again := ForestMap.new(_seeded(Net.world_seed))
+	_check(again.gaps == map.gaps and again.kinds == map.kinds, "the same seed gives the same forest")
+	_check(map.level_at(Vector3.ZERO) == 1, "the camp is level 1")
+	# The far corner is at least six steps away whatever the maze.
+	var deepest := Vector2i(0, ForestMap.ROWS - 1)
+	_check(map.level_at(ForestMap.center(deepest)) > 2, "deep forest is stronger")
+	await _wait(3.0)
 	var combat := world.combat
-	_check(combat.wave == 1 and combat.enemies.size() == 8, "first wave has 8 enemies")
-	await _wait(6.0)
+	_check(not combat.enemies.is_empty(), "groups next to the camp wake up")
+	for enemy: Enemy in combat.enemies.values():
+		_check(enemy.global_position.distance_to(Vector3.ZERO) > 12.0, "groups stand outside the camp")
+	var far := map.packs.filter(func(pack: Dictionary) -> bool: return pack.cell == deepest)
+	_check(far.all(func(pack: Dictionary) -> bool: return not pack.spawned), "far groups sleep")
+	_check(world.local_player().life == world.local_player().totals.max_life, "camp is safe")
+	var player := world.local_player()
+	player.global_position = ForestMap.center(deepest) + Vector3(0, 0.1, 9)
+	await _wait(4.0)
+	_check(far.all(func(pack: Dictionary) -> bool: return pack.spawned), "groups wake up when a hero comes")
+	var strong := combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.level > 2)
+	_check(not strong.is_empty(), "deep groups are stronger")
 	for enemy: Enemy in combat.enemies.values():
 		var pos := enemy.global_position
-		_check(pos.y > -0.2 and pos.y < 0.5 and not World.in_camp(pos), "enemy stands on the ground outside camp %s" % pos)
-	_check(world.local_player().life == 140.0, "camp is safe")
-	for enemy: Enemy in combat.enemies.values():
-		combat._damage_enemy(enemy, 999.0, Vector3.FORWARD, 0.0, 1)
-	await _wait(Combat.WAVE_DELAY + 0.5)
-	_check(combat.wave == 2 and combat.enemies.size() == 10, "second wave is larger")
+		_check(pos.y > -0.2 and pos.y < 0.6, "enemy stands on the ground %s" % pos)
+
+
+func _seeded(value: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = value
+	return rng
 
 
 ## Screenshots of a hero and an enemy behind a tree, and of a raised weapon.
@@ -1151,8 +1179,8 @@ func _skills() -> void:
 		await _wait(0.4)
 		var player := world.local_player()
 		var combat := world.combat
-		# Killing gives experience, levels give points.
-		var victim := combat.spawn_enemy("thug", Vector3(0, 0.1, -20))
+		# Killing gives experience, levels give points (level 1 enemy in the camp's part).
+		var victim := combat.spawn_enemy("thug", Vector3(0, 0.1, -10))
 		combat._damage_enemy(combat.enemies[victim], 999.0, Vector3.FORWARD, 0.0, 1)
 		_check(absf(Save.character.xp - 12.0) < 0.1, "a kill gives experience")
 		Save.add_xp(5000.0)
@@ -1556,7 +1584,7 @@ func _windows(folder: String) -> void:
 	_check(is_equal_approx(DevTools.tuning.enemy_life, 1.0), "right button resets a slider")
 	var items_row := DevTools.TUNING.keys().find("drop_items")
 	await _click(hud.windows._dev_track(items_row).position + hud.windows._dev_track(items_row).size * Vector2(0.25, 0.5), MOUSE_BUTTON_LEFT)
-	_check(is_equal_approx(DevTools.tuning.drop_items, 2.5) and hud.windows._dev_value_text("drop_items").contains("15"), "drop slider shows the chance")
+	_check(is_equal_approx(DevTools.tuning.drop_items, 2.5) and hud.windows._dev_value_text("drop_items").contains("(100.0%)"), "drop slider shows the chance (at most 100%)")
 	await _wait(0.3)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dev.png"))
 	DevTools.tune("drop_items", 1.0)
@@ -1900,6 +1928,34 @@ func _shot(folder: String) -> void:
 	await _wait(2.5)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("game2.png"))
 	print("fps: ", Engine.get_frames_per_second())
+
+
+## Screenshots of the forest: a group in the middle of a deep part, a wall with
+## its opening, and the Tab map; frames per second with the whole forest built.
+func _forest(folder: String) -> void:
+	Combat.packs_enabled = true
+	Net.start_solo()
+	await _wait(0.5)
+	var map := world.map
+	var cell := Vector2i(0, ForestMap.ROWS - 1)
+	var player := world.local_player()
+	player.global_position = ForestMap.center(cell) + Vector3(0, 0.1, 10)
+	world.combat.dev["god"] = true
+	await _wait(4.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_group.png"))
+	print("fps among enemies: ", Engine.get_frames_per_second(), ", enemies: ", world.combat.enemies.size())
+	var gap: Vector3 = map.openings(cell)[0]
+	world.combat.dev["god"] = true
+	player.global_position = gap.lerp(ForestMap.center(cell), 0.25) + Vector3.UP * 0.1
+	await _wait(1.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_gap.png"))
+	Settings.map_shown = true
+	await _wait(0.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_map.png"))
+	Settings.map_shown = false
+	player.global_position = Vector3(0, 0.1, 3)
+	await _wait(2.0)
+	print("fps in the camp: ", Engine.get_frames_per_second())
 
 
 func _join_and_fill() -> void:

@@ -1,7 +1,9 @@
 class_name Scenery
 extends Node3D
-## Builds the look of an outdoor area: ground, trees, rocks, plants and the camp.
-## Everything comes from the given random generator, so all players see the same.
+## Builds the look of the forest from its layout (ForestMap): ground, walls of
+## trees and rocks between the cells, trees and rocks inside them, plants and the
+## camp. Everything comes from the given random generator, so all players see
+## the same.
 
 const PHOTOS := "res://assets/textures/"
 const NATURE := "res://assets/nature/"
@@ -41,6 +43,15 @@ const CAMP := [
 	["Cauldron", Vector3(4.6, 0, 2.9), 0.0],
 	["Bag", Vector3(-4.7, 0, 3.2), 30.0],
 ]
+## Plants are counted for this much ground (m²) and scaled to the map.
+const PLANT_AREA := 3600.0
+## Distance between trees in the walls between cells.
+const WALL_STEP := 2.3
+## Collision layer of the walls between cells (besides layer 1), which hide heroes from enemies.
+const WALL_LAYER := 8
+## Paths through a cell (centre to each opening) stay this free.
+const PATH_WIDTH := 2.6
+
 ## Dark tints: the originals are made for sunny scenes.
 const LEAF_TINT := Color(0.36, 0.42, 0.36)
 const GRASS_TINT := Color(0.34, 0.37, 0.27)
@@ -50,8 +61,10 @@ const PROP_TINT := Color(0.46, 0.5, 0.52)
 
 ## { base, top, radius, meshes, faded, amount }
 var trees: Array[Dictionary] = []
-## Places blocked by trees and rocks.
+## Places blocked by trees and rocks inside the cells.
 var obstacles: Array[Vector3] = []
+## Walls between cells and around the map: [from, to], for the map.
+var walls: Array[Array] = []
 
 ## Tests keep this area (x, z) free of trees and rocks. Empty in the game.
 static var clear_area := Rect2()
@@ -60,26 +73,99 @@ static var _materials: Dictionary = {}
 static var _faded_materials: Dictionary = {}
 
 
-func build(rng: RandomNumberGenerator, half_size: float, camp_radius: float) -> void:
-	_ground(rng, half_size)
-	_border(rng, half_size)
+func build(rng: RandomNumberGenerator, map: ForestMap, camp_radius: float) -> void:
+	var area := ForestMap.bounds()
+	_ground(rng, area)
+	_border(rng, area)
 	_camp()
-	for i in 75:
-		var spot := _random_spot(rng, half_size - 1.0)
-		var is_tree := rng.randf() < 0.75
+	var bushes: Array[Transform3D] = []
+	for wall: Array in map.walls():
+		walls.append(wall)
+		if not _on_edge(wall, area):
+			_wall(rng, wall[0], wall[1], bushes)
+	_many("Bush_Common", bushes)
+	for cell: Vector2i in ForestMap.all_cells():
+		_fill_cell(rng, map, cell, camp_radius)
+	for plant: Array in PLANTS:
+		_plants(rng, plant[0], roundi(plant[1] * area.get_area() / PLANT_AREA), plant[2], area)
+
+
+static func _on_edge(wall: Array, area: Rect2) -> bool:
+	var a := Vector2(wall[0].x, wall[0].z)
+	var b := Vector2(wall[1].x, wall[1].z)
+	for axis in 2:
+		for edge: float in [area.position[axis], area.end[axis]]:
+			if is_equal_approx(a[axis], edge) and is_equal_approx(b[axis], edge):
+				return true
+	return false
+
+
+## A thick line of trees, rocks and bushes with an invisible wall inside, dense
+## enough near the ground to look closed.
+func _wall(rng: RandomNumberGenerator, from: Vector3, to: Vector3, bushes: Array[Transform3D]) -> void:
+	var length := from.distance_to(to)
+	var along := (to - from) / length
+	var across := along.cross(Vector3.UP)
+	var steps := maxi(roundi(length / WALL_STEP), 1)
+	for i in steps + 1:
+		var spot := from + along * (length * i / steps) + across * rng.randf_range(-0.7, 0.7)
+		var is_tree := rng.randf() < 0.6
 		var size := rng.randf()
 		var turn := rng.randf() * TAU
-		var kind := rng.randf()
 		var variant := rng.randi()
-		if spot.length() < camp_radius + 1.5 or clear_area.has_point(Vector2(spot.x, spot.z)):
+		var stone := rng.randf() < 0.5
+		var stone_spot := spot + along * rng.randf_range(-1.0, 1.0) + across * rng.randf_range(-1.0, 1.0)
+		var stone_size := rng.randf_range(0.45, 0.7)
+		for b in 2:
+			var bush_spot := spot + along * rng.randf_range(-1.3, 1.3) + across * rng.randf_range(-1.2, 1.2)
+			var bush := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.5))
+			if not _kept_clear(bush_spot):
+				bushes.append(Transform3D(bush, bush_spot))
+		if _kept_clear(spot):
 			continue
 		if is_tree:
-			_tree(spot, kind, variant, size, turn)
+			_tree(spot, rng.randf() * 0.85, variant, 0.6 + size * 0.4, turn)
+		else:
+			_rock(spot, variant, lerpf(0.8, 1.15, size), turn)
+		if stone:
+			_rock(stone_spot, variant + 1, stone_size, turn + 1.0)
+	var middle := (from + to) / 2.0
+	if clear_area.intersects(Rect2(Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2.ONE, (Vector2(absf(to.x - from.x), absf(to.z - from.z)) + Vector2.ONE * 2.0))):
+		return
+	var body := _solid_box(Vector3(length + 1.0, 6, 1.6), middle + Vector3.UP * 3.0)
+	body.basis = Basis(Vector3.UP, atan2(-along.z, along.x))
+	body.collision_layer = 1 | WALL_LAYER
+
+
+## Trees and rocks inside one cell, off the paths between its openings.
+func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i, camp_radius: float) -> void:
+	var middle := ForestMap.center(cell)
+	var kind: String = map.kinds[cell]
+	var count: int = 6 if kind == "camp" else ForestMap.KINDS[kind].obstacles
+	var rock_share := 0.65 if kind == "rocks" else 0.25
+	var paths := map.openings(cell)
+	var reach := ForestMap.CELL / 2.0 - 2.0
+	for i in count:
+		var spot := middle + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
+		var is_tree := rng.randf() >= rock_share
+		var size := rng.randf()
+		var turn := rng.randf() * TAU
+		var tree_kind := rng.randf()
+		var variant := rng.randi()
+		if _kept_clear(spot) or spot.distance_to(middle) < (camp_radius + 1.5 if kind == "camp" else ForestMap.OPEN_MIDDLE):
+			continue
+		if paths.any(func(gap: Vector3) -> bool:
+				return Geometry3D.get_closest_point_to_segment(spot, middle, gap).distance_to(spot) < PATH_WIDTH):
+			continue
+		if is_tree:
+			_tree(spot, tree_kind, variant, size, turn)
 		else:
 			_rock(spot, variant, lerpf(0.5, 0.85, size), turn)
 		obstacles.append(spot)
-	for plant: Array in PLANTS:
-		_plants(rng, plant[0], plant[1], plant[2], half_size)
+
+
+static func _kept_clear(spot: Vector3) -> bool:
+	return clear_area.has_point(Vector2(spot.x, spot.z))
 
 
 ## 0 = solid, 1 = invisible.
@@ -93,11 +179,11 @@ func fade_tree(tree: Dictionary, amount: float) -> void:
 		mesh.transparency = amount
 
 
-func _random_spot(rng: RandomNumberGenerator, reach: float) -> Vector3:
-	return Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * reach
+func _random_spot(rng: RandomNumberGenerator, area: Rect2) -> Vector3:
+	return Vector3(rng.randf_range(area.position.x, area.end.x), 0, rng.randf_range(area.position.y, area.end.y))
 
 
-func _ground(rng: RandomNumberGenerator, half_size: float) -> void:
+func _ground(rng: RandomNumberGenerator, area: Rect2) -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi() & 0x7fffffff
 	noise.frequency = 0.01
@@ -115,29 +201,35 @@ func _ground(rng: RandomNumberGenerator, half_size: float) -> void:
 		material.set_shader_parameter(layer[0] + "_color", load(PHOTOS + layer[1] + "_Color.jpg"))
 		material.set_shader_parameter(layer[0] + "_normal", load(PHOTOS + layer[1] + "_NormalGL.jpg"))
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * (half_size * 2.0 + 60.0)
+	plane.size = area.size + Vector2.ONE * 60.0
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = plane
 	mesh.material_override = material
+	var middle := Vector3(area.get_center().x, 0, area.get_center().y)
+	mesh.position = middle
 	add_child(mesh)
-	_solid_box(Vector3(plane.size.x, 1, plane.size.y), Vector3(0, -0.5, 0))
+	_solid_box(Vector3(plane.size.x, 1, plane.size.y), middle + Vector3(0, -0.5, 0))
 
 
 ## Boulders and dense forest hide the invisible edge of the map.
-func _border(rng: RandomNumberGenerator, half_size: float) -> void:
+func _border(rng: RandomNumberGenerator, area: Rect2) -> void:
+	var middle := Vector3(area.get_center().x, 0, area.get_center().y)
 	for side in 4:
 		var turn := Basis(Vector3.UP, side * PI / 2.0)
-		var wall := _solid_box(Vector3(half_size * 2.0 + 4.0, 6, 2), turn * Vector3(0, 3, -half_size - 1.0))
+		# Half of the side along the edge and the distance of the edge from the middle.
+		var half := (area.size.x if side % 2 == 0 else area.size.y) / 2.0
+		var out := (area.size.y if side % 2 == 0 else area.size.x) / 2.0
+		var wall := _solid_box(Vector3(half * 2.0 + 4.0, 6, 2), middle + turn * Vector3(0, 3, -out - 1.0))
 		wall.basis = turn
-		var x := -half_size
-		while x < half_size:
+		var x := -half
+		while x < half:
 			var rock := _model(NATURE, ROCKS[rng.randi() % ROCKS.size()])
-			rock.position = turn * Vector3(x, 0, -half_size - rng.randf_range(1.2, 2.2))
+			rock.position = middle + turn * Vector3(x, 0, -out - rng.randf_range(1.2, 2.2))
 			rock.rotation.y = rng.randf() * TAU
 			rock.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
 			add_child(rock)
 			var tree := _model(NATURE, TREES[0].names[rng.randi() % 5])
-			tree.position = turn * Vector3(x + 1.5, 0, -half_size - rng.randf_range(4.5, 9.0))
+			tree.position = middle + turn * Vector3(x + 1.5, 0, -out - rng.randf_range(4.5, 9.0))
 			tree.rotation.y = rng.randf() * TAU
 			tree.scale = Vector3.ONE * rng.randf_range(0.7, 1.0)
 			add_child(tree)
@@ -269,20 +361,28 @@ func _rock(pos: Vector3, variant: int, size: float, turn: float) -> void:
 	_solid_cylinder(Vector3(center.x, 0, center.z), 1.35 * size)
 
 
-func _plants(rng: RandomNumberGenerator, plant: String, amount: int, sizes: Array, half_size: float) -> void:
+func _plants(rng: RandomNumberGenerator, plant: String, amount: int, sizes: Array, area: Rect2) -> void:
+	var places: Array[Transform3D] = []
+	for i in amount:
+		var spot := _random_spot(rng, area)
+		# Keep the trampled camp ground mostly bare.
+		if spot.length() < 5.5:
+			spot = spot.normalized() * (5.5 + rng.randf() * 6.0)
+		var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(sizes[0], sizes[1]))
+		places.append(Transform3D(place, spot))
+	_many(plant, places)
+
+
+## Many copies of one small model drawn at once.
+func _many(plant: String, places: Array[Transform3D]) -> void:
 	var source := _model(NATURE, plant)
 	var instance: MeshInstance3D = source.find_children("*", "MeshInstance3D", true, false)[0]
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = instance.mesh
-	multi.instance_count = amount
-	for i in amount:
-		var spot := _random_spot(rng, half_size)
-		# Keep the trampled camp ground mostly bare.
-		if spot.length() < 5.5:
-			spot = spot.normalized() * (half_size - rng.randf() * 10.0)
-		var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(sizes[0], sizes[1]))
-		multi.set_instance_transform(i, Transform3D(place, spot))
+	multi.instance_count = places.size()
+	for i in places.size():
+		multi.set_instance_transform(i, places[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
 	node.material_override = instance.get_surface_override_material(0)

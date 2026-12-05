@@ -63,7 +63,7 @@ func _draw_target() -> void:
 	draw_style_box(UiStyle.box(Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 3, 0), bar.grow(1))
 	var width := TARGET_SIZE.x * clampf(_target.life / _target.max_life, 0.0, 1.0)
 	draw_style_box(UiStyle.box(Color(0.66, 0.16, 0.12), Color(0, 0, 0, 0), 3, 0), Rect2(bar.position, Vector2(maxf(width, 5.0), bar.size.y)))
-	var text := "%d / %d" % [ceili(_target.life), roundi(_target.max_life)]
+	var text := "%d / %d" % [mini(ceili(_target.life), roundi(_target.max_life)), roundi(_target.max_life)]
 	UiStyle.draw_text(self, Vector2(bar.end.x - UiStyle.text_width(text, 14), center.y + 20), text, Color("b9ad97"), 14)
 
 

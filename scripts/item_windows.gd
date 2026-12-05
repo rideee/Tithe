@@ -1457,10 +1457,10 @@ func _draw_sheet(mouse: Vector2) -> void:
 	var secondary := Items.attack_damage(player.stats.secondary, sum)
 	var blocks: bool = player.stats.secondary.type == "block"
 	var rows: Array[Array] = [
-		["life", "%d / %d" % [ceili(player.life), roundi(sum.max_life)]],
+		["life", "%d / %d" % [mini(ceili(player.life), roundi(sum.max_life)), roundi(sum.max_life)]],
 		[player.stats.resource, "%d / %d" % [player.resource, roundi(sum.max_resource)]],
 		["armor", "%d" % roundi(sum.armor)],
-		["reduction", "%d%%" % roundi((1.0 - Items.damage_taken(sum.armor, world.combat.area_level())) * 100.0)],
+		["reduction", "%d%%" % roundi((1.0 - Items.damage_taken(sum.armor, world.combat.area_level(world.local_player().global_position))) * 100.0)],
 		["primary", "%d-%d" % [primary[0], primary[1]]],
 		["block", "%d%%" % roundi(Data.BLOCK_SHIELD * 100.0) if Items.has_shield(player.equipment) else "-"] if blocks else
 				["secondary", "%d-%d" % [secondary[0], secondary[1]] if not secondary.is_empty() else "-"],

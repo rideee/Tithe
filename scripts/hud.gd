@@ -111,7 +111,10 @@ func _process(_delta: float) -> void:
 			lines.append(Lang.t("hud.hosting", {"addresses": _addresses, "port": Settings.port}))
 		else:
 			lines.append(Lang.t("hud.ping", {"ms": Net.ping()}))
-	lines.append(Lang.t("hud.enemies", {"count": world.combat.enemies.size()}))
+	var here: Player = world.local_player()
+	if here:
+		var spot := here.visual_position()
+		lines.append(Lang.t("hud.camp") if World.in_camp(spot) else Lang.t("hud.forest", {"level": world.combat.place_level(spot)}))
 	_info.text = "\n".join(lines)
 	get_tree().paused = not Net.online and windows.menu_open()
 	var player := world.local_player()

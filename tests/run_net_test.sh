@@ -13,7 +13,7 @@ run items || status=1
 run skills || status=1
 run quit_write || status=1
 run quit_check || status=1
-run waves || status=1
+run packs || status=1
 run host & pids+=($!)
 sleep 1
 run oldversion || status=1
