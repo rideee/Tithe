@@ -77,7 +77,7 @@ const PENS := [
 ]
 ## Looks of the village animals (AnimalModel).
 const ANIMALS := {
-	"cow": {"animal": "Cow", "scale": 0.33, "tint": Color(0.72, 0.68, 0.64)},
+	"cow": {"animal": "Cow", "scale": 0.33, "tint": Color(0.72, 0.68, 0.64), "patches": 0.4, "patch_color": Color(0.86, 0.83, 0.76)},
 	"bull": {"animal": "Bull", "scale": 0.36, "tint": Color(0.62, 0.56, 0.52)},
 	"horse": {"animal": "Horse", "scale": 0.36, "tint": Color(0.66, 0.6, 0.56)},
 }

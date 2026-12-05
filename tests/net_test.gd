@@ -794,7 +794,12 @@ func _beasts(folder: String) -> void:
 	person.position.x = 7.0
 	stage.add_child(person)
 	person.build(Data.ENEMIES.thug.look)
-	for shot: String in ["stand", "walk", "run", "attack", "dead"]:
+	for shot: String in ["stand", "walk", "run", "attack", "dead", "near_wild", "near_tame"]:
+		# Close looks at the fur: the wolf and the bears, then the cattle.
+		if shot == "near_wild":
+			camera.position = Vector3(2.8, 1.1, -3.6)
+		elif shot == "near_tame":
+			camera.position = Vector3(-3.8, 1.3, -4.2)
 		var models: Array[AnimalModel] = []
 		for i in looks.size():
 			var model := AnimalModel.new()
@@ -2173,7 +2178,7 @@ func _village(folder: String) -> void:
 		await _wait(0.6)
 		get_viewport().get_texture().get_image().save_png(folder.path_join("village_elder.png"))
 		hud.windows.close_all()
-		for spot: Vector3 in [Vector3(0, 0.1, 2), Vector3(0, 0.1, -16), Vector3(-6, 0.1, -6), Vector3(7, 0.1, -5)]:
+		for spot: Vector3 in [Vector3(0, 0.1, 2), Vector3(0, 0.1, -16), Vector3(-6, 0.1, -6), Vector3(7, 0.1, -5), Vector3(17, 0.1, 13)]:
 			player.global_position = spot
 			await _wait(1.0)
 			get_viewport().get_texture().get_image().save_png(folder.path_join("village_%d_%d.png" % [spot.x, spot.z]))

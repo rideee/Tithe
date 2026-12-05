@@ -59,12 +59,12 @@ const ENEMIES := {
 	"bear": {
 		"life": 420.0, "xp": 120.0, "damage": 48.0, "speed": 3.6, "type": "melee", "radius": 0.9,
 		"range": 2.6, "windup": 0.8, "cooldown": 2.0,
-		"look": {"animal": "Bear", "scale": 0.0115, "tint": Color(1.25, 1.1, 1.0), "vertex_colors": true},
+		"look": {"animal": "Bear", "scale": 0.0115, "tint": Color(0.92, 0.78, 0.68), "vertex_colors": true},
 	},
 	"bear_cub": {
 		"life": 70.0, "xp": 20.0, "damage": 18.0, "speed": 4.4, "type": "melee", "radius": 0.5,
 		"range": 1.7, "windup": 0.5, "cooldown": 1.4,
-		"look": {"animal": "Bear", "scale": 0.0055, "tint": Color(1.5, 1.3, 1.15), "vertex_colors": true},
+		"look": {"animal": "Bear", "scale": 0.0055, "tint": Color(1.08, 0.92, 0.8), "vertex_colors": true},
 	},
 }
 
