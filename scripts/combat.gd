@@ -66,6 +66,8 @@ var _spawn_queue: Array[Array] = []
 var _alarmed: Dictionary = {}
 var _opened: Dictionary = {}
 var _ring_given: Dictionary = {}
+## Where the bear of the cave died: the ring of the monk falls there.
+var bear_fell_at := Vector3.INF
 
 
 func _ready() -> void:
@@ -422,6 +424,9 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
 		world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
+		if enemy.kind == "bear":
+			bear_fell_at = pos
+			Net.send_event("bear_fell", [pos])
 		if _vitals.has(attacker) and _vitals[attacker].totals.powers.has("broken_vow"):
 			_blasts.append({"pos": pos, "damage": enemy.max_life * 0.4, "owner": attacker, "left": 0.18})
 		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), enemy.level + ng_level * 15)
@@ -652,14 +657,17 @@ func _open_chest(id: int, index: int) -> void:
 ## bear is dead finds one (only once in a session).
 func _give_ring(id: int) -> void:
 	var spot: Vector3 = world.map.cave_spot
-	if _ring_given.has(id) or not spot.is_finite() or world.players[id].sim_position.distance_to(spot) > ForestMap.CAVE_RADIUS + 2.0:
+	var here: Vector3 = world.players[id].sim_position
+	var near_bear := bear_fell_at.is_finite() and here.distance_to(bear_fell_at) < World.BEAR_REACH + 2.0
+	if _ring_given.has(id) or not spot.is_finite() or (here.distance_to(spot) > ForestMap.CAVE_RADIUS + 2.0 and not near_bear):
 		return
 	var guards := world.map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "cave")
 	if guards.any(func(pack: Dictionary) -> bool: return not pack.spawned) \
 			or enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "bear" and enemy.life > 0.0):
 		return
 	_ring_given[id] = true
-	world.loot.place(Items.create_unique("monks_ring", area_level(spot)), spot + Vector3(0.6, 0, 0.6), id)
+	var at := bear_fell_at if near_bear else spot
+	world.loot.place(Items.create_unique("monks_ring", area_level(spot)), at + Vector3(0.6, 0, 0.6), id)
 
 
 ## Testing tools; the request is accepted from the host's own machine only.
@@ -848,6 +856,9 @@ func _on_event(event: String, args: Array) -> void:
 		"say":
 			if enemies.has(args[0]) and args[1] is String and Lang.has(args[1]):
 				enemies[args[0]].say(Lang.t(args[1]))
+		"bear_fell":
+			if args.size() == 1 and args[0] is Vector3 and args[0].is_finite():
+				world.bear_spot = args[0]
 		"chest_opened":
 			world.open_chest(args[0])
 

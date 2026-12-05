@@ -813,7 +813,8 @@ func _beasts(folder: String) -> void:
 		if shot == "dead":
 			for model in models:
 				model.set_fallen(true)
-		for frame in 50:
+		# The attack is caught mid-blow (the bear rears up).
+		for frame in (20 if shot == "attack" else 50):
 			var delta := get_process_delta_time()
 			for model in models:
 				var step := Vector3.ZERO
@@ -2078,6 +2079,14 @@ func _village(folder: String) -> void:
 	hud.windows._choose(Dialogs.options("monk", "intro").filter(func(option: Dictionary) -> bool: return option.get("goto", "") == "quest")[0])
 	hud.windows._choose({"text": "dialog.monk.accept", "action": "accept_ring"})
 	_check(Quests.stage("ring") == 1 and Save.character.tracked == "ring", "the quest is taken and tracked")
+	# The tracker lies under the windows and can be dragged like the chat.
+	var tracker := hud.tracker
+	_check(tracker.get_index() < hud.windows.get_index(), "the tracked quest lies under the windows")
+	var grab := tracker.corner() + Vector2(20, 10)
+	for event: InputEvent in [_mouse_button(grab, true), _mouse_motion(grab + Vector2(-300, 120)), _mouse_button(grab + Vector2(-300, 120), false)]:
+		tracker._unhandled_input(event)
+	_check(tracker.corner().distance_to(Vector2(Settings.windows.quest_tracker)) < 1.0 and tracker.corner().x < grab.x - 250.0, "the tracker is dragged")
+	Settings.windows.erase("quest_tracker")
 	_check(not Dialogs.options("monk", "start").any(func(option: Dictionary) -> bool: return option.get("action", "") == "return_ring"), "no ring, nothing to give back")
 	hud.windows.close_all()
 	await _wait(0.6)
@@ -2093,6 +2102,17 @@ func _village(folder: String) -> void:
 			pack.spawned = true
 	await _wait(3.4)
 	_check(world.loot.visible_items.values().any(func(entry: Dictionary) -> bool: return entry.item.unique == "monks_ring"), "the ring lies in the cave")
+	# A she-bear killed away from the cave drops the ring where she fell.
+	world.combat._ring_given.erase(1)
+	var far := ForestMap.center(world.map.path[1])
+	var bear: Enemy = world.combat.enemies[world.combat.spawn_enemy("bear", far)]
+	player.global_position = far + Vector3(4, 0.1, 0)
+	await _wait(0.3)
+	var fell := bear.global_position
+	world.combat._damage_enemy(bear, 99999.0, Vector3.FORWARD, 0.0, 1)
+	await _wait(3.4)
+	_check(world.bear_spot.is_finite() and world.loot.visible_items.values().any(func(entry: Dictionary) -> bool:
+			return entry.item.unique == "monks_ring" and entry.node.global_position.distance_to(fell) < 3.0), "the she-bear drops the ring where she falls")
 	_check(Save.character.waypoints.size() == 1, "no forest waypoint found yet")
 	Save.inventory.add(Items.create_unique("monks_ring", 2))
 	_check(Quests.goal("ring") == "quest.ring.goal_return", "the goal changes once the ring is found")
@@ -2341,3 +2361,17 @@ func _measure(label: String) -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+
+
+func _mouse_button(pos: Vector2, pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = pos
+	return event
+
+
+func _mouse_motion(pos: Vector2) -> InputEventMouseMotion:
+	var event := InputEventMouseMotion.new()
+	event.position = pos
+	return event

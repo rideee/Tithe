@@ -59,6 +59,9 @@ const CLUMP_SPREAD := 2.6
 ## Rocks of the cave around its middle.
 const CAVE_ROCKS := 11
 const WAYPOINT_COLOR := Color(0.45, 0.7, 1.0)
+## Runes of a waypoint not found yet: plain carved stone.
+const WAYPOINT_DARK := Color(0.2, 0.22, 0.26)
+const WAYPOINT_SHINE := 2.6
 ## Collision layer of the walls between cells (besides layer 1), which hide heroes from enemies.
 const WALL_LAYER := 8
 ## Paths through a cell (centre to each opening) stay this free.
@@ -256,7 +259,29 @@ func _cave(rng: RandomNumberGenerator, middle: Vector3) -> void:
 	add_child(shine)
 
 
-## A waypoint: a round stone with a glowing ring of runes and a cold light.
+## Lights of the waypoints in the order of ForestMap.waypoints(): the ring of
+## runes and the lamp above it, dark until the local hero finds the stone.
+var _waypoint_glow: Array[Array] = []
+
+
+## Lights up (or puts out) the runes of a waypoint, softly.
+func light_waypoint(index: int, lit: bool) -> void:
+	if index >= _waypoint_glow.size():
+		return
+	var glow: StandardMaterial3D = _waypoint_glow[index][0]
+	var light: OmniLight3D = _waypoint_glow[index][1]
+	if light.visible == lit:
+		return
+	light.visible = lit
+	var tween := create_tween().set_parallel()
+	tween.tween_property(glow, "albedo_color", WAYPOINT_COLOR if lit else WAYPOINT_DARK, 0.8)
+	tween.tween_property(glow, "emission_energy_multiplier", WAYPOINT_SHINE if lit else 0.0, 0.8)
+	if lit:
+		light.light_energy = 0.0
+		tween.tween_property(light, "light_energy", 1.2, 0.8)
+
+
+## A waypoint: a round stone with a ring of runes that glows once it is found.
 func _waypoint(pos: Vector3) -> void:
 	var stone := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
@@ -277,9 +302,13 @@ func _waypoint(pos: Vector3) -> void:
 	torus.outer_radius = 1.1
 	torus.rings = 24
 	ring.mesh = torus
+	# Lit: bright, unlit-looking runes; dark: carved stone with no glow.
 	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = WAYPOINT_COLOR * 2.2
+	glow.albedo_color = WAYPOINT_DARK
+	glow.roughness = 0.9
+	glow.emission_enabled = true
+	glow.emission = WAYPOINT_COLOR
+	glow.emission_energy_multiplier = 0.0
 	ring.material_override = glow
 	ring.scale = Vector3(1, 0.15, 1)
 	ring.position = pos + Vector3.UP * 0.29
@@ -292,7 +321,9 @@ func _waypoint(pos: Vector3) -> void:
 	light.light_color = WAYPOINT_COLOR
 	light.light_energy = 1.2
 	light.omni_range = 6.0
+	light.visible = false
 	add_child(light)
+	_waypoint_glow.append([glow, light])
 	_solid_cylinder(pos + Vector3.DOWN * 1.3, 1.6)
 
 

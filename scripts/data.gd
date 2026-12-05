@@ -23,7 +23,7 @@ const HEROES := {
 			"hair_parts": ["Hair_Long"], "covered_hair": []},
 		"primary": {
 			"type": "thrust", "weapon": "weapon", "power": 1.0, "range": 2.6, "width": 0.3, "max_hits": 3,
-			"windup": 0.1, "cooldown": 0.3, "cost": 0.0, "gain": 0.0, "knockback": 1.0,
+			"windup": 0.1, "cooldown": 0.3, "cost": 0.0, "gain": 5.0, "knockback": 1.0,
 		},
 		"secondary": {
 			"type": "arrow", "weapon": "offhand", "power": 1.0, "speed": 22.0, "range": 20.0,

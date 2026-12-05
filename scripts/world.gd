@@ -17,6 +17,8 @@ const TREE_FADE := 0.8
 ## to the line between the camera and the own hero.
 const TREE_FADE_BEHIND := 0.45
 const LOCAL_CHECK := 0.25
+## Heroes this close to the fallen bear get the ring of the monk.
+const BEAR_REACH := 20.0
 ## A waypoint is found by stepping this close; the map is revealed this far around.
 const WAYPOINT_FIND := 5.0
 const REVEAL_RANGE := 20.0
@@ -45,6 +47,8 @@ static var greetings := true
 var _tree_timer := 0.0
 var _local_timer := 0.0
 var _ring_asked := 0.0
+## Where the bear of the cave fell (from the host): the ring is there.
+var bear_spot := Vector3.INF
 var _environment: Environment
 
 
@@ -191,6 +195,8 @@ func _local_checks() -> void:
 	_reveal(here)
 	if me.downed:
 		return
+	for i in waypoints.size():
+		scenery.light_waypoint(i, waypoints[i].id in Save.character.waypoints)
 	for point: Dictionary in waypoints:
 		if not point.id in Save.character.waypoints and (point.id == "village" or point.pos.distance_to(here) < WAYPOINT_FIND):
 			Save.character.waypoints.append(point.id)
@@ -203,7 +209,8 @@ func _local_checks() -> void:
 			greeted.emit(target, "intro")
 	var cave := map.cave_spot
 	_ring_asked -= LOCAL_CHECK
-	if cave.is_finite() and here.distance_to(cave) < ForestMap.CAVE_RADIUS and Quests.stage("ring") == 1 \
+	var by_bear := bear_spot.is_finite() and here.distance_to(bear_spot) < BEAR_REACH
+	if cave.is_finite() and (here.distance_to(cave) < ForestMap.CAVE_RADIUS or by_bear) and Quests.stage("ring") != Quests.DONE \
 			and not Quests.has_item("monks_ring") and _ring_asked <= 0.0:
 		_ring_asked = 3.0
 		Net.send_request("cave_ring", [])

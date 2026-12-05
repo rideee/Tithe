@@ -9,6 +9,10 @@ const FOLDER := "res://assets/animals/"
 ## Speed (m/s) at which the walk and the gallop look right.
 const WALK_SPEED := 1.6
 const GALLOP_SPEED := 5.5
+## Rearing bear: how far it leans back and lifts, and how far it bends into the blow.
+const REAR_ANGLE := -0.75
+const REAR_LIFT := 0.35
+const STRIKE_ANGLE := 0.18
 const FUR := preload("res://shaders/fur.gdshader")
 ## Parts of the models by the names of their materials: no fur, some shine.
 const BARE := ["Eye", "Nose", "Horns", "Hooves"]
@@ -106,8 +110,11 @@ func graze() -> void:
 func attack(_type: String, windup: float, _slow := false) -> void:
 	if _player == null or _fallen:
 		return
-	_play("Attack", 0.1, 1.6 if _single else 1.0)
 	_busy = maxf(windup + 0.35, 0.5)
+	if _single:
+		_rear_and_strike(windup)
+	else:
+		_play("Attack", 0.1)
 	Sound.play_at("swing", global_position + Vector3.UP, -8.0)
 
 
@@ -134,6 +141,22 @@ func set_fallen(fallen: bool) -> void:
 		if _player:
 			_player.pause()
 		create_tween().tween_property(_rig, "rotation:z", PI / 2.0, 0.45).set_trans(Tween.TRANS_QUAD)
+
+
+## The bear has only a running clip: it rears up on its hind legs while the
+## blow winds up, then crashes down on its front paws.
+func _rear_and_strike(windup: float) -> void:
+	_player.pause()
+	var rise := maxf(windup - 0.12, 0.2)
+	var tween := create_tween().set_parallel()
+	tween.tween_property(_rig, "rotation:x", REAR_ANGLE, rise).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_rig, "position:y", REAR_LIFT, rise).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_property(_rig, "rotation:x", STRIKE_ANGLE, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(_rig, "position:y", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.chain().tween_property(_rig, "rotation:x", 0.0, 0.3).set_trans(Tween.TRANS_SINE)
+	tween.chain().tween_callback(func() -> void:
+		if not _fallen:
+			_player.play())
 
 
 ## Animals keep their limbs.

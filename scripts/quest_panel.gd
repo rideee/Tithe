@@ -1,17 +1,14 @@
 class_name QuestPanel
 extends Control
-## Quests on the screen: the short goal of the tracked quest on the right, the
-## quest log (key J) with all quests, and the icon of the aura while the ring
-## of the monk is worn.
+## Quests on the screen: the quest log (key J) with all quests and the icon of
+## the aura while the ring of the monk is worn. The goal of the tracked quest
+## is drawn by QuestTracker.
 
 const LOG_SIZE := Vector2(720, 440)
 const LIST_WIDTH := 240.0
 const ROW := 34.0
-const TRACKER_WIDTH := 290.0
 
 var world: World
-## Set by the hud: the minimap, to stay below it.
-var minimap: Minimap
 var log_open := false
 
 var _chosen := ""
@@ -77,25 +74,9 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if not Net.active or Save.inventory == null:
 		return
-	_draw_tracker()
 	_draw_aura()
 	if log_open:
 		_draw_log()
-
-
-## Name and goal of the tracked quest, under the minimap on the right.
-func _draw_tracker() -> void:
-	var id: String = Save.character.get("tracked", "")
-	if id.is_empty() or Quests.stage(id) != 1:
-		return
-	var top := 290.0
-	if minimap and minimap.visible:
-		top = minimap.frame().end.y + 18.0
-	var left := size.x - TRACKER_WIDTH - 20.0
-	UiStyle.draw_text(self, Vector2(left, top + 18), Lang.t("quest.%s.title" % id), Color("e6c47a"), 19, false, UiStyle.TITLE_FONT)
-	var goal := Lang.t(Quests.goal(id))
-	draw_multiline_string_outline(UiStyle.TEXT_FONT, Vector2(left, top + 42), "• " + goal, HORIZONTAL_ALIGNMENT_LEFT, TRACKER_WIDTH, 16, -1, 4, Color(0, 0, 0, 0.8))
-	draw_multiline_string(UiStyle.TEXT_FONT, Vector2(left, top + 42), "• " + goal, HORIZONTAL_ALIGNMENT_LEFT, TRACKER_WIDTH, 16, -1, UiStyle.TEXT)
 
 
 ## A small sun while the ring of the monk heals everyone around.

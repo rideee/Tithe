@@ -23,6 +23,9 @@ const WALL := Color("b7a27a")
 const WAYPOINT := Color("7fb2ff")
 const HOUSE := Color("7a5a3c")
 
+## Points of a clump outline between two of its corners.
+const CURVE_STEPS := 5
+
 var world: World
 var windows: ItemWindows
 ## true for the large map shown with Tab.
@@ -154,8 +157,12 @@ func _draw() -> void:
 			"portal":
 				draw_arc(point, 8.0 if large else 4.0, 0, TAU, 20, fade.call(PORTAL), 3.0 if large else 2.0, true)
 			"waypoint":
-				draw_arc(point, 7.0 if large else 4.0, 0, TAU, 16, fade.call(WAYPOINT), 3.0 if large else 1.8, true)
-				draw_circle(point, 2.5 if large else 1.4, fade.call(WAYPOINT))
+				# Only found stones shine; the others are plain grey rings.
+				var found: bool = world.waypoints[target.index].id in Save.character.get("waypoints", [])
+				var color: Color = WAYPOINT if found else Color(WALL, 0.6)
+				draw_arc(point, 7.0 if large else 4.0, 0, TAU, 16, fade.call(color), 3.0 if large else 1.8, true)
+				if found:
+					draw_circle(point, 2.5 if large else 1.4, fade.call(WAYPOINT))
 			"cave":
 				draw_arc(point, 8.0 if large else 4.5, PI, TAU, 10, fade.call(WALL), 3.0 if large else 2.0, true)
 			_:
@@ -207,7 +214,7 @@ func _draw() -> void:
 	draw_polyline(arrow + PackedVector2Array([arrow[0]]), fade.call(Color.BLACK, 0.7), 1.0, true)
 
 
-## An uneven ring around each clump of trees and rocks.
+## An uneven, smooth ring around each clump of trees and rocks.
 func _clump_outlines() -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
 	for clump: Array in world.scenery.clumps:
@@ -216,9 +223,26 @@ func _clump_outlines() -> Array[PackedVector2Array]:
 		var shape := PackedVector2Array()
 		for i in 9:
 			var angle := i * TAU / 9.0
-			var wobble := 0.75 + 0.5 * fposmod(sin(middle.x * 3.1 + middle.z * 1.7 + i * 2.3) * 917.3, 1.0)
+			var wobble := 0.82 + 0.36 * fposmod(sin(middle.x * 3.1 + middle.z * 1.7 + i * 2.3) * 917.3, 1.0)
 			shape.append(Vector2(middle.x, middle.z) + Vector2(radius * wobble, 0).rotated(angle))
-		result.append(shape)
+		result.append(_rounded(shape, CURVE_STEPS))
+	return result
+
+
+## A closed curve through the corners (Catmull-Rom), so outlines bend softly.
+static func _rounded(corners: PackedVector2Array, steps: int) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	var count := corners.size()
+	for i in count:
+		var p0 := corners[(i - 1 + count) % count]
+		var p1 := corners[i]
+		var p2 := corners[(i + 1) % count]
+		var p3 := corners[(i + 2) % count]
+		for step in steps:
+			var t := float(step) / steps
+			var t2 := t * t
+			var t3 := t2 * t
+			result.append(0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3))
 	return result
 
 

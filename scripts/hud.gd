@@ -10,6 +10,7 @@ var minimap: Minimap
 var big_map: Minimap
 var chat: Chat
 var quests: QuestPanel
+var tracker: QuestTracker
 var region_map: RegionMap
 
 var _info: Label
@@ -81,6 +82,11 @@ func _ready() -> void:
 	bar = ActionBar.new()
 	bar.world = world
 	root.add_child(bar)
+	# The tracked quest lies under the windows.
+	tracker = QuestTracker.new()
+	tracker.minimap = minimap
+	tracker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(tracker)
 	windows = ItemWindows.new()
 	windows.world = world
 	root.add_child(windows)
@@ -92,7 +98,6 @@ func _ready() -> void:
 	big_map.windows = windows
 	quests = QuestPanel.new()
 	quests.world = world
-	quests.minimap = minimap
 	quests.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(quests)
 	region_map = RegionMap.new()
@@ -148,7 +153,7 @@ func _process(_delta: float) -> void:
 		if Settings.mouse_captured:
 			player.mouse_blocked = false
 		elif not pressed:
-			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse() 					or quests.owns_mouse() or region_map.owns_mouse()
+			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse() 					or quests.owns_mouse() or tracker.owns_mouse() or region_map.owns_mouse()
 		player.input_enabled = not windows.is_typing()
 
 
