@@ -75,6 +75,12 @@ var minimap_dim := 0.45
 ## Tab: map drawn over the game (true) or in a window.
 var map_overlay := true
 var map_opacity := 0.75
+## Volumes 0..1: everything, effects, surroundings (fire, forest), interface.
+const VOLUMES := {"volume_master": 0.8, "volume_effects": 1.0, "volume_ambience": 0.7, "volume_interface": 0.7}
+var volume_master := 0.8
+var volume_effects := 1.0
+var volume_ambience := 0.7
+var volume_interface := 0.7
 var window_mode := 0
 var resolution := Vector2i(1600, 900)
 var quality := 2
@@ -134,6 +140,8 @@ func _load() -> void:
 	minimap_dim = clampf(_finite(cfg.get_value("ui", "minimap_dim", minimap_dim), 0.45), 0.1, 1.0)
 	map_overlay = bool(cfg.get_value("ui", "map_overlay", map_overlay))
 	map_opacity = clampf(_finite(cfg.get_value("ui", "map_opacity", map_opacity), 0.75), 0.1, 1.0)
+	for field: String in VOLUMES:
+		set(field, clampf(_finite(cfg.get_value("sound", field, get(field)), VOLUMES[field]), 0.0, 1.0))
 	window_mode = clampi(int(_finite(cfg.get_value("display", "window_mode", window_mode), 0)), 0, WINDOW_MODES.size() - 1)
 	var size: Variant = cfg.get_value("display", "resolution", resolution)
 	resolution = size if size is Vector2i and size.x >= 640 and size.y >= 480 and size.x <= 7680 and size.y <= 4320 else BASE_SIZE
@@ -188,6 +196,8 @@ func save() -> void:
 	cfg.set_value("ui", "minimap_dim", minimap_dim)
 	cfg.set_value("ui", "map_overlay", map_overlay)
 	cfg.set_value("ui", "map_opacity", map_opacity)
+	for field: String in VOLUMES:
+		cfg.set_value("sound", field, get(field))
 	cfg.set_value("display", "window_mode", window_mode)
 	cfg.set_value("display", "resolution", resolution)
 	cfg.set_value("display", "quality", quality)
@@ -236,6 +246,8 @@ func reset_options() -> void:
 	minimap_dim = 0.45
 	map_overlay = true
 	map_opacity = 0.75
+	for field: String in VOLUMES:
+		set(field, VOLUMES[field])
 	fps_limited = false
 	fps_limit = 60
 	fps_custom = 0

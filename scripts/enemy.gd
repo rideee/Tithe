@@ -58,6 +58,7 @@ func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maxi
 	_model.top_level = true
 	add_child(_model)
 	_model.build(_stats.look)
+	_model.step_volume = -17.0
 
 
 func _ready() -> void:
@@ -85,6 +86,8 @@ func play_attack(new_yaw: float) -> void:
 func take_hit(new_life: float, direction: Vector3, knockback: float, attacker: int) -> void:
 	life = new_life
 	_model.flash()
+	if new_life > 0.0 and randf() < 0.25:
+		Sound.play_at("hurt", visual_position() + Vector3.UP * 1.6, -6.0)
 	if not Net.is_host():
 		return
 	_knockback = direction * knockback
@@ -109,6 +112,7 @@ func die(direction: Vector3) -> void:
 		rest.tween_callback(func() -> void: limb.freeze = true).set_delay(1.6)
 		rest.tween_callback(limb.queue_free).set_delay(8.4)
 	_model.set_fallen(true)
+	Sound.play_at("death", visual_position() + Vector3.UP * 1.6, -3.0)
 	create_tween().tween_callback(queue_free).set_delay(10.0)
 
 

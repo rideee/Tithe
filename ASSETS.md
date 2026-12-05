@@ -9,6 +9,14 @@
 | Stylized Nature MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/stylized-nature-megakit | `assets/nature` |
 | Fantasy Props MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/fantasy-props-megakit | `assets/props` |
 | Ground037, Ground106, Rock030, Bark012, Fabric045 (1K-JPG) | ambientCG | CC0 1.0 | https://ambientcg.com | `assets/textures` |
+| Impact Sounds, RPG Audio, Interface Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets | `assets/sounds` |
+| RPG Sound Pack | artisticdude | CC0 1.0 | https://opengameart.org/content/rpg-sound-pack | `assets/sounds` |
+| 150 Combat Sound Effects (zbiór, źródła w jego LICENSES.txt) | różni | CC0 1.0 | https://opengameart.org/content/150-combat-sound-effects | `assets/sounds` |
+| Fire Crackling | AntumDeluge | CC0 1.0 | https://opengameart.org/content/fire-crackling | `assets/sounds/campfire.ogg` |
+| Forest Ambience | (Ludum Dare 29) | CC0 1.0 | https://opengameart.org/content/forest-ambience | `assets/sounds/forest.mp3` |
+| Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*`, `war_cry` |
 | Alegreya, Alegreya SC | Juan Pablo del Peral, Huerta Tipográfica | SIL OFL 1.1 (`assets/fonts/OFL.txt`) | https://github.com/google/fonts | `assets/fonts` |
 
 Pobrano 2026-12-03. Tekstury modeli zmniejszono do 1024 px i odbarwiono, a z animacji wybrano potrzebne klipy. Pliki przygotowuje `tools/prepare_assets.gd`.
+
+Dźwięki pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.

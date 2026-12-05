@@ -40,11 +40,18 @@ const SHIELD_ROTATION := Vector3(0, PI, 0)
 ## Helmet position on the head bone: male, female (whose eyes sit higher).
 const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
 const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
+## Distance run between two footsteps.
+const STRIDE := 1.45
 
 ## Meshes cut out of larger ones, shared by all characters.
 static var _cut_cache: Dictionary = {}
 static var _tint_cache: Dictionary = {}
 
+## Voice sounds are men's voices only (see Sound); women stay silent for now.
+var female := false
+## Loudness of the footsteps; enemies are quieter than heroes.
+var step_volume := -10.0
+var _stride := 0.0
 var _rig: Node3D
 var _skeleton: Skeleton3D
 var _pose: PoseModifier
@@ -82,6 +89,7 @@ func build(look: Dictionary) -> void:
 	_rig.scale = Vector3.ONE * float(look.get("scale", 1.0))
 	add_child(_rig)
 	_wears_cap = look.get("cap", false)
+	female = look.female
 	_cap_offset = CAP_OFFSETS[1 if look.female else 0]
 	for entry: Variant in look.parts:
 		# Worn clothes come as [part, colour], everything else as a name.
@@ -130,7 +138,13 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	if dodging and _rolling <= 0.0:
 		_rolling = ROLL_TIME
 		_tree["parameters/roll_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+		Sound.play_at("roll", global_position, step_volume + 4.0)
 	_rolling = maxf(_rolling - delta, 0.0)
+	if _rolling <= 0.0 and speed > 0.5:
+		_stride += moved.length()
+		if _stride >= STRIDE:
+			_stride = 0.0
+			Sound.play_at("step", global_position, step_volume, 0.12)
 
 	# Angle between where the hero looks and where the hero goes.
 	var angle := 0.0
@@ -206,6 +220,7 @@ func attack(type: String, windup: float, slow := false) -> void:
 		clip = THRUSTS[_combo % THRUSTS.size()]
 		_point_blades(windup)
 	var impact: float = clip[1]
+	_sound_later("swing", windup * 0.8)
 	var pace := minf(impact / windup, MAX_CLIP_SPEED)
 	_action.animation = clip[0]
 	# Two-handed weapons swing the same way with both fists on the haft
@@ -217,6 +232,12 @@ func attack(type: String, windup: float, slow := false) -> void:
 	_tree["parameters/action_seek/seek_request"] = maxf(impact - windup * pace, 0.0)
 	_tree["parameters/action_speed/scale"] = pace
 	_tree["parameters/action_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+
+
+func _sound_later(sound: String, delay: float, volume_db := -4.0) -> void:
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		if is_inside_tree() and not _fallen:
+			Sound.play_at(sound, global_position + Vector3.UP, volume_db))
 
 
 ## For a stab the blades point along the fists instead of across them.

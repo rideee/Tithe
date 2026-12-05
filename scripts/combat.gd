@@ -637,7 +637,10 @@ func _on_event(event: String, args: Array) -> void:
 			if world.players.has(args[0]):
 				var guard: Player = world.players[args[0]]
 				Fx.sparks(self, guard.visual_position() + guard.facing() * 0.5 + Vector3.UP * 1.1, Color("ffe2a8"))
-		"blast": Fx.fire(self, args[0], args[1])
+				Sound.play_at("block", guard.visual_position() + Vector3.UP)
+		"blast":
+			Fx.fire(self, args[0], args[1])
+			Sound.play_at("fire_blast", args[0])
 		"xp":
 			Save.add_xp(args[0])
 		"level_up":
@@ -647,6 +650,7 @@ func _on_event(event: String, args: Array) -> void:
 				if args[0] != multiplayer.get_unique_id():
 					Fx.text(self, hero.visual_position() + Vector3.UP * 2.6, Lang.t("level_up", {"level": args[1]}), Color("ffd977"))
 				Fx.burst(self, hero.visual_position(), Color("ffcf60"), 1.6)
+				Sound.play_at("level_up", hero.visual_position() + Vector3.UP)
 		"player_hit": _show_player_hit(args[0], args[1])
 		"vitals":
 			if world.players.has(args[0]):
@@ -691,6 +695,7 @@ func _show_enemy_hit(id: int, life: float, amount: float, direction: Vector3, kn
 	enemy.take_hit(life, direction, knockback, attacker)
 	Fx.number(self, chest + Vector3.UP, amount, Color("ff9a3c") if critical else Color("ffe9b0"))
 	Fx.blood(self, chest, direction, 14 if life > 0.0 else 40)
+	Sound.play_at("hit_heavy" if critical or life <= 0.0 else "hit", chest)
 	if life <= 0.0:
 		enemies.erase(id)
 		Fx.blood_pool(self, enemy.global_position)
@@ -709,6 +714,7 @@ func _show_player_hit(id: int, amount: float) -> void:
 
 
 func _show_missile(id: int, pos: Vector3, velocity: Vector3, left: float, hostile: bool) -> void:
+	Sound.play_at("bolt_shot", pos, -6.0)
 	_missiles[id] = {
 		"node": Fx.missile(self, pos, velocity.normalized(), hostile),
 		"velocity": velocity, "left": left + 0.5,
@@ -717,6 +723,7 @@ func _show_missile(id: int, pos: Vector3, velocity: Vector3, left: float, hostil
 
 func _remove_missile(id: int) -> void:
 	if _missiles.has(id):
+		Sound.play_at("bolt_hit", _missiles[id].node.global_position, -8.0)
 		_missiles[id].node.queue_free()
 		_missiles.erase(id)
 

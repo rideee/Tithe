@@ -110,6 +110,8 @@ func set_vitals(new_life: float, new_resource: float, is_downed: bool, potion: f
 	if downed != is_downed:
 		downed = is_downed
 		_model.set_fallen(downed)
+		if downed:
+			voice("death", 0.0)
 
 
 ## Changes clothes, weapons and the numbers that come from them.
@@ -123,6 +125,8 @@ func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -
 	var look := Items.look(hero, equipment, hide_helmet)
 	if look == old_look:
 		return
+	if is_local and _model.is_inside_tree():
+		Sound.play("equip", -6.0, "Effects")
 	var yaw := _model.rotation.y
 	_model.queue_free()
 	_model = CharacterModel.new()
@@ -135,6 +139,7 @@ func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -
 
 func teleport(pos: Vector3) -> void:
 	sim_position = pos
+	Sound.play_at("portal_use", pos + Vector3.UP, -4.0)
 	if is_local:
 		global_position = pos
 		velocity = Vector3.ZERO
@@ -170,6 +175,7 @@ func show_skill(id: String, yaw: float, target: Vector3) -> void:
 	var skill := Progress.shape(id, totals)
 	if skill.kind == "cloud":
 		Fx.poison(get_parent(), target, skill.radius, skill.time)
+		Sound.play_at("poison", target)
 	if is_local:
 		return
 	_perform(id, yaw)
@@ -192,13 +198,16 @@ func _perform(id: String, yaw: float) -> void:
 			_model.attack("melee", skill.time)
 			create_tween().tween_callback(func() -> void:
 				Fx.burst(get_parent(), _visual.global_position, Color("c9a27a"), skill.radius)
+				Sound.play_at("hit_heavy", _visual.global_position)
 			).set_delay(skill.time)
 		"lunge":
 			_model.attack("thrust", skill.time)
 			Fx.thrust(get_parent(), _visual.global_position, yaw, skill.range + 1.5, 0.12)
 		"arrows": _model.attack("arrow", 0.03)
 		"cloud": _model.attack("melee", 0.2)
-		"buff": Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 6.0, 3, 0.45)
+		"buff":
+			Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 6.0, 3, 0.45)
+			voice("war_cry")
 
 
 func show_buff(time: float) -> void:
@@ -209,6 +218,15 @@ func show_buff(time: float) -> void:
 func show_hit() -> void:
 	portal_progress = 0.0
 	_model.flash(Color(1, 0.2, 0.1, 0.18))
+	Sound.play_at("punch", _visual.global_position + Vector3.UP)
+	if randf() < 0.35:
+		voice("hurt")
+
+
+## Sound of the hero's voice (men only for now).
+func voice(sound: String, volume_db := -2.0) -> void:
+	if not _model.female:
+		Sound.play_at(sound, _visual.global_position + Vector3.UP * 1.6, volume_db)
 
 
 func visual_position() -> Vector3:
@@ -268,6 +286,7 @@ func drink_potion() -> void:
 	# Set at once, so a second press cannot waste another potion.
 	potion_cooldown = Data.POTION_COOLDOWN
 	Net.send_request("potion", [])
+	Sound.play("potion", -4.0, "Effects")
 
 
 func drink_tonic() -> void:
@@ -275,6 +294,7 @@ func drink_tonic() -> void:
 		return
 	tonic_cooldown = Data.POTION_COOLDOWN
 	Net.send_request("tonic", [])
+	Sound.play("tonic", -4.0, "Effects")
 
 
 ## Standing still for a moment opens a portal to the camp.

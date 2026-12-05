@@ -89,6 +89,7 @@ func _on_event(event: String, args: Array) -> void:
 				add_child(node)
 				node.build(info.name, Player.COLORS[int(info.slot) % Player.COLORS.size()])
 				_nodes[args[0]].append(node)
+				Sound.play_at("portal_open", pos, -4.0)
 				world.interactables.append({"kind": "portal", "owner": args[0], "in_camp": in_camp, "pos": pos, "reach": 2.6, "height": 2.5})
 		"portal_close":
 			_close(args[0])

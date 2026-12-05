@@ -211,6 +211,7 @@ func _campfire() -> void:
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flames)
 	add_child(FireLight.new())
+	Sound.loop_at("campfire", self, 0.0, 3.0)
 	var sparks := CPUParticles3D.new()
 	sparks.position.y = 0.6
 	sparks.amount = 14

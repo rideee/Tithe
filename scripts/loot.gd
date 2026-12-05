@@ -60,6 +60,7 @@ func _process(_delta: float) -> void:
 		var limit := Data.SCROLL_LIMIT if pickup.kind == "scrolls" else Items.max_potions(player.totals)
 		if Save.add_supply(pickup.kind, limit):
 			Fx.text(self, pickup.node.global_position + Vector3.UP, Lang.t("loot." + pickup.kind), ItemModel.supply_color(pickup.kind).lightened(0.4))
+			Sound.play("pickup", -4.0, "Effects")
 			pickup.node.queue_free()
 			pickups.remove_at(i)
 
@@ -155,6 +156,7 @@ func _on_event(event: String, args: Array) -> void:
 			node.position = args[2]
 			add_child(node)
 			visible_items[args[0]] = {"item": args[1], "node": node}
+			Sound.play_at("item_drop", args[2], -8.0)
 			if args[1].rarity == Items.Rarity.UNIQUE and not args[1].known:
 				Fx.text(self, args[2] + Vector3.UP * 2.0, Lang.t("item.legendary"), Items.LEGENDARY_TEXT)
 				Fx.burst(self, args[2], Combat.LEGENDARY_COLOR, 3.0)
@@ -165,8 +167,10 @@ func _on_event(event: String, args: Array) -> void:
 			visible_items[args[0]].node.queue_free()
 			visible_items.erase(args[0])
 			# The bag may have filled up while the request was travelling.
-			if args[1] == Net.my_id() and not Save.inventory.add(item):
-				drop(item)
+			if args[1] == Net.my_id():
+				Sound.play("pickup", -4.0, "Effects")
+				if not Save.inventory.add(item):
+					drop(item)
 		"supply":
 			if pickups.size() >= MAX_PICKUPS:
 				pickups.pop_front().node.queue_free()
@@ -176,4 +180,5 @@ func _on_event(event: String, args: Array) -> void:
 			pickups.append({"kind": args[0], "node": supply})
 		"gold":
 			Save.add_gold(args[0])
+			Sound.play("gold", -4.0, "Effects")
 			Fx.text(self, args[1] + Vector3.UP, Lang.t("loot.gold", {"value": args[0]}), Color("e3c04f"))

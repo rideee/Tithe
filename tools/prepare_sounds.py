@@ -1,0 +1,154 @@
+"""Copies the needed sounds from the unpacked sound packs into assets/sounds.
+
+Usage: python tools/prepare_sounds.py <folder with the unpacked packs>
+
+The folder holds (all CC0, see ASSETS.md):
+  impact/            kenney_impact-sounds.zip
+  rpgaudio/          kenney_rpg-audio.zip
+  interface/         kenney_interface-sounds.zip
+  rpg_sound_pack/    rpg_sound_pack.zip (artisticdude, OpenGameArt)
+  combat150/         150gameeffectsounds.zip (OpenGameArt)
+  fire-1_0.ogg, Forest_Ambience.mp3, death pain grunts.wav (OpenGameArt)
+
+Ogg and mp3 files are copied as they are. Wav files become mono 16-bit at
+22050 Hz with silence cut off, which keeps the repository small; recordings
+with many voices are cut into single sounds where the sound is loud.
+Only the Python standard library is used.
+"""
+
+import array
+import pathlib
+import shutil
+import sys
+import wave
+
+OUT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "sounds"
+RATE = 22050
+
+# Name in the game -> files (relative to the packs folder, found by file name).
+COPY = {
+    "swing": ["swing.wav", "swing2.wav", "swing3.wav"],
+    "hit": ["knifeSlice.ogg", "knifeSlice2.ogg", "chop.ogg"],
+    "hit_heavy": ["impactPunch_heavy_000.ogg", "impactPunch_heavy_001.ogg", "impactPunch_heavy_002.ogg"],
+    "punch": ["impactPunch_medium_000.ogg", "impactPunch_medium_001.ogg", "impactPunch_medium_002.ogg"],
+    "block": ["impactPlank_medium_000.ogg", "impactPlank_medium_001.ogg", "impactWood_heavy_001.ogg"],
+    "bolt_shot": ["metalClick.ogg"],
+    "bolt_hit": ["impactWood_heavy_002.ogg", "impactWood_heavy_003.ogg"],
+    "fire_blast": ["Fire Spell Impact 1_s06.wav", "Fire Spell Impact 2_s06.wav"],
+    "poison": ["slime_000_48kHz_16bit_0.5s_691d3d6e_s04.wav"],
+    "step": ["footstep_grass_000.ogg", "footstep_grass_001.ogg", "footstep_grass_002.ogg", "footstep_grass_003.ogg", "footstep_grass_004.ogg"],
+    "roll": ["cloth1.ogg", "cloth2.ogg", "cloth3.ogg"],
+    "level_up": ["Healing Spell Impact 1_s08.wav"],
+    "portal_open": ["magic1.wav"],
+    "portal_use": ["spell.wav"],
+    "potion": ["bubble.wav", "bubble2.wav"],
+    "tonic": ["bottle.wav"],
+    "gold": ["handleCoins.ogg", "handleCoins2.ogg"],
+    "pickup": ["handleSmallLeather.ogg", "handleSmallLeather2.ogg"],
+    "item_drop": ["dropLeather.ogg"],
+    "equip": ["armor-light.wav", "chainmail1.wav", "cloth-heavy.wav"],
+    "ui_click": ["click_001.ogg", "click_002.ogg"],
+    "ui_open": ["open_001.ogg"],
+    "ui_close": ["close_001.ogg"],
+    "ui_error": ["error_004.ogg"],
+    "campfire": ["fire-1_0.ogg"],
+    "forest": ["Forest_Ambience.mp3"],
+}
+# Single voices cut out of one recording: name -> (file, [(start, end) seconds]).
+CUT = {
+    "hurt": ("death pain grunts.wav", [(6.9, 7.4), (8.3, 9.15), (27.55, 28.5), (29.8, 30.35), (38.8, 39.35), (42.9, 43.45)]),
+    "death": ("death pain grunts.wav", [(0.45, 1.95), (14.4, 16.15), (17.4, 18.65), (20.35, 21.95)]),
+    "war_cry": ("death pain grunts.wav", [(3.9, 6.15)]),
+}
+
+
+def find(root: pathlib.Path, name: str) -> pathlib.Path:
+    for path in root.rglob(name):
+        if not path.name.startswith("._"):
+            return path
+    raise FileNotFoundError(name)
+
+
+def read_mono(path: pathlib.Path) -> tuple[list[float], int]:
+    with wave.open(str(path)) as source:
+        channels, width, rate = source.getnchannels(), source.getsampwidth(), source.getframerate()
+        data = source.readframes(source.getnframes())
+    if width == 2:
+        values = array.array("h", data)
+        scale = 32768.0
+    elif width == 3:
+        values = [int.from_bytes(data[i:i + 3], "little", signed=True) for i in range(0, len(data), 3)]
+        scale = 8388608.0
+    else:
+        raise ValueError(f"{path.name}: {width * 8}-bit wav")
+    mono = [sum(values[i:i + channels]) / channels / scale for i in range(0, len(values), channels)]
+    return mono, rate
+
+
+def resample(samples: list[float], rate: int) -> list[float]:
+    step = rate / RATE
+    result = []
+    position = 0.0
+    while position < len(samples) - 1:
+        i = int(position)
+        part = position - i
+        result.append(samples[i] * (1.0 - part) + samples[i + 1] * part)
+        position += step
+    return result
+
+
+def trim(samples: list[float], level: float = 0.01) -> list[float]:
+    loud = [i for i, value in enumerate(samples) if abs(value) > level]
+    if not loud:
+        return samples
+    start, end = max(loud[0] - RATE // 200, 0), min(loud[-1] + RATE // 20, len(samples))
+    return samples[start:end]
+
+
+def fade(samples: list[float]) -> list[float]:
+    length = min(RATE // 100, len(samples) // 4)
+    for i in range(length):
+        samples[i] *= i / length
+        samples[-1 - i] *= i / length
+    return samples
+
+
+def write(path: pathlib.Path, samples: list[float]) -> None:
+    peak = max((abs(value) for value in samples), default=1.0) or 1.0
+    gain = min(1.0, 0.98 / peak)
+    data = array.array("h", (int(max(-1.0, min(1.0, value * gain)) * 32767) for value in samples))
+    with wave.open(str(path), "wb") as target:
+        target.setnchannels(1)
+        target.setsampwidth(2)
+        target.setframerate(RATE)
+        target.writeframes(data.tobytes())
+
+
+def main() -> None:
+    root = pathlib.Path(sys.argv[1])
+    if OUT.exists():
+        for old in OUT.iterdir():
+            if old.suffix in (".wav", ".ogg", ".mp3"):
+                old.unlink()
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, files in COPY.items():
+        for number, file in enumerate(files, 1):
+            source = find(root, file)
+            target = OUT / f"{name}_{number}{source.suffix}" if len(files) > 1 else OUT / f"{name}{source.suffix}"
+            if source.suffix == ".wav":
+                samples, rate = read_mono(source)
+                write(target.with_suffix(".wav"), fade(trim(resample(samples, rate))))
+            else:
+                shutil.copyfile(source, target)
+            print(target.name)
+    for name, (file, parts) in CUT.items():
+        samples, rate = read_mono(find(root, file))
+        for number, (start, end) in enumerate(parts, 1):
+            piece = resample(samples[int(start * rate):int(end * rate)], rate)
+            target = OUT / (f"{name}_{number}.wav" if len(parts) > 1 else f"{name}.wav")
+            write(target, fade(trim(piece)))
+            print(target.name)
+
+
+if __name__ == "__main__":
+    main()

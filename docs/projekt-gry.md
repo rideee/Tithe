@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-05. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15–dev23) czekają na ocenę, następne są podstawowe dźwięki i krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-05. Etap: wersja 0.1 w budowie, kroki 1–4 działają, poprawki po testach autora (dev15–dev23) i podstawowe dźwięki (dev24) czekają na ocenę, następny jest krok 5. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 

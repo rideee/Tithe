@@ -51,6 +51,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(target):
 		return
+	Sound.listen(target.visual_position(), self)
 	_shake = maxf(_shake - delta, 0.0)
 	h_offset = randf_range(-1, 1) * _shake * 0.5
 	v_offset = randf_range(-1, 1) * _shake * 0.5
@@ -113,6 +114,7 @@ func reset() -> void:
 
 
 func _exit_tree() -> void:
+	Sound.stop_listening()
 	if distance != Settings.camera_distance:
 		Settings.camera_distance = distance
 		Settings.save()

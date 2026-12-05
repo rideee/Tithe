@@ -27,27 +27,30 @@ const TEXT := UiStyle.TEXT
 const HINT := UiStyle.TEXT_DIM
 ## Rows of the menu under Esc and of the options; an empty text is a gap.
 const MENUS := {
-	"options": ["resume", "", "settings", "camera_menu", "display_menu", "map_menu", "keys", "", "leave", "quit"],
+	"options": ["resume", "", "settings", "camera_menu", "display_menu", "map_menu", "sound_menu", "keys", "", "leave", "quit"],
 	"settings": ["hide_helmet", "gore", "show_numbers", "show_fps", "labels_hold", "", "defaults", "back"],
 	"camera": ["view", "sensitivity", "", "shoulder_aim", "shoulder_tilt", "", "center_aim", "center_tilt", "", "camera", "back"],
 	"display": ["window_mode", "resolution", "", "fps_limit", "vsync", "", "quality", "render_scale", "", "back"],
 	"map": ["minimap", "minimap_opacity", "minimap_dim", "", "map_overlay", "map_opacity", "", "back"],
+	"sound": ["volume_master", "volume_effects", "volume_ambience", "volume_interface", "", "back"],
 }
 ## Sub-windows opened from the Esc menu and the option that opens each.
-const SUBMENUS := {"camera_menu": "camera", "display_menu": "display", "map_menu": "map"}
+const SUBMENUS := {"camera_menu": "camera", "display_menu": "display", "map_menu": "map", "sound_menu": "sound"}
 const MENU_TITLES := {"options": "options.title", "settings": "options.settings", "camera": "options.camera_menu",
-		"display": "options.display_menu", "map": "options.map_menu"}
+		"display": "options.display_menu", "map": "options.map_menu", "sound": "options.sound_menu"}
 ## Options set with a slider: [lowest, highest, step]. The field in Settings has the
 ## same name unless SLIDER_FIELDS says otherwise. The wheel moves them one step.
 const SLIDERS := {
 	"sensitivity": [0.2, 3.0, 0.1], "shoulder_aim": [0.0, 0.4, 0.01], "shoulder_tilt": [0.0, 40.0, 1.0],
 	"center_aim": [0.0, 0.4, 0.01], "center_tilt": [0.0, 40.0, 1.0], "render_scale": [0.5, 1.0, 0.05],
 	"minimap_opacity": [0.1, 1.0, 0.05], "minimap_dim": [0.1, 1.0, 0.05], "map_opacity": [0.1, 1.0, 0.05],
-	"fps_limit": [30.0, 240.0, 10.0],
+	"fps_limit": [30.0, 240.0, 10.0], "volume_master": [0.0, 1.0, 0.05], "volume_effects": [0.0, 1.0, 0.05],
+	"volume_ambience": [0.0, 1.0, 0.05], "volume_interface": [0.0, 1.0, 0.05],
 }
 const DEV_SLIDER_ROW := 34
 const SLIDER_FIELDS := {"sensitivity": "mouse_sensitivity"}
-const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity"]
+const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity",
+		"volume_master", "volume_effects", "volume_ambience", "volume_interface"]
 ## Options chosen with buttons side by side, and the start of their texts.
 const CHOICES := {"view": ["normal", "shoulder", "center"], "window_mode": ["window", "borderless", "centered"],
 		"quality": ["low", "medium", "high"]}
@@ -72,7 +75,7 @@ var stash_open := false
 var sheet_open := false
 var options_open := false
 var settings_open := false
-## Open sub-window of the settings: "camera", "display", "map" or "".
+## Open sub-window of the settings: "camera", "display", "map", "sound" or "".
 var submenu := ""
 var keys_open := false
 var skills_open := false
@@ -101,7 +104,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "settings", "camera", "display", "map", "keys", "skills", "dev"]
+var _order: Array[String] = ["sheet", "stash", "inventory", "dialog", "options", "settings", "camera", "display", "map", "sound", "keys", "skills", "dev"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -333,7 +336,7 @@ func _window_at(mouse: Vector2) -> String:
 
 func _is_window_open(window: String) -> bool:
 	return {"inventory": inventory_open, "stash": stash_open, "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open,
-			"camera": submenu == "camera", "display": submenu == "display", "map": submenu == "map"}[window]
+			"camera": submenu == "camera", "display": submenu == "display", "map": submenu == "map", "sound": submenu == "sound"}[window]
 
 
 func _raise(window: String) -> void:
@@ -343,6 +346,7 @@ func _raise(window: String) -> void:
 
 func toggle_inventory() -> void:
 	inventory_open = not inventory_open
+	Sound.play("ui_open" if inventory_open else "ui_close", -6.0)
 	if inventory_open:
 		_raise("inventory")
 	else:
@@ -352,16 +356,19 @@ func toggle_inventory() -> void:
 
 func toggle_sheet() -> void:
 	sheet_open = not sheet_open
+	Sound.play("ui_open" if sheet_open else "ui_close", -6.0)
 	_raise("sheet")
 
 
 func toggle_skills() -> void:
 	skills_open = not skills_open
+	Sound.play("ui_open" if skills_open else "ui_close", -6.0)
 	_raise("skills")
 
 
 func toggle_options() -> void:
 	options_open = not options_open
+	Sound.play("ui_open" if options_open else "ui_close", -6.0)
 	_raise("options")
 
 
@@ -464,7 +471,7 @@ func _close_window(window: String) -> void:
 		"sheet": sheet_open = false
 		"options": options_open = false
 		"settings": settings_open = false
-		"camera", "display", "map": submenu = ""
+		"camera", "display", "map", "sound": submenu = ""
 		"skills": skills_open = false
 		"dev": dev_open = false
 		"keys":
@@ -596,6 +603,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif MENUS.has(window):
 		for option: String in MENUS[window]:
 			if not option.is_empty() and _menu_row(window, option).has_point(mouse):
+				if button.button_index == MOUSE_BUTTON_LEFT:
+					Sound.play("ui_click", -4.0)
 				_click_option(window, option, mouse, button.button_index)
 				break
 	elif window == "dev":
@@ -961,7 +970,7 @@ func _change_option(option: String) -> void:
 		"back":
 			go_back()
 			return
-		"camera_menu", "display_menu", "map_menu":
+		"camera_menu", "display_menu", "map_menu", "sound_menu":
 			options_open = false
 			submenu = SUBMENUS[option]
 			_raise(submenu)
@@ -1028,6 +1037,8 @@ func _set_slider(option: String, value: float) -> void:
 		Settings.fps_limit = roundi(value)
 	else:
 		Settings.set(SLIDER_FIELDS.get(option, option), value)
+	if option.begins_with("volume_"):
+		Sound.apply_volumes()
 
 
 func _slide_to(window: String, option: String, x: float) -> void:
@@ -1084,7 +1095,7 @@ func _rect(window: String) -> Rect2:
 		"inventory": return _inventory_rect()
 		"stash": return _stash_rect()
 		"dialog": return _dialog_rect()
-		"options", "settings", "camera", "display", "map": return _menu_rect(window)
+		"options", "settings", "camera", "display", "map", "sound": return _menu_rect(window)
 		"keys": return _keys_rect()
 		"skills": return _skills_rect()
 		"dev": return _dev_area()
@@ -1144,7 +1155,7 @@ func _draw() -> void:
 			"stash": found = _draw_stash(pointer)
 			"sheet": _draw_sheet(pointer)
 			"dialog": _draw_dialog(pointer)
-			"options", "settings", "camera", "display", "map": _draw_menu(window, pointer)
+			"options", "settings", "camera", "display", "map", "sound": _draw_menu(window, pointer)
 			"keys": _draw_keys(pointer)
 			"skills": _draw_skills(pointer)
 			"dev": _draw_dev(pointer)
