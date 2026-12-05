@@ -58,7 +58,7 @@ func owns_mouse() -> bool:
 		return false
 	var mouse := get_global_mouse_position()
 	# While choosing, every click belongs to the list: outside it only closes.
-	if _picker >= 0 or _pill_at(mouse) != "":
+	if _picker >= 0:
 		return true
 	return _bar_rect().has_point(mouse) or _life_rect().has_point(mouse) or _resource_rect().has_point(mouse)
 
@@ -91,22 +91,12 @@ func _ability_name(id: String) -> String:
 	return Lang.t("attack.%s.%s" % [Save.character.hero, id]) if id in Save.ATTACKS else Lang.t("skill." + id)
 
 
-## Reminders of unspent points, shown above the bar.
-func _pill_rect(kind: String) -> Rect2:
-	return Rect2(size.x / 2.0 + (-236 if kind == "character" else 6), _bar_rect().position.y - 60, 230, 32)
-
-
+## Unspent points: the red badge on the character and skill buttons shows them.
 func _pill_points(kind: String) -> int:
 	if Save.inventory == null:
 		return 0
 	return Progress.free_stat_points(Save.character.build) if kind == "character" else Progress.free_skill_points(Save.character.build)
 
-
-func _pill_at(mouse: Vector2) -> String:
-	for kind: String in ["character", "skills"]:
-		if _pill_points(kind) > 0 and _pill_rect(kind).has_point(mouse):
-			return kind
-	return ""
 
 
 func _process(delta: float) -> void:
@@ -148,11 +138,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_picker = -1
 		return
 	if button.button_index != MOUSE_BUTTON_LEFT or windows.owns_mouse():
-		return
-	var pill := _pill_at(button.position)
-	if not pill.is_empty():
-		get_viewport().set_input_as_handled()
-		press(pill)
 		return
 	for i in SKILLS.size():
 		if _slot_rect(i + FIRST_SKILL).has_point(button.position):
@@ -239,14 +224,6 @@ func _draw() -> void:
 			var corner := area.position + Vector2(area.size.x - 3, 3)
 			draw_circle(corner, 8.0, Color("b3261e"))
 			UiStyle.draw_text(self, corner + Vector2(0, 4), str(mini(_pill_points(BUTTONS[i]), 99)), Color.WHITE, 12, true)
-	for kind: String in ["character", "skills"]:
-		if _pill_points(kind) > 0:
-			var pill := _pill_rect(kind)
-			var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
-			draw_style_box(UiStyle.box(Color(0.3, 0.07, 0.05, 0.94), Color("ffd977"), 10, 2), pill)
-			# Not through UiStyle.box: its cache would grow with every shade.
-			draw_rect(pill.grow(-4), Color(1.0, 0.75, 0.3, 0.16 * glow))
-			UiStyle.draw_text(self, Vector2(pill.get_center().x, pill.end.y - 10), Lang.t("points." + kind, {"count": _pill_points(kind)}), Color("ffe9b8"), 18, true)
 	# Experience along the upper edge.
 	var bar_area := _bar_rect()
 	var track := Rect2(bar_area.position + Vector2(14, 3), Vector2(bar_area.size.x - 28, 4))

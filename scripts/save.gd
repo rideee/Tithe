@@ -94,6 +94,18 @@ func create_character(character_name: String, hero: String) -> String:
 	return id
 
 
+## Deletes a character that no game uses. Its file is moved to the folder
+## "deleted" instead of being erased, so a mistake can still be undone by hand.
+func delete_character(id: String) -> bool:
+	if _is_locked(id) or not FileAccess.file_exists(_character_path(id)) or (not character.is_empty() and character.id == id):
+		return false
+	var bin := folder.path_join("deleted")
+	DirAccess.make_dir_recursive_absolute(bin)
+	DirAccess.rename_absolute(_character_path(id), bin.path_join("%s_%d.json" % [id, int(Time.get_unix_time_from_system())]))
+	_remove(_character_path(id))
+	return true
+
+
 ## Loads a character and the stash. Returns false when another game uses it.
 func open(id: String) -> bool:
 	close()

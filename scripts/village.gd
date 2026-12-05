@@ -40,6 +40,8 @@ const PEOPLE := [
 ]
 ## Where the monk waits by the gate: coming this close for the first time starts his talk.
 const MONK_GREETING := 7.0
+## A talk the monk starts himself stays open this far, so a hero walking out of the gate can read it.
+const GREETING_REACH := 16.0
 ## Things standing around: model, folder, position, turn in degrees, solid.
 const THINGS := [
 	["Barrel_Apples", PROPS, Vector3(-8.4, 0, -4.4), 0.0, true],

@@ -88,6 +88,12 @@ func _ready() -> void:
 			Save.folder = QUIT_FOLDER
 			_check(Save.list_characters().size() == 1 and Save.open(Save.list_characters()[0].id), "character was saved on quitting")
 			_check(Save.character.get("gold", 0) == 77 and Save.stash.size() == 1, "gold and stash were saved on quitting")
+			# Deleting: never the character in use; a deleted one leaves the list.
+			var kept: String = Save.character.id
+			_check(not Save.delete_character(kept), "the character in use cannot be deleted")
+			var spare := Save.create_character("Spare", "rogue")
+			_check(Save.list_characters().size() == 2 and Save.delete_character(spare), "a character can be deleted")
+			_check(Save.list_characters().size() == 1 and Save.list_characters()[0].id == kept, "the deleted character is gone")
 		"windows": await _windows(args[1])
 		"packs": await _packs()
 		"village": await _village(args[1] if args.size() > 1 else "")
@@ -2057,9 +2063,13 @@ func _village(folder: String) -> void:
 	_check(world.get_children().filter(func(node: Node) -> bool: return node is Grazer).size() == 6, "animals graze in the pens")
 	_check(Save.character.waypoints.has("village"), "the village waypoint is known from the start")
 	# The monk greets a hero at the gate once and gives the quest of the ring.
-	player.global_position = people.monk.pos + Vector3(3, 0.1, 3)
+	# A hero walking out through the gate is called and the talk stays open outside.
+	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 3)
 	await _wait(0.5)
 	_check(hud.windows.partner.get("kind", "") == "monk" and hud.windows._page == "intro", "the monk speaks first at the gate")
+	player.global_position = ForestMap.GATE + Vector3(0, 0.1, -6)
+	await _wait(0.3)
+	_check(hud.windows.partner.get("kind", "") == "monk", "the talk stays open while walking out of the gate")
 	hud.windows._choose(Dialogs.options("monk", "intro").filter(func(option: Dictionary) -> bool: return option.get("goto", "") == "quest")[0])
 	hud.windows._choose({"text": "dialog.monk.accept", "action": "accept_ring"})
 	_check(Quests.stage("ring") == 1 and Save.character.tracked == "ring", "the quest is taken and tracked")

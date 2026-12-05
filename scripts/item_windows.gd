@@ -82,6 +82,7 @@ var stash_open := false
 ## Kind of the person whose goods are shown, "" when trade is closed.
 var shop := ""
 var _shop_pos := Vector3.ZERO
+var _dialog_reach := DIALOG_REACH
 var sheet_open := false
 var options_open := false
 var settings_open := false
@@ -380,9 +381,11 @@ func toggle_options() -> void:
 	_raise("options")
 
 
-## Starts a conversation, normally at its first page.
-func talk_to(person: Dictionary, page := "start") -> void:
+## Starts a conversation, normally at its first page. A person who calls out
+## to a passing hero keeps talking from further away (`reach`).
+func talk_to(person: Dictionary, page := "start", reach := DIALOG_REACH) -> void:
 	partner = person
+	_dialog_reach = reach
 	_page = page
 	_page_values = {}
 	_raise("dialog")
@@ -552,7 +555,7 @@ func _process(delta: float) -> void:
 	_message_left -= delta
 	_capture_pause = maxf(_capture_pause - delta, 0.0)
 	var player := world.local_player()
-	if not partner.is_empty() and (player == null or player.downed or player.global_position.distance_to(partner.pos) > DIALOG_REACH):
+	if not partner.is_empty() and (player == null or player.downed or player.global_position.distance_to(partner.pos) > _dialog_reach):
 		partner = {}
 	if not shop.is_empty() and (player == null or player.downed or player.global_position.distance_to(_shop_pos) > DIALOG_REACH):
 		close()

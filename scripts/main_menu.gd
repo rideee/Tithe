@@ -3,6 +3,8 @@ extends Control
 ## Title screen: solo, host, join, name and language.
 
 var _character_option: OptionButton
+var _delete: Button
+var _confirm: ConfirmationDialog
 ## Only shown while creating a new character.
 var _new_fields: VBoxContainer
 var _name_edit: LineEdit
@@ -47,9 +49,16 @@ func _ready() -> void:
 	_form.add_theme_constant_override("separation", 10)
 	column.add_child(_form)
 	_label(_form, "menu.character")
+	var row := HBoxContainer.new()
+	_form.add_child(row)
 	_character_option = OptionButton.new()
+	_character_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_character_option.item_selected.connect(func(_index: int) -> void: _refresh())
-	_form.add_child(_character_option)
+	row.add_child(_character_option)
+	_delete = _button(row, "menu.delete", _ask_delete)
+	_confirm = ConfirmationDialog.new()
+	_confirm.confirmed.connect(_delete_chosen)
+	add_child(_confirm)
 	_new_fields = VBoxContainer.new()
 	_new_fields.add_theme_constant_override("separation", 10)
 	_form.add_child(_new_fields)
@@ -108,6 +117,29 @@ func _ready() -> void:
 	_cancel = _button(column, "menu.cancel", func() -> void: Net.leave())
 	_cancel.hide()
 	Lang.changed.connect(_refresh)
+	_refresh()
+
+
+func _ask_delete() -> void:
+	var chosen: Dictionary = _character_option.get_selected_metadata()
+	if chosen.is_empty():
+		return
+	_confirm.title = Lang.t("menu.delete_title")
+	_confirm.dialog_text = Lang.t("menu.delete_question", {"name": chosen.name})
+	_confirm.ok_button_text = Lang.t("menu.delete")
+	_confirm.cancel_button_text = Lang.t("menu.cancel")
+	_confirm.popup_centered()
+
+
+func _delete_chosen() -> void:
+	var chosen: Dictionary = _character_option.get_selected_metadata()
+	if chosen.is_empty():
+		return
+	if Save.delete_character(chosen.id):
+		_set_status("menu.deleted", {"name": chosen.name})
+	else:
+		_set_status("menu.delete_failed")
+	_list_characters()
 	_refresh()
 
 
@@ -206,6 +238,7 @@ func _refresh() -> void:
 			_character_option.set_item_text(i, "%s (%s)%s" % [saved.name, Lang.t("hero." + saved.hero),
 					Lang.t("menu.in_use") if saved.in_use else ""])
 	_new_fields.visible = _character_option.get_selected_metadata() == {}
+	_delete.disabled = _character_option.get_selected_metadata() == {} or _character_option.get_selected_metadata().in_use
 	_name_edit.placeholder_text = Lang.t("menu.default_name")
 	_status.text = "" if _status_key.is_empty() else Lang.t(_status_key, _status_args)
 

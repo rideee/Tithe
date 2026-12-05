@@ -198,9 +198,8 @@ func _local_checks() -> void:
 			if point.id != "village":
 				notice.emit(Lang.t("waypoint.found"))
 	for target: Dictionary in interactables:
+		# The hud marks the greeting as done once the talk really opens.
 		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met"):
-			Save.character.seen["monk/met"] = true
-			Save.mark_dirty()
 			greeted.emit(target, "intro")
 	var cave := map.cave_spot
 	_ring_asked -= LOCAL_CHECK

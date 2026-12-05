@@ -101,8 +101,10 @@ func _ready() -> void:
 	root.add_child(region_map)
 	loot_labels.region_map = region_map
 	world.greeted.connect(func(person: Dictionary, page: String) -> void:
-		if not windows.is_open():
-			windows.talk_to(person, page))
+		if not windows.is_open() and not region_map.shown and not quests.log_open:
+			Save.character.seen[person.kind + "/met"] = true
+			Save.mark_dirty()
+			windows.talk_to(person, page, Village.GREETING_REACH))
 	world.notice.connect(windows.show_message)
 	chat = Chat.new()
 	chat.windows = windows

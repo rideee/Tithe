@@ -318,8 +318,6 @@ skill_text.poison_cloud = Throws a cloud that poisons\neveryone inside.
 build.reset = Reset
 
 level_up_points = +{stats} attribute points, +1 skill point
-points.character = Attribute points: {count}
-points.skills = Skill points: {count}
 death.title = You are dead
 death.respawn = Return to camp
 slot.empty = Empty
@@ -496,7 +494,7 @@ dialog.monk.give_ring = Give back the ring.
 dialog.monk.keep_ring = And if I kept it?
 dialog.monk.kept = You already feel its warmth, don't you? It heals wounds, yours and those who walk beside you. I could let you keep it... but then we would both know who you are. The choice is yours.
 dialog.monk.returned = You came back. And you give it back, though you could have walked away. This was more than a ring – I was testing whom I can trust. Take this: {gold} gold. Not much, but honest.
-dialog.monk.hello = Peace be with you. Let me lean on this post a little longer, my legs are not what they were. My eyes have read many old books and are at your service.
+dialog.monk.hello = Peace be with you. My eyes have read many old books and are at your service.
 interact.cave = Cave
 interact.waypoint = Waypoint
 interact.chest = Chest
@@ -545,3 +543,9 @@ talk.pair_8 = The monks pay in silver. Don't ask what for.
 enemy.wolf = Wolf
 enemy.bear = She-bear
 enemy.bear_cub = Bear cub
+menu.delete = Delete
+menu.delete_title = Delete the character?
+menu.delete_question = {name} will be gone from the list for good.
+This cannot be undone in the game.
+menu.deleted = Deleted {name}.
+menu.delete_failed = This character cannot be deleted: it is in use.

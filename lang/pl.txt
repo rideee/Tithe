@@ -318,8 +318,6 @@ skill_text.poison_cloud = Rzucasz chmurę, która zatruwa\nwszystkich w środku.
 build.reset = Resetuj
 
 level_up_points = +{stats} punktów statystyk, +1 punkt umiejętności
-points.character = Punkty statystyk: {count}
-points.skills = Punkty umiejętności: {count}
 death.title = Nie żyjesz
 death.respawn = Odrodzenie w obozie
 slot.empty = Puste
@@ -496,7 +494,7 @@ dialog.monk.give_ring = Oddaj pierścień.
 dialog.monk.keep_ring = A gdybym go zatrzymał?
 dialog.monk.kept = Czujesz już jego ciepło, prawda? Leczy rany, twoje i tych, którzy idą obok. Mógłbym ci go zostawić... ale wtedy oboje wiedzielibyśmy, kim jesteś. Decyzja należy do ciebie.
 dialog.monk.returned = Wróciłeś. I oddajesz go, choć mogłeś odejść. To więcej niż pierścień – sprawdzałem, komu mogę zaufać. Weź to: {gold} złota. Niewiele, ale uczciwie.
-dialog.monk.hello = Pokój z tobą. Oprę się jeszcze chwilę o ten słup, nogi już nie te. Moje oczy przeczytały wiele starych ksiąg i są na twoje usługi.
+dialog.monk.hello = Pokój z tobą. Moje oczy przeczytały wiele starych ksiąg i są na twoje usługi.
 interact.cave = Grota
 interact.waypoint = Punkt podróży
 interact.chest = Skrzynia
@@ -545,3 +543,9 @@ talk.pair_8 = Mnisi płacą srebrem. Nie pytaj za co.
 enemy.wolf = Wilk
 enemy.bear = Niedźwiedzica
 enemy.bear_cub = Młody niedźwiedź
+menu.delete = Usuń
+menu.delete_title = Usunąć postać?
+menu.delete_question = Postać {name} zniknie z listy na zawsze.
+Tego nie da się cofnąć w grze.
+menu.deleted = Usunięto postać {name}.
+menu.delete_failed = Nie można usunąć tej postaci: jest używana.
