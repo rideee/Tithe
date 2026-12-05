@@ -16,6 +16,8 @@
 | Forest Ambience | (Ludum Dare 29) | CC0 1.0 | https://opengameart.org/content/forest-ambience | `assets/sounds/forest.mp3` |
 | Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*`, `war_cry` |
 | Medieval sound effects – Weapon Textures | Ben Jaszczak & Brian Nelson (Still North Media) | CC0 1.0 | https://opengameart.org/content/medieval-sound-effects-weapon-textures | `assets/sounds/arrow_shot_*`, `bolt_shot_*` |
+| Female Scream 1, Female Hurt Grunts & Groans | AuraVoice (Nocturnal_Vanguard) | CC0 1.0 | https://opengameart.org/content/female-scream-1, https://opengameart.org/content/female-hurt-grunts-groans | `assets/sounds/death_female_1`, `hurt_female_*` |
+| Female high-pitched scream SFX | WuxiaScrub | CC0 1.0 | https://opengameart.org/content/female-high-pitched-scream-sfx | `assets/sounds/death_female_2..4` |
 | Dark Forest Theme (muzyka) | cynicmusic | CC0 1.0 | https://opengameart.org/content/dark-forest-theme | `assets/music/dark_forest.mp3` |
 | Lament for a Warrior's Soul, Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul, https://opengameart.org/content/medieval-exploration | `assets/music/lament.mp3`, `exploration.mp3` |
 | Cathedral in the forest (muzyka) | congusbongus | CC0 1.0 | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | `assets/music/cathedral.ogg` |

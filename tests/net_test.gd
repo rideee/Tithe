@@ -1079,9 +1079,9 @@ func _items() -> void:
 	world.combat.damage_player(1, 99999.0)
 	_check(Save.character.gold == 90, "death costs a tenth of the gold")
 	Net.send_request("respawn", [])
-	for i in 200:
+	for i in 100:
 		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
-	_check(world.loot.visible_items.size() > 8 and world.loot.visible_items.size() < 40, "enemies drop some items: %d" % world.loot.visible_items.size())
+	_check(world.loot.visible_items.size() > 35 and world.loot.visible_items.size() < 85, "enemies drop some items: %d" % world.loot.visible_items.size())
 	for junk: Array in [[], [1, 2], [{}, "x"], [{"head": {"base": "hood", "rarity": 0, "level": 1, "known": 3}}, true], ["x"], [NAN], [-5], [{}]]:
 		for request: String in ["take", "drop", "gear", "portal_use"]:
 			if request != "gear" or not junk.is_empty():

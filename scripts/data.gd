@@ -34,19 +34,19 @@ const HEROES := {
 
 const ENEMIES := {
 	"thug": {
-		"life": 45.0, "xp": 12.0, "damage": 12.0, "speed": 3.4, "type": "melee",
+		"life": 45.0, "xp": 12.0, "damage": 24.0, "speed": 3.4, "type": "melee",
 		"range": 1.9, "windup": 0.55, "cooldown": 1.6,
 		"look": {"female": false, "weapon": "axe", "idle": "Sword_Idle", "scale": 1.08, "hair": Color("2a1d17"), "tint": Color(0.62, 0.4, 0.34),
 			"parts": ["Male_Peasant_Body", "Male_Peasant_Legs", "Male_Peasant_Arms", "Male_Peasant_Feet", "Hair_Beard"]},
 	},
 	"knifer": {
-		"life": 26.0, "xp": 9.0, "damage": 8.0, "speed": 5.2, "type": "melee",
+		"life": 26.0, "xp": 9.0, "damage": 16.0, "speed": 5.2, "type": "melee",
 		"range": 1.5, "windup": 0.42, "cooldown": 1.0,
 		"look": {"female": false, "weapon": "daggers", "scale": 0.96, "tint": Color(0.42, 0.36, 0.5),
 			"parts": ["Male_Ranger_Body", "Male_Ranger_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Head_Hood"]},
 	},
 	"crossbowman": {
-		"life": 30.0, "xp": 11.0, "damage": 13.0, "speed": 3.0, "type": "bolt",
+		"life": 30.0, "xp": 11.0, "damage": 26.0, "speed": 3.0, "type": "bolt",
 		"range": 13.0, "keep_away": 6.0, "windup": 0.8, "cooldown": 2.4, "projectile_speed": 13.0,
 		"look": {"female": false, "weapon": "crossbow", "hair": Color("6b4a2c"), "tint": Color(0.75, 0.62, 0.36),
 			"parts": ["Male_Ranger_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Peasant_Feet", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted"]},

@@ -25,10 +25,10 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
 | Fixes after the author's playtest (dev15–dev23) | Waiting for the author's opinion |
-| Basic sounds and music (dev24–dev27) | Waiting for the author's opinion |
+| Basic sounds and music (dev24–dev28) | Waiting for the author's opinion |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat (real bow and crossbow shots), loot, portals and menu clicks (no window open/close sound, the author did not like it) with a campfire and forest in the background, quiet music with pauses between tracks (Esc → Sound sets five volumes; no footsteps, the author did not want them), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat (hero voices: men's and women's hurt and death; real bow and crossbow shots), loot, portals and menu clicks (no window open/close sound, the author did not like it) with a campfire and forest in the background, quiet music with pauses between tracks (Esc → Sound sets five volumes; no footsteps, the author did not want them), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
@@ -38,7 +38,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 
 ### Testing tools
 
-`dev_tools.gd`: typing `/` + `DevTools.CODE` in the chat unlocks them until the game is closed, Home opens them. World changes work only for the host. Sliders in `DevTools.tuning` multiply drop chances (`loot.gd`), enemy life (new spawns) and enemy damage (`combat.gd`) so the author can pick values; move the chosen ones into the constants. **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
+`dev_tools.gd`: typing `/` + `DevTools.CODE` in the chat unlocks them until the game is closed, Home opens them. World changes work only for the host. Sliders in `DevTools.tuning` multiply drop chances (`loot.gd`), enemy life (new spawns) and enemy damage (`combat.gd`) so the author can pick values; move the chosen ones into the constants (done once in dev28: items 60%, potions 8%, enemy damage ×2). **Remove them before the finished game.** `Save.character.before_tools` and `build.extra_*` belong to them too.
 
 ### Known gaps
 
@@ -52,7 +52,6 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
 - Enemies avoid single obstacles with rays, no real pathfinding.
 - Leaves, grass and wood are still stylised. No EXE export.
-- Voices (hurt, death, war cry) are men's only; women stay silent until a CC0 set of women's voices is found.
 - Client gear and supplies are not cheat-proof (accepted); the host only cuts absurd values.
 - Not tested between two computers or with high ping.
 
@@ -79,7 +78,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `dialogs.gd` | Conversations; quests will go here |
 | `character_model.gd`, `pose_modifier.gd`, `weapon_grip.gd` | Modular person, pose corrections (cyclone arms, aiming, block). Prefer animation clips and Godot's IK modifiers over code poses. Two-handed weapons: `WeaponGrip` places the weapon in the fist from the measured shape of the hand (haft along the knuckles, edge where the knuckles face); the left hand reaches its place by `TwoBoneIK3D` + `CopyTransformModifier3D` (`_add_grip`), whose targets `PoseModifier` moves; it lets go where the haft swings out of reach (`LET_GO`). Their arms use `TwoHand_*` clips (ready pose in the `hold` node, two-handed attacks) baked by `tools/make_poses.gd`. One-handed blades only change their angle in the fist (`CARRY_TURN`) and turn edge first (`EDGE_TURN`). Unused clips of the Quaternius packs are listed in `tools/prepare_assets.gd` sources |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
-| `tools/prepare_sounds.py` | Picks and shrinks sounds from the unpacked sound packs (list inside) |
+| `tools/prepare_sounds.py`, `tools/ogg_to_wav.gd` | Picks and shrinks sounds from the unpacked sound packs (list inside); ogg recordings to cut are decoded first |
 | `tools/prepare_assets.gd`, `tools/make_poses.gd` | Prepares assets from unpacked packs; bakes own poses and clips (run after it) |
 
 Rules of the code:

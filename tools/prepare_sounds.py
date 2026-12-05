@@ -12,6 +12,9 @@ The folder holds (all CC0, see ASSETS.md):
   medieval/          English Longbow Shoot.wav, Scythian Recurve Shoot.wav and
                      Crossbow Shoot.wav from medieval_sfx_textures_1_of_2.7z
                      (Still North Media, OpenGameArt)
+  female/            female_scream_1, female_hurt_grunts_groans_1 (AuraVoice) and
+                     screams_0 (WuxiaScrub), OpenGameArt; their ogg files are
+                     first decoded to wav with tools/ogg_to_wav.gd
   music/             the music tracks named in MUSIC (OpenGameArt)
 
 Ogg and mp3 files are copied as they are. Wav files become mono 16-bit at
@@ -64,11 +67,15 @@ MUSIC = {
 }
 # Single sounds cut out of recordings with many takes: name -> [(file, start, end seconds)].
 GRUNTS = "death pain grunts.wav"
+GROANS = "female_hurt_grunts_groans_1.wav"
+SCREAMS = "screams_0.wav"
 CUT = {
     "hurt": [(GRUNTS, 6.9, 7.4), (GRUNTS, 8.3, 9.15), (GRUNTS, 27.55, 28.5), (GRUNTS, 29.8, 30.35),
              (GRUNTS, 38.8, 39.35), (GRUNTS, 42.9, 43.45)],
     "death": [(GRUNTS, 0.45, 1.95), (GRUNTS, 14.4, 16.15), (GRUNTS, 17.4, 18.65), (GRUNTS, 20.35, 21.95)],
     "war_cry": [(GRUNTS, 3.9, 6.15)],
+    "hurt_female": [(GROANS, 2.06, 2.66), (GROANS, 3.64, 4.08), (GROANS, 7.78, 8.52), (GROANS, 9.78, 10.1)],
+    "death_female": [("female_scream_1.wav", 0.6, 1.4), (SCREAMS, 0.04, 0.9), (SCREAMS, 1.78, 2.6), (SCREAMS, 3.44, 4.3)],
     "arrow_shot": [("English Longbow Shoot.wav", 1.2, 1.6), ("Scythian Recurve Shoot.wav", 0.17, 0.57),
                    ("Scythian Recurve Shoot.wav", 3.22, 3.62)],
     "bolt_shot": [("Crossbow Shoot.wav", 0.27, 0.67), ("Crossbow Shoot.wav", 2.41, 2.81), ("Crossbow Shoot.wav", 2.89, 3.29)],

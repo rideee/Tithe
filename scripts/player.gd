@@ -223,10 +223,12 @@ func show_hit() -> void:
 		voice("hurt")
 
 
-## Sound of the hero's voice (men only for now).
+## Sound of the hero's voice: women use the "_female" variant and stay
+## silent where there is none (war cry).
 func voice(sound: String, volume_db := -2.0) -> void:
-	if not _model.female:
-		Sound.play_at(sound, _visual.global_position + Vector3.UP * 1.6, volume_db)
+	if _model.female:
+		sound += "_female"
+	Sound.play_at(sound, _visual.global_position + Vector3.UP * 1.6, volume_db)
 
 
 func visual_position() -> Vector3:
