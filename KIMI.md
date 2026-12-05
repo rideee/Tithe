@@ -1,0 +1,47 @@
+# Tithe: working notes for Kimi
+
+This is Kimi's counterpart of [CLAUDE.md](CLAUDE.md) — session notes, working state and everything worth carrying over between sessions. **Read this file at the start of work in this repo and update it after every meaningful change.**
+
+CLAUDE.md is maintained by Claude and stays untouched. Both files describe the same project; when they disagree, trust the newer one and reconcile.
+
+## Must-read files
+
+- [CLAUDE.md](CLAUDE.md) — authoritative code map, working rules, known gaps, testing instructions. Claude keeps it current; read it before touching code.
+- [docs/projekt-gry.md](docs/projekt-gry.md) — full game design **in Polish, with plot spoilers** (both endings). Points marked **(P)** are proposals, not the author's decisions. Read it to understand what the game is about and where it is heading.
+- [ASSETS.md](ASSETS.md) — asset sources and licences; any new asset needs an entry here and a public-repo-safe licence (ideally CC0).
+- [README.md](README.md) — public face of the project, in Polish.
+
+## Project in one paragraph
+
+Dark 3D hack and slash inspired by Diablo 2, solo and co-op up to 4 players, Godot 4.7.2, GDScript, Forward+. Version `0.1.0-dev30`. Public repository — no private data anywhere. Scenes are built mostly in code; `scenes/main.tscn` only boots `main.gd`. Autoloads: Settings, Lang, Net, Save, Sound.
+
+## Working rules (from CLAUDE.md, apply to me too)
+
+- Talk to the author in **Polish**; code, comments, commits and this file in **English**; the game design stays in Polish.
+- The author (Michał) has little Godot experience: the agent writes code and scenes, the author decides and playtests.
+- Commit and push finished, tested changes without asking. **Release only with explicit consent** — offer a test build first.
+- Ask before downloading anything (name, source, size). Assets: CC0-class licence + `ASSETS.md` entry.
+- Every UI text goes into both `lang/en.txt` and `lang/pl.txt`. New items/affixes: entry in `items.gd` plus texts in both files.
+- Protocol change → raise `config/version` in `project.godot`.
+- Solo is a local host (one code path); the host decides hits, enemies, life; clients send `Net.send_request`, host answers `Net.send_event`. Validate request argument types (`is bool`, not `== true`).
+- Map layout must use the given RNG or players see different maps.
+- After visual changes look at screenshots (`tests/net_test.tscn` roles; `tests/run_net_test.sh` runs headless suite, needs `GODOT=/path/to/godot_console.exe`).
+- Dev tools (`dev_tools.gd`, unlocked via chat `/` + code) are temporary — remove before the finished game.
+
+## Status as of 2026-12-05
+
+Steps 1–4 done or in playtest (see the table in CLAUDE.md). **Step 5 in progress:** random maps, camp, merchant.
+
+- Done in step 5: seeded forest (`forest_map.gd` layout + `scenery.gd` look, enemy packs in `combat.gd`), fenced village with people (`village.gd`, `World.camp_area` safe zone), trade (`shop.gd`), talks (`dialogs.gd`).
+- Next: **a small monastery from village modules at the end of the forest path** (cell kind `end` in `forest_map.gd`), then the tax collector as a temporary boss (step 6). Elder and huntress hint at the first quests.
+- Known gaps (details in CLAUDE.md): 6 of 18 skills, no enemy respawn, no real pathfinding, no quests yet, no EXE export, not tested across real machines / high ping.
+
+## Kimi's session log
+
+- **2026-12-05** — First session in this repo. Surveyed the project, read CLAUDE.md/README/project.godot, mapped assets and scripts. Created this file. No code changes.
+
+## Notes to self
+
+- Update this file (and CLAUDE.md's status table only if asked or obviously stale) after each stage of work.
+- The author tests everything himself; always offer a playable build or screenshots before calling something done.
+- Tests must never touch real saves (`user://save`); use the test folder.
