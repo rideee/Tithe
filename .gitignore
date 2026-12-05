@@ -6,3 +6,4 @@
 # Buildy
 /build/
 /dist/
+__pycache__/
