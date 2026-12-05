@@ -351,7 +351,7 @@ func _draw_ability(on: CanvasItem, id: String, area: Rect2, show_usable: bool) -
 		return
 	# The stronger blow with the same weapon has a fiery tint.
 	var color := Color("9fc0ff") if attack.type == "block" else Color.WHITE
-	_draw_icon(on, ItemIcons.get_icon(worn.base), area, color if usable else Color(0.35, 0.33, 0.33), true)
+	_draw_icon(on, ItemIcons.icon_for(worn), area, color if usable else Color(0.35, 0.33, 0.33), true)
 
 
 func _draw_icon(on: CanvasItem, icon: Texture2D, area: Rect2, color: Color, slanted: bool) -> void:

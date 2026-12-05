@@ -34,4 +34,6 @@ Model własny (Kimi, Blender 5.3, skrypt `tools/make_tithe_taker.py`), CC0 1.0: 
 
 Modele własne (Kimi, Blender 5.3, skrypt `tools/make_legendaries.py`), CC0 1.0, w `assets/props`: `Widowmaker.glb` (Katańca/Widowmaker), `DeadBell.glb` (Dzwon Śmierci), `LastConfession.glb` (Ostatnia Spowiedź), `PlagueSisters.glb` (Siostry Zarazy), `PoachersPride.glb` (Duma Kłusownika), `MartyrsShield.glb` (Tarcza Męczennika) + podglądy `*_preview.png`.
 
+Własne warianty części Quaternius (Kimi, Blender 5.3, skrypt `tools/make_wearables.py`), CC0 1.0: `PenitentHood`, `ThiefsHands`, `GravediggersBoots` w wersjach `_Male`/`_Female` (`assets/characters`) oraz własny `BrokenVow.glb` (`assets/props`) + podglądy `*_preview.png`.
+
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.

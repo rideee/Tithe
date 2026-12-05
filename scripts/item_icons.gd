@@ -13,6 +13,14 @@ static func get_icon(base: String) -> Texture2D:
 	return _icons.get(base)
 
 
+## Icon of a specific item: legendaries have their own models and icons.
+static func icon_for(item: Dictionary) -> Texture2D:
+	var unique: String = item.get("unique", "")
+	if not unique.is_empty() and _icons.has(unique):
+		return _icons[unique]
+	return get_icon(item.get("base", ""))
+
+
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -21,11 +29,20 @@ func _ready() -> void:
 			await _render(base)
 			if not is_inside_tree():
 				return
+	# Every legendary gets its own icon, rendered from its own model.
+	for unique: String in Items.UNIQUES:
+		if not _icons.has(unique):
+			await _render(unique)
+			if not is_inside_tree():
+				return
 
 
 func _render(base: String) -> void:
 	var is_supply := base.begins_with("@")
-	var data: Dictionary = {"size": [1, 1], "slot": ""} if is_supply else Items.BASES[base]
+	# A key matching UNIQUES renders that legendary's own model under its name.
+	var unique := base if Items.UNIQUES.has(base) else ""
+	var base_name: String = Items.UNIQUES[unique].base if not unique.is_empty() else base
+	var data: Dictionary = {"size": [1, 1], "slot": ""} if is_supply else Items.BASES[base_name]
 	var size: Array = data.size
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(size[0], size[1]) * PIXELS_PER_CELL
@@ -34,7 +51,7 @@ func _render(base: String) -> void:
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport)
-	var model := ItemModel.supply_model(base.substr(1) + "s") if is_supply else ItemModel.create(base)
+	var model := ItemModel.supply_model(base.substr(1) + "s") if is_supply else ItemModel.create(base_name, unique)
 	viewport.add_child(model)
 	var bounds := Scenery._bounds(model)
 	var camera := Camera3D.new()

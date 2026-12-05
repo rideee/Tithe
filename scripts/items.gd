@@ -91,6 +91,14 @@ const UNIQUES := {
 	"monks_ring": {"base": "copper_ring", "quest": true, "affixes": {"life": 15, "life_regen": 2, "resource_regen": 2}},
 }
 
+## Own wearable part variants (tools/make_wearables.py): unique -> part base name,
+## the gender suffix is added. They keep their own colours (tint WHITE).
+const UNIQUE_PARTS := {
+	"penitent_hood": "PenitentHood",
+	"thiefs_hands": "ThiefsHands",
+	"gravediggers_boots": "GravediggersBoots",
+}
+
 const START := {
 	"warrior": {"weapon": "rusty_sword", "offhand": "wooden_shield", "body": "linen_shirt", "legs": "linen_trousers", "feet": "worn_shoes"},
 	"rogue": {"weapon": "kitchen_knives", "offhand": "hunting_bow", "body": "wool_tunic", "legs": "linen_trousers", "feet": "worn_shoes"},
@@ -381,11 +389,18 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 	var parts: Array = []
 	for slot: String in ["body", "legs", "hands", "feet"]:
 		var base: Dictionary = BASES[equipment[slot].base] if equipment.has(slot) else {}
+		var unique: String = equipment[slot].get("unique", "") if equipment.has(slot) else ""
+		if UNIQUE_PARTS.has(unique):
+			parts.append([UNIQUE_PARTS[unique] + ("_Female" if gender else "_Male"), Color.WHITE])
+			continue
 		parts.append([PARTS[slot][base.get("style", "Peasant")][gender], base.get("tint", BARE_TINT)])
 		if base.get("shoulders", false):
 			parts.append([PARTS.shoulders.Ranger[gender], base.tint])
 	var head: Dictionary = BASES[equipment.head.base] if equipment.has("head") and not hide_helmet else {}
-	if head.get("style", "") == "Ranger":
+	var head_unique: String = equipment.head.get("unique", "") if equipment.has("head") and not hide_helmet else ""
+	if UNIQUE_PARTS.has(head_unique):
+		parts.append([UNIQUE_PARTS[head_unique] + ("_Female" if gender else "_Male"), Color.WHITE])
+	elif head.get("style", "") == "Ranger":
 		parts.append([PARTS.head.Ranger[gender], head.tint])
 	if not head.is_empty():
 		result.cap = head.style == "cap"

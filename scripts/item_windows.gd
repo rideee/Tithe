@@ -1753,7 +1753,7 @@ func _draw_item(item: Dictionary, place: Rect2) -> void:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 700.0)
 		draw_rect(place.grow(-3), Color(1.0, 0.55, 0.12, 0.1 + 0.1 * pulse))
 		draw_style_box(UiStyle.box(Color(0, 0, 0, 0), Items.LEGENDARY_TEXT, 5, 2), place)
-	var icon := ItemIcons.get_icon(item.base)
+	var icon := ItemIcons.icon_for(item)
 	if icon:
 		var inner := place.grow(-3)
 		var factor := minf(inner.size.x / icon.get_width(), inner.size.y / icon.get_height())
