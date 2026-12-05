@@ -4,16 +4,16 @@ extends Node
 const LIBRARY := "res://assets/characters/animations.res"
 const PREFIX := "TwoHand_"
 ## Ready pose: where the right fist holds the haft, and which way the blade points.
-const GRIP := Vector3(-0.02, 0.95, 0.12)
+const GRIP := Vector3(-0.02, 1.0, 0.32)
 const BLADE := Vector3(0.12, 0.6, 0.8)
 ## One-handed attacks made two-handed. The swing keeps its timing and blade
-## angles; the fists come closer to the middle of the chest so that the left
-## hand reaches the haft.
+## angles; the right fist comes a little towards the middle of the chest. At
+## the far ends of a swing the left hand lets go (PoseModifier.LET_GO).
 const ATTACKS: Array[String] = ["Sword_Regular_A", "Sword_Regular_B", "Sword_Attack"]
 const TOWARDS_MIDDLE := 0.6
-## Part of the arm's length the fists may be away from the shoulders.
-const REACH := 0.92
 const FPS := 30.0
+## Part of the left arm's length used to hold the haft in the ready pose.
+const LEFT_REACH := 0.93
 ## Where the right elbow points: down, out and a little back from the arm.
 const ELBOW_POLE := Vector3(-0.35, -0.45, -0.1)
 const ARMS: Array[String] = ["upperarm_r", "lowerarm_r", "hand_r", "upperarm_l", "lowerarm_l", "hand_l"]
@@ -30,7 +30,6 @@ var _job := 0
 var _frame := -1
 var _results: Dictionary = {}
 var _weapon_in_hand: Transform3D
-var _off_hand: Transform3D
 
 
 func _ready() -> void:
@@ -40,7 +39,6 @@ func _ready() -> void:
 	_idle = look.get("idle", "Idle_Loop")
 	var model: Array = look.weapon_model
 	_weapon_in_hand = WeaponGrip.weapon_in_hand(model[0], model[1])
-	_off_hand = WeaponGrip.off_hand(model[0], model[1])
 	_model = CharacterModel.new()
 	add_child(_model)
 	_model.build(look)
@@ -99,7 +97,7 @@ func _process(_delta: float) -> void:
 	_pose_source(_library.get_animation(job[1]), _frame / FPS)
 	var right: Transform3D
 	if job[1] == _idle:
-		right = _weapon_frame(GRIP, BLADE) * WeaponGrip.hand_on_weapon(false, 0.0)
+		right = _within_left_reach(_weapon_frame(GRIP, BLADE) * WeaponGrip.hand_on_weapon(false, 0.0))
 	else:
 		right = _two_handed(_skeleton.get_bone_global_pose(_skeleton.find_bone("hand_r")))
 	var to_world := _skeleton.global_transform
@@ -125,6 +123,21 @@ func _bone(bone_name: String) -> Vector3:
 	return _skeleton.get_bone_global_pose(_skeleton.find_bone(bone_name)).origin
 
 
+## Right hand moved back towards the left shoulder until the left hand can
+## hold the haft too (checked for the war axe, whose hands are farthest apart).
+func _within_left_reach(right: Transform3D) -> Transform3D:
+	var shoulder := _bone("upperarm_l")
+	var arm := _bone("lowerarm_l").distance_to(shoulder) + _bone("hand_l").distance_to(_bone("lowerarm_l"))
+	var off_hand := WeaponGrip.off_hand("axe", 1.25)
+	for i in 8:
+		var left := (right * off_hand).origin
+		var too_far := left.distance_to(shoulder) - arm * LEFT_REACH
+		if too_far <= 0.0:
+			break
+		right.origin += (shoulder - left).normalized() * too_far
+	return right
+
+
 ## Weapon with its blade along `blade`, edge forward and down, held at `grip`.
 static func _weapon_frame(grip: Vector3, blade: Vector3) -> Transform3D:
 	blade = blade.normalized()
@@ -133,26 +146,14 @@ static func _weapon_frame(grip: Vector3, blade: Vector3) -> Transform3D:
 	return Transform3D(weapon, grip)
 
 
-## Right hand of a one-handed swing moved so that both fists fit on the haft:
-## the weapon keeps its angle, the fists come towards the middle and within
-## reach of both shoulders.
+## Right hand of a one-handed swing moved a little towards the middle: the
+## weapon keeps its angle.
 func _two_handed(hand: Transform3D) -> Transform3D:
 	var right_shoulder := _bone("upperarm_r")
 	var left_shoulder := _bone("upperarm_l")
 	var middle := (right_shoulder + left_shoulder) * 0.5
 	var side := (left_shoulder - right_shoulder).normalized()
-	var arm := _bone("lowerarm_r").distance_to(right_shoulder) + _bone("hand_r").distance_to(_bone("lowerarm_r"))
-	var limit := arm * REACH
-	for i in 4:
-		var offset := hand.origin - middle
-		hand.origin -= side * offset.dot(side) * TOWARDS_MIDDLE / 4.0
-		var from_right := hand.origin - right_shoulder
-		if from_right.length() > limit:
-			hand.origin = right_shoulder + from_right.normalized() * limit
-		var left := (hand * _off_hand).origin
-		var from_left := left - left_shoulder
-		if from_left.length() > limit:
-			hand.origin += left_shoulder + from_left.normalized() * limit - left
+	hand.origin -= side * (hand.origin - middle).dot(side) * TOWARDS_MIDDLE
 	return hand
 
 

@@ -24,7 +24,7 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 3. Loot, inventory, stash, saves | Works, adjusted after feedback |
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
-| Fixes after the author's playtest (dev15–dev22) | Waiting for the author's opinion |
+| Fixes after the author's playtest (dev15–dev23) | Waiting for the author's opinion |
 | Basic sounds (agreed to follow step 4) | Ask before downloading packs |
 | **5. Random maps, camp, merchant** | **Next** |
 
@@ -76,7 +76,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
 | `death_screen.gd`, `dev_tools.gd` | Death screen; testing tools |
 | `dialogs.gd` | Conversations; quests will go here |
-| `character_model.gd`, `pose_modifier.gd`, `weapon_grip.gd` | Modular person, pose corrections (cyclone arms, aiming, block). Prefer animation clips and Godot's IK modifiers over code poses. Two-handed weapons: `WeaponGrip` places the weapon in the fist from the measured shape of the hand (haft along the knuckles, edge where the knuckles face); the left hand reaches its place by `TwoBoneIK3D` + `CopyTransformModifier3D` (`_add_grip`), whose targets `PoseModifier` moves. Their arms use `TwoHand_*` clips (ready pose in the `hold` node, two-handed attacks) baked by `tools/make_poses.gd`. One-handed blades only change their angle in the fist (`CARRY_TURN`) and turn edge first (`EDGE_TURN`). Unused clips of the Quaternius packs are listed in `tools/prepare_assets.gd` sources |
+| `character_model.gd`, `pose_modifier.gd`, `weapon_grip.gd` | Modular person, pose corrections (cyclone arms, aiming, block). Prefer animation clips and Godot's IK modifiers over code poses. Two-handed weapons: `WeaponGrip` places the weapon in the fist from the measured shape of the hand (haft along the knuckles, edge where the knuckles face); the left hand reaches its place by `TwoBoneIK3D` + `CopyTransformModifier3D` (`_add_grip`), whose targets `PoseModifier` moves; it lets go where the haft swings out of reach (`LET_GO`). Their arms use `TwoHand_*` clips (ready pose in the `hold` node, two-handed attacks) baked by `tools/make_poses.gd`. One-handed blades only change their angle in the fist (`CARRY_TURN`) and turn edge first (`EDGE_TURN`). Unused clips of the Quaternius packs are listed in `tools/prepare_assets.gd` sources |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
 | `tools/prepare_assets.gd`, `tools/make_poses.gd` | Prepares assets from unpacked packs; bakes own poses and clips (run after it) |
 

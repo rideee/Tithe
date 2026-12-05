@@ -30,6 +30,9 @@ const SPIN_BLADES_TWO := {"hand_r": Vector3(-1.0, 0.1, 0.35), "hand_l": Vector3(
 ## Where the left elbow points while both hands hold a weapon: down and out,
 ## from the middle between the shoulder and the hand (turned with the chest).
 const ELBOW_POLE := Vector3(0.35, -0.45, -0.1)
+## The left hand holds the haft up to this part of the arm's length from the
+## shoulder and lets go fully at the second.
+const LET_GO := [0.98, 1.15]
 ## Fingers of the left hand copy the right hand's grip.
 const FINGERS := ["index_01", "index_02", "index_03", "middle_01", "middle_02", "middle_03", "pinky_01", "pinky_02", "pinky_03", "ring_01", "ring_02", "ring_03", "thumb_01", "thumb_02", "thumb_03"]
 
@@ -173,18 +176,26 @@ func _hold_with_both(skeleton: Skeleton3D) -> void:
 	if not _grip_target:
 		return
 	var weight := 0.0
-	if two_hands and skeleton.find_bone("upperarm_l") not in hidden_bones:
+	var right := skeleton.get_bone_global_pose(skeleton.find_bone("hand_r"))
+	var left := right * _off_hand
+	var upper := skeleton.find_bone("upperarm_l")
+	var shoulder := skeleton.get_bone_global_pose(upper).origin
+	if two_hands and upper not in hidden_bones:
 		weight = clampf((1.0 - spin_arms) * (1.0 - aim * 2.0) * (1.0 - guard * 4.0), 0.0, 1.0)
+		# Where the haft swings out of comfortable reach (the far ends of a
+		# swing), the left hand lets go and its arm moves as animated.
+		var lower := skeleton.find_bone("lowerarm_l")
+		var arm := skeleton.get_bone_rest(lower).origin.length() + skeleton.get_bone_rest(skeleton.find_bone("hand_l")).origin.length()
+		weight *= 1.0 - smoothstep(arm * LET_GO[0], arm * LET_GO[1], shoulder.distance_to(left.origin))
 	for modifier: SkeletonModifier3D in _grip_modifiers:
 		modifier.influence = weight
 	if weight <= 0.0:
 		return
-	var right := skeleton.get_bone_global_pose(skeleton.find_bone("hand_r"))
-	var left := right * _off_hand
 	var to_world := skeleton.global_transform
 	_grip_target.global_transform = to_world * Transform3D(left.basis.orthonormalized(), left.origin)
-	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_l")).origin
 	_grip_pole.global_position = to_world * ((shoulder + left.origin) * 0.5 + ELBOW_POLE.rotated(Vector3.UP, twist))
+	if weight < 0.5:
+		return
 	# Mirrored copy of the closed right fingers.
 	for finger in FINGERS:
 		var q := skeleton.get_bone_pose_rotation(skeleton.find_bone(finger + "_r"))
