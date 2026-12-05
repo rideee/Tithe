@@ -26,6 +26,9 @@ var _music: AudioStreamPlayer
 var _music_on := false
 var _last_track: AudioStream
 var _music_tween: Tween
+## Raised whenever music is started or stopped, so that timers and fades of an
+## earlier session never stop or skip the music of the next one.
+var _music_session := 0
 
 
 func _ready() -> void:
@@ -171,13 +174,29 @@ func start_music() -> void:
 	if _music_on or _tracks.is_empty():
 		return
 	_music_on = true
-	get_tree().create_timer(3.0).timeout.connect(_next_track)
+	_music_session += 1
+	if _music.playing:
+		# Still fading out after the last session: bring the same track back.
+		_fade_music(MUSIC_VOLUME)
+	else:
+		_music_later(3.0)
 
 
 func stop_music() -> void:
 	_music_on = false
+	_music_session += 1
 	if _music.playing:
-		_fade_music(-60.0).tween_callback(_music.stop)
+		var session := _music_session
+		_fade_music(-60.0).tween_callback(func() -> void:
+			if session == _music_session:
+				_music.stop())
+
+
+func _music_later(seconds: float) -> void:
+	var session := _music_session
+	get_tree().create_timer(seconds).timeout.connect(func() -> void:
+		if session == _music_session:
+			_next_track())
 
 
 func is_music_playing() -> bool:
@@ -197,7 +216,7 @@ func _next_track() -> void:
 
 func _pause_music() -> void:
 	if _music_on:
-		get_tree().create_timer(randf_range(MUSIC_PAUSE.x, MUSIC_PAUSE.y)).timeout.connect(_next_track)
+		_music_later(randf_range(MUSIC_PAUSE.x, MUSIC_PAUSE.y))
 
 
 func _fade_music(volume_db: float) -> Tween:

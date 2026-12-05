@@ -12,6 +12,7 @@ Dark 3D hack and slash inspired by Diablo 2, co-op for up to 4, Godot 4.7.2. Als
 - **Release only with explicit consent.** Offer a build for testing first.
 - Ask before downloading anything, naming file, source and size. Assets need a licence that allows a public repository (ideally CC0) and an entry in [ASSETS.md](ASSETS.md).
 - The repository is public: no private data.
+- **Kimi (another model) also works on this project** and keeps its notes in [KIMI.md](KIMI.md). Read it at the start of work to know what it did or is doing; pull before starting and avoid overwriting its changes.
 
 ## Status (2026-12-05)
 

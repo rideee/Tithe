@@ -314,8 +314,9 @@ func _combat() -> void:
 	await _wait(2.0)
 	Input.action_release("attack_secondary")
 	_check(player.resource < 90.0, "bow uses focus (%.0f)" % player.resource)
+	var focus_before := player.resource
 	await _wait(3.0)
-	_check(player.resource > 90.0, "focus comes back")
+	_check(player.resource > focus_before + 8.0, "focus comes back")
 
 	combat.spawn_enemy("crossbowman", Vector3(0, 0.1, -20))
 	life = player.life

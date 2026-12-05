@@ -4,6 +4,8 @@ extends Control
 
 const FONT_SIZE := 17
 const CLICK_REACH := 4.5
+## Names of people and usable things are shown this far from the hero.
+const NAME_RANGE := 28.0
 
 var world: World
 var windows: ItemWindows
@@ -139,11 +141,16 @@ func _draw() -> void:
 	var player := world.local_player()
 	if player == null or player.downed or windows.is_open():
 		return
+	# Names of people and things that can be used stay visible; the one in reach is brighter.
 	var target := world.nearest_interactable(player.global_position)
-	# Portals already carry the name of their owner.
-	if not target.is_empty() and target.kind != "portal" and not world.camera.is_position_behind(target.pos):
-		var text := Lang.t("interact." + target.kind)
-		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var pos := world.camera.unproject_position(target.pos + Vector3.UP * target.height) - Vector2(width / 2.0, 0)
-		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color.BLACK)
-		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("e8d9b0"))
+	for thing: Dictionary in world.interactables:
+		# Portals already carry the name of their owner.
+		if thing.kind == "portal" or thing.pos.distance_to(player.global_position) > NAME_RANGE 				or world.camera.is_position_behind(thing.pos):
+			continue
+		var near: bool = thing == target
+		var text := Lang.t("interact." + thing.kind)
+		var size := 17 if near else 15
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var pos := world.camera.unproject_position(thing.pos + Vector3.UP * thing.height) - Vector2(width / 2.0, 0)
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.9 if near else 0.7))
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("f4e6bc") if near else Color(0.85, 0.79, 0.64, 0.8))
