@@ -38,10 +38,11 @@ Steps 1–4 done or in playtest (see the table in CLAUDE.md). **Step 5 in progre
 
 ## Kimi's session log
 
-- **2026-12-05** — First session in this repo. Surveyed the project, read CLAUDE.md/README/project.godot, mapped assets and scripts. Created this file. No code changes.
+- **2026-12-05** — First session in this repo. Surveyed the project, read CLAUDE.md/README/project.godot, mapped assets and scripts. Created this file. Installed local portable Blender 5.3.0 (headless verified). No code changes.
 
 ## Notes to self
 
+- Blender 5.3.0 portable is installed locally at `tools/blender/blender-5.3.0-windows-x64/blender.exe` (folder git-ignored). Headless use verified: `blender.exe -b --factory-startup -P script.py` runs Python scripts and exports GLB fine. Useful for own legendary weapon models and the new fire explosion animation (author's "later" list).
 - Update this file (and CLAUDE.md's status table only if asked or obviously stale) after each stage of work.
 - The author tests everything himself; always offer a playable build or screenshots before calling something done.
 - Tests must never touch real saves (`user://save`); use the test folder.

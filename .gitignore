@@ -7,3 +7,6 @@
 /build/
 /dist/
 __pycache__/
+
+# Local portable Blender (not a project asset)
+/tools/blender/
