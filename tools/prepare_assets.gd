@@ -37,7 +37,7 @@ const PHOTO_TEXTURES: Array[String] = ["Ground037", "Ground106", "Rock030", "Bar
 const SATURATION := {NATURE: 0.4, PROPS: 0.5, CHARACTERS: 0.65}
 const CLIPS := {
 	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack", "Punch_Jab", "Punch_Cross"],
-	"UAL2_Standard.glb": ["Sword_Regular_A", "Sword_Regular_B", "Idle_Rail_Loop"],
+	"UAL2_Standard.glb": ["Sword_Regular_A", "Sword_Regular_B"],
 }
 
 ## The brown outfit suits the game better than the default green one.
@@ -108,7 +108,14 @@ func _build_animations(source: String) -> void:
 					else Animation.LOOP_NONE
 			library.add_animation(clip, animation)
 		scene.free()
-	ResourceSaver.save(library, CHARACTERS.path_join("animations.res"), ResourceSaver.FLAG_COMPRESS)
+	# Poses made by tools/make_poses.gd stay.
+	var old_path := CHARACTERS.path_join("animations.res")
+	if ResourceLoader.exists(old_path):
+		var old: AnimationLibrary = load(old_path)
+		for clip in old.get_animation_list():
+			if clip.begins_with("TwoHand_"):
+				library.add_animation(clip, old.get_animation(clip))
+	ResourceSaver.save(library, old_path, ResourceSaver.FLAG_COMPRESS)
 	print("animations: ", library.get_animation_list())
 
 

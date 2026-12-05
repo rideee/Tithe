@@ -33,11 +33,9 @@ const BLADE_LEAN := 0.45
 ## One-handed swords and axes: angle of the blade in the fist while carried
 ## (standing, running); attacks use the angle of the animations (PI / 2).
 const CARRY_TURN := 0.8
-## The same for two-handed weapons, whose attacks lean the blade forward.
-const TWO_HAND_CARRY_TURN := 0.8
-const TWO_HAND_ATTACK_TURN := PI / 2 + BLADE_LEAN
-## Swords turn round their own axis so the edge, not the flat, leads a cut.
-const EDGE_TURN := PI / 2
+## Swords and axes turn round their own axis so the edge, not the flat,
+## leads a cut: the axe head faces the way the knuckles do.
+const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
 const SHIELD_ROTATION := Vector3(0, PI, 0)
 ## Helmet position on the head bone: male, female (whose eyes sit higher).
 const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
@@ -59,10 +57,8 @@ var _ranged_weapon: Node3D
 var _flash_material: StandardMaterial3D
 var _aim_tween: Tween
 var _blade_tween: Tween
-## Swords and axes that change their angle in the fist, and the two angles.
+## One-handed swords and axes, which change their angle in the fist.
 var _carried_blades: Array[Node3D] = []
-var _attack_turn := PI / 2
-var _carry_turn := CARRY_TURN
 var _run := 0.0
 var _legs_yaw := 0.0
 var _rolling := 0.0
@@ -152,7 +148,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	var swinging := _facing_left > 0.0 or _spin_left > 0.0 or _rolling > 0.0
 	_pose.carry = move_toward(_pose.carry, 0.0 if swinging else 1.0, delta * (12.0 if swinging else 5.0))
 	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
-		var turn := lerpf(_attack_turn, _carry_turn, _pose.carry)
+		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
 		for weapon in _carried_blades:
 			weapon.rotation.x = turn
 		_pose.weapon_turn = turn
@@ -212,6 +208,10 @@ func attack(type: String, windup: float, slow := false) -> void:
 	var impact: float = clip[1]
 	var pace := minf(impact / windup, MAX_CLIP_SPEED)
 	_action.animation = clip[0]
+	# Two-handed weapons swing the same way with both fists on the haft
+	# (clips made by tools/make_poses.gd).
+	if _pose.two_hands and ANIMATIONS.has_animation("TwoHand_" + clip[0]):
+		_action.animation = "TwoHand_" + clip[0]
 	# Legs keep running during an attack; standing attackers use the whole body.
 	_action_shot.filter_enabled = _run > 0.3
 	_tree["parameters/action_seek/seek_request"] = maxf(impact - windup * pace, 0.0)
@@ -476,14 +476,16 @@ func _add_worn_weapons(look: Dictionary) -> void:
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
 		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
-		_pose.two_hands = look.get("two_handed", false)
-		if model[0] in ["sword", "axe"]:
+		_pose.two_hands = look.get("two_handed", false) and model[0] in WeaponGrip.HEIGHTS
+		if _pose.two_hands:
+			# Held by the shape of both fists; the left hand follows by IK.
+			var in_hand := WeaponGrip.weapon_in_hand(model[0], model[1])
+			_melee_weapons[0].transform = in_hand
+			_pose.weapon_turn = atan2(in_hand.basis.y.z, in_hand.basis.y.y)
+			_add_grip(WeaponGrip.off_hand(model[0], model[1]))
+		elif model[0] in EDGE_TURN:
 			_carried_blades.append(_melee_weapons[0])
-			# Two-handed attacks lean the blade forward so it stays clear of the head.
-			_attack_turn = TWO_HAND_ATTACK_TURN if _pose.two_hands else PI / 2
-			_carry_turn = TWO_HAND_CARRY_TURN if _pose.two_hands else CARRY_TURN
-		if model[0] == "sword":
-			_turn_edge(_melee_weapons[0])
+			_turn_edge(_melee_weapons[0], model[0])
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3))
 	if look.has("offhand_model"):
@@ -493,8 +495,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 		if model[0] in ["sword", "axe"]:
 			# A second weapon for the warrior.
 			_carried_blades.append(offhand)
-			if model[0] == "sword":
-				_turn_edge(offhand)
+			_turn_edge(offhand, model[0])
 			_melee_weapons.append(offhand)
 			_pose.dual = true
 		elif model[0] == "bow":
@@ -507,10 +508,44 @@ func _add_worn_weapons(look: Dictionary) -> void:
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.
-func _turn_edge(weapon: Node3D) -> void:
+func _turn_edge(weapon: Node3D, kind: String) -> void:
 	for part in weapon.get_children():
 		if part is Node3D:
-			part.rotate_y(EDGE_TURN)
+			part.rotate_y(EDGE_TURN[kind])
+
+
+## Left hand on the haft of a two-handed weapon, solved by Godot's IK
+## modifiers: TwoBoneIK3D brings the wrist to the target, CopyTransformModifier3D
+## turns the hand like the target. PoseModifier moves both markers every frame.
+func _add_grip(off_hand: Transform3D) -> void:
+	var target := Marker3D.new()
+	target.name = "GripTarget"
+	target.top_level = true
+	var pole := Marker3D.new()
+	pole.name = "GripPole"
+	pole.top_level = true
+	_skeleton.add_child(target)
+	_skeleton.add_child(pole)
+	var reach := TwoBoneIK3D.new()
+	reach.setting_count = 1
+	reach.set_root_bone_name(0, "upperarm_l")
+	reach.set_middle_bone_name(0, "lowerarm_l")
+	reach.set_end_bone_name(0, "hand_l")
+	reach.set_target_node(0, NodePath("../GripTarget"))
+	reach.set_pole_node(0, NodePath("../GripPole"))
+	_skeleton.add_child(reach)
+	var turn := CopyTransformModifier3D.new()
+	turn.setting_count = 1
+	turn.set_apply_bone_name(0, "hand_l")
+	turn.set_reference_type(0, BoneConstraint3D.REFERENCE_TYPE_NODE)
+	turn.set_reference_node(0, NodePath("../GripTarget"))
+	turn.set_copy_position(0, false)
+	turn.set_copy_rotation(0, true)
+	turn.set_copy_scale(0, false)
+	turn.set_relative(0, false)
+	turn.set_additive(0, false)
+	_skeleton.add_child(turn)
+	_pose.grip(off_hand, target, pole, [reach, turn])
 
 
 func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:
@@ -534,17 +569,13 @@ func _build_animation_tree(idle: String) -> void:
 	graph.connect_node("locomotion", 0, "idle")
 	graph.connect_node("locomotion", 1, "jog_speed")
 
-	# Arms of a person holding a rail with both fists in front of the belly:
-	# the ready pose for two-handed weapons, laid over the arms and the upper
-	# spine, so the running chest does not swing the weapon.
-	graph.add_node("hold_pose", _clip("Idle_Rail_Loop"))
+	# Ready pose of two-handed weapons (made by tools/make_poses.gd), laid
+	# over the arms only: the body still stands, runs and turns as animated.
+	graph.add_node("hold_pose", _clip("TwoHand_Ready"))
 	var hold := AnimationNodeBlend2.new()
 	hold.filter_enabled = true
-	# Fingers stay closed as in the other animations: the rail pose opens them.
-	for bone_name in ["spine_02", "spine_03"]:
-		hold.set_filter_path(NodePath("Skeleton3D:" + bone_name), true)
 	for side in ["_l", "_r"]:
-		for bone_name in ["clavicle", "upperarm", "lowerarm", "hand"]:
+		for bone_name in ["upperarm", "lowerarm", "hand"]:
 			hold.set_filter_path(NodePath("Skeleton3D:" + bone_name + side), true)
 	graph.add_node("hold", hold)
 	graph.connect_node("hold", 0, "locomotion")
