@@ -38,7 +38,7 @@ STEEL = material("BluedSteel", (0.10, 0.115, 0.15), metallic=0.9, roughness=0.38
 EDGE = material("HonedEdge", (0.55, 0.58, 0.62), metallic=1.0, roughness=0.25)
 GOLD = material("TitheGold", (0.83, 0.55, 0.18), metallic=1.0, roughness=0.32)
 DARK_GOLD = material("OldGilding", (0.45, 0.30, 0.10), metallic=1.0, roughness=0.45)
-LEATHER = material("OxbloodLeather", (0.10, 0.035, 0.03), roughness=0.85)
+LEATHER = material("OxbloodLeather", (0.045, 0.016, 0.013), roughness=0.85)
 GLOW = material("SlotGlow", (1.0, 0.62, 0.15), emission=2.5)
 
 
@@ -114,10 +114,11 @@ for poly in blade.data.polygons:
 for side in (1, -1):
     box("SlotGlow", (0, side * 0.0052, 0.40), (0.007, 0.0015, 0.66), GLOW)
 
-# Gold coins half-swallowed by the blade, along the fuller.
+# Gold coins half-swallowed by the blade, along the fuller. They pierce the
+# blade and protrude a few millimetres on both faces, like riveted tribute.
 for i, z in enumerate((0.17, 0.29, 0.41, 0.53, 0.65)):
     coin = cylinder("BladeCoin%d" % i, (random.uniform(-0.004, 0.004), 0, z),
-                    0.0175, 0.0042, GOLD, vertices=20,
+                    0.019, 0.030, GOLD, vertices=20,
                     rotation=(math.radians(90), 0, random.uniform(-0.25, 0.25)))
     coin.rotation_euler.x = math.radians(90 + random.uniform(-12, 12))
 

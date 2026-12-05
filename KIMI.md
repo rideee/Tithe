@@ -39,6 +39,7 @@ Steps 1–4 done or in playtest (see the table in CLAUDE.md). **Step 5 in progre
 ## Kimi's session log
 
 - **2026-12-05** — First session in this repo. Surveyed the project, read CLAUDE.md/README/project.godot, mapped assets and scripts. Created this file. Installed local portable Blender 5.3.0 (headless verified). No code changes.
+- **2026-12-05 (później)** — Modelled **Tithe Taker** (`assets/props/TitheTaker.glb` + `TitheTaker_preview.png`, generator `tools/make_tithe_taker.py`): blued-steel broad sword with a coin-slot fuller, five gold coins riveted through the blade, gilded grasping-claw crossguard, oxblood grip, tithe-coin pommel, glowing slot line (wave power). Grip at origin, blade +Y, ~1.2 m, matches WeaponMesh conventions. **Not wired into the game yet** — WeaponMesh still uses the pack bronze sword for all swords; integration needs the author's go-ahead.
 
 ## Notes to self
 
