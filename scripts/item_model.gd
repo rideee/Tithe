@@ -7,10 +7,10 @@ const SUPPLY_LAYER := 2
 const CAP_RADII := Vector3(0.116, 0.132, 0.14)
 
 
-static func create(base_name: String) -> Node3D:
+static func create(base_name: String, unique := "") -> Node3D:
 	var base: Dictionary = Items.BASES[base_name]
 	if base.has("model"):
-		return WeaponMesh.create(base.model[0], base.model[1], base.model[2])
+		return WeaponMesh.create(base.model[0], base.model[1], base.model[2], not unique.is_empty(), unique)
 	if base.get("style", "") == "cap":
 		return cap(base.tint)
 	if base.has("style"):
@@ -44,7 +44,7 @@ static func on_ground(item: Dictionary) -> Node3D:
 	var base: Dictionary = Items.BASES[item.base]
 	var model: Node3D
 	if base.has("model"):
-		model = create(item.base)
+		model = create(item.base, item.get("unique", ""))
 		model.rotation = Vector3(PI / 2, randf() * TAU, 0)
 		model.position.y = 0.04
 	else:

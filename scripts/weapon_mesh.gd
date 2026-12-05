@@ -13,14 +13,40 @@ const MODELS := {
 	"axe": ["Axe_Bronze", 1.05, Vector3(-0.015, 0.27, 0)],
 	"shield": ["Shield_Wooden", 1.0, Vector3.ZERO],
 }
+## Own legendary models (tools/make_tithe_taker.py, tools/make_legendaries.py):
+## unique -> [file in assets/props, the base size they were modelled for].
+## They keep their own colours and glow; only the faint legendary rim is added.
+const UNIQUE_MODELS := {
+	"tithe_taker": ["TitheTaker", 1.05],
+	"widowmaker": ["Widowmaker", 1.25],
+	"dead_bell": ["DeadBell", 1.3],
+	"last_confession": ["LastConfession", 1.15],
+	"plague_sisters": ["PlagueSisters", 1.0],
+	"poachers_pride": ["PoachersPride", 1.2],
+	"martyrs_shield": ["MartyrsShield", 1.0],
+}
 
 ## [original material, tint] -> material
 static var _tinted: Dictionary = {}
 
 
-## Legendary weapons keep their colour, glow faintly and shed sparks; own models come later.
-static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:
+## Legendary weapons keep their colour, glow faintly and shed sparks.
+## Uniques with an entry in UNIQUE_MODELS use their own model instead of the pack one.
+static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := false, unique := "") -> Node3D:
 	var root := Node3D.new()
+	if UNIQUE_MODELS.has(unique):
+		var entry: Array = UNIQUE_MODELS[unique]
+		var model: Node3D = (load("res://assets/props/%s.glb" % entry[0]) as PackedScene).instantiate()
+		model.scale = Vector3.ONE * size / float(entry[1])
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				var original: BaseMaterial3D = mesh.mesh.surface_get_material(surface)
+				if original.emission_enabled:
+					continue  # The model's own glow (slot line, gems, halo) stays.
+				mesh.set_surface_override_material(surface, _material(original, Color.WHITE, true))
+		root.add_child(model)
+		_add_embers(root, kind, size)
+		return root
 	if MODELS.has(kind):
 		var entry: Array = MODELS[kind]
 		var model: Node3D = (load("res://assets/props/%s.gltf" % entry[0]) as PackedScene).instantiate()

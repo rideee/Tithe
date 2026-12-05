@@ -394,9 +394,11 @@ static func look(hero: String, equipment: Dictionary, hide_helmet := false) -> D
 	for slot: String in ["weapon", "offhand"]:
 		if equipment.has(slot) and (slot == "weapon" or not equipment.has("weapon") or not two_handed(equipment.weapon)):
 			var model: Array = BASES[equipment[slot].base].model.duplicate()
-			# A fourth entry marks a legendary weapon, which glows.
+			# A fourth entry marks a legendary weapon, which glows; a fifth names
+			# the unique, so it can carry its own model (WeaponMesh.UNIQUE_MODELS).
 			if equipment[slot].rarity == Rarity.UNIQUE:
 				model.append(true)
+				model.append(equipment[slot].unique)
 			result[slot + "_model"] = model
 	if equipment.has("weapon") and two_handed(equipment.weapon):
 		result.two_handed = true

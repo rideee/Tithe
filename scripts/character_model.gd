@@ -488,7 +488,8 @@ func _add_worn_weapons(look: Dictionary) -> void:
 	_pose.weapon_turn = PI / 2
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
-		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
+		var unique: String = model[4] if model.size() > 4 else ""
+		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3, unique)]
 		_pose.two_hands = look.get("two_handed", false) and model[0] in WeaponGrip.HEIGHTS
 		if _pose.two_hands:
 			# Held by the shape of both fists; the left hand follows by IK.
@@ -500,11 +501,11 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			_carried_blades.append(_melee_weapons[0])
 			_turn_edge(_melee_weapons[0], model[0])
 		if model[0] == "dagger":
-			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3))
+			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3, unique))
 	if look.has("offhand_model"):
 		var model: Array = look.offhand_model
 		var in_hand: bool = model[0] != "shield"
-		var offhand := _hold("hand_l" if in_hand else "lowerarm_l", model[0], model[1], model[2], model.size() > 3)
+		var offhand := _hold("hand_l" if in_hand else "lowerarm_l", model[0], model[1], model[2], model.size() > 3, model[4] if model.size() > 4 else "")
 		if model[0] in ["sword", "axe"]:
 			# A second weapon for the warrior.
 			_carried_blades.append(offhand)
@@ -561,11 +562,11 @@ func _add_grip(off_hand: Transform3D) -> void:
 	_pose.grip(off_hand, target, pole, [reach, turn])
 
 
-func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE, legendary := false) -> Node3D:
+func _hold(bone: String, kind: String, size := 1.0, tint := Color.WHITE, legendary := false, unique := "") -> Node3D:
 	var attachment := BoneAttachment3D.new()
 	attachment.bone_name = bone
 	_skeleton.add_child(attachment)
-	var weapon := WeaponMesh.create(kind, size, tint, legendary)
+	var weapon := WeaponMesh.create(kind, size, tint, legendary, unique)
 	weapon.position = Vector3(0, 0.08, 0.0)
 	weapon.rotation.x = PI / 2
 	attachment.add_child(weapon)

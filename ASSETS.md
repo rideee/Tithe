@@ -32,4 +32,6 @@ Pobrano 2026-12-03. Tekstury modeli zmniejszono do 1024 px i odbarwiono, a z ani
 
 Model własny (Kimi, Blender 5.3, skrypt `tools/make_tithe_taker.py`), CC0 1.0: `assets/props/TitheTaker.glb` — legendarny miecz „Poborca Dziesięciny"; podgląd `assets/props/TitheTaker_preview.png`.
 
+Modele własne (Kimi, Blender 5.3, skrypt `tools/make_legendaries.py`), CC0 1.0, w `assets/props`: `Widowmaker.glb` (Katańca/Widowmaker), `DeadBell.glb` (Dzwon Śmierci), `LastConfession.glb` (Ostatnia Spowiedź), `PlagueSisters.glb` (Siostry Zarazy), `PoachersPride.glb` (Duma Kłusownika), `MartyrsShield.glb` (Tarcza Męczennika) + podglądy `*_preview.png`.
+
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.
