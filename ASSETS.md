@@ -15,8 +15,11 @@
 | Fire Crackling | AntumDeluge | CC0 1.0 | https://opengameart.org/content/fire-crackling | `assets/sounds/campfire.ogg` |
 | Forest Ambience | (Ludum Dare 29) | CC0 1.0 | https://opengameart.org/content/forest-ambience | `assets/sounds/forest.mp3` |
 | Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*`, `war_cry` |
+| Dark Forest Theme (muzyka) | cynicmusic | CC0 1.0 | https://opengameart.org/content/dark-forest-theme | `assets/music/dark_forest.mp3` |
+| Lament for a Warrior's Soul, Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul, https://opengameart.org/content/medieval-exploration | `assets/music/lament.mp3`, `exploration.mp3` |
+| Cathedral in the forest (muzyka) | congusbongus | CC0 1.0 | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | `assets/music/cathedral.ogg` |
 | Alegreya, Alegreya SC | Juan Pablo del Peral, Huerta Tipográfica | SIL OFL 1.1 (`assets/fonts/OFL.txt`) | https://github.com/google/fonts | `assets/fonts` |
 
 Pobrano 2026-12-03. Tekstury modeli zmniejszono do 1024 px i odbarwiono, a z animacji wybrano potrzebne klipy. Pliki przygotowuje `tools/prepare_assets.gd`.
 
-Dźwięki pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.
+Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.

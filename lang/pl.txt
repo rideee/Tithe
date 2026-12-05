@@ -373,6 +373,7 @@ options.volume_master = Głośność: całość
 options.volume_effects = Głośność: efekty
 options.volume_ambience = Głośność: otoczenie
 options.volume_interface = Głośność: interfejs
+options.volume_music = Głośność: muzyka
 options.view = Widok
 options.view_normal = z góry
 options.view_shoulder = przez ramię

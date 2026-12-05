@@ -40,8 +40,6 @@ const SHIELD_ROTATION := Vector3(0, PI, 0)
 ## Helmet position on the head bone: male, female (whose eyes sit higher).
 const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
 const SEVERABLE: Array[String] = ["Head", "upperarm_l", "upperarm_r"]
-## Distance run between two footsteps.
-const STRIDE := 1.45
 
 ## Meshes cut out of larger ones, shared by all characters.
 static var _cut_cache: Dictionary = {}
@@ -49,9 +47,8 @@ static var _tint_cache: Dictionary = {}
 
 ## Voice sounds are men's voices only (see Sound); women stay silent for now.
 var female := false
-## Loudness of the footsteps; enemies are quieter than heroes.
+## Loudness of the roll; enemies are quieter than heroes.
 var step_volume := -10.0
-var _stride := 0.0
 var _rig: Node3D
 var _skeleton: Skeleton3D
 var _pose: PoseModifier
@@ -140,11 +137,6 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 		_tree["parameters/roll_shot/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
 		Sound.play_at("roll", global_position, step_volume + 4.0)
 	_rolling = maxf(_rolling - delta, 0.0)
-	if _rolling <= 0.0 and speed > 0.5:
-		_stride += moved.length()
-		if _stride >= STRIDE:
-			_stride = 0.0
-			Sound.play_at("step", global_position, step_volume, 0.12)
 
 	# Angle between where the hero looks and where the hero goes.
 	var angle := 0.0

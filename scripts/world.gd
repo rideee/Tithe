@@ -216,3 +216,5 @@ func _build_map() -> void:
 	add_child(scenery)
 	scenery.build(rng, HALF_SIZE, CAMP_RADIUS)
 	Sound.loop("forest", self, -8.0)
+	Sound.start_music()
+	tree_exiting.connect(Sound.stop_music)

@@ -373,6 +373,7 @@ options.volume_master = Volume: everything
 options.volume_effects = Volume: effects
 options.volume_ambience = Volume: surroundings
 options.volume_interface = Volume: interface
+options.volume_music = Volume: music
 options.view = View
 options.view_normal = from above
 options.view_shoulder = over the shoulder

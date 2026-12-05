@@ -75,12 +75,13 @@ var minimap_dim := 0.45
 ## Tab: map drawn over the game (true) or in a window.
 var map_overlay := true
 var map_opacity := 0.75
-## Volumes 0..1: everything, effects, surroundings (fire, forest), interface.
-const VOLUMES := {"volume_master": 0.8, "volume_effects": 1.0, "volume_ambience": 0.7, "volume_interface": 0.7}
+## Volumes 0..1: everything, effects, surroundings (fire, forest), interface, music.
+const VOLUMES := {"volume_master": 0.8, "volume_effects": 1.0, "volume_ambience": 0.7, "volume_interface": 0.7, "volume_music": 0.6}
 var volume_master := 0.8
 var volume_effects := 1.0
 var volume_ambience := 0.7
 var volume_interface := 0.7
+var volume_music := 0.6
 var window_mode := 0
 var resolution := Vector2i(1600, 900)
 var quality := 2

@@ -25,10 +25,10 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | Interface rework, portals, potions, key bindings | Waiting for the author's opinion |
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
 | Fixes after the author's playtest (dev15–dev23) | Waiting for the author's opinion |
-| Basic sounds (dev24) | Waiting for the author's opinion |
+| Basic sounds and music (dev24–dev25) | Waiting for the author's opinion |
 | **5. Random maps, camp, merchant** | **Next** |
 
-Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat, steps, loot, portals and interface with a campfire and forest in the background (Esc → Sound sets four volumes), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
+Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, waves, saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat, loot, portals and interface with a campfire and forest in the background, quiet music with pauses between tracks (Esc → Sound sets five volumes; no footsteps, the author did not want them), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
 ### For step 5
 
@@ -51,7 +51,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 - Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
 - Enemies avoid single obstacles with rays, no real pathfinding.
-- Leaves, grass and wood are still stylised. No music, no EXE export.
+- Leaves, grass and wood are still stylised. No EXE export.
 - Voices (hurt, death, war cry) are men's only; women stay silent until a CC0 set of women's voices is found.
 - Client gear and supplies are not cheat-proof (accepted); the host only cuts absurd values.
 - Not tested between two computers or with high ping.
@@ -62,7 +62,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 
 | File | Role |
 |---|---|
-| `settings.gd`, `lang.gd`, `net.gd`, `save.gd`, `sound.gd` | Autoloads: settings and keys, texts, session, saved characters and stash, sounds (by name from `assets/sounds`: `hit` = `hit_1`, `hit_2`... at random; heard from the hero, turned like the camera) |
+| `settings.gd`, `lang.gd`, `net.gd`, `save.gd`, `sound.gd` | Autoloads: settings and keys, texts, session, saved characters and stash, sounds and music (by name from `assets/sounds`: `hit` = `hit_1`, `hit_2`... at random; heard from the hero, turned like the camera) |
 | `main.gd`, `main_menu.gd`, `hud.gd` | Screens |
 | `ui_style.gd` | Fonts, colours, panels and theme of the whole interface |
 | `action_bar.gd`, `item_windows.gd`, `loot_overlay.gd`, `health_overlay.gd` | Bottom bar; all windows; ground names; health bars |

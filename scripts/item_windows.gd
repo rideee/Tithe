@@ -32,7 +32,7 @@ const MENUS := {
 	"camera": ["view", "sensitivity", "", "shoulder_aim", "shoulder_tilt", "", "center_aim", "center_tilt", "", "camera", "back"],
 	"display": ["window_mode", "resolution", "", "fps_limit", "vsync", "", "quality", "render_scale", "", "back"],
 	"map": ["minimap", "minimap_opacity", "minimap_dim", "", "map_overlay", "map_opacity", "", "back"],
-	"sound": ["volume_master", "volume_effects", "volume_ambience", "volume_interface", "", "back"],
+	"sound": ["volume_master", "volume_music", "volume_effects", "volume_ambience", "volume_interface", "", "back"],
 }
 ## Sub-windows opened from the Esc menu and the option that opens each.
 const SUBMENUS := {"camera_menu": "camera", "display_menu": "display", "map_menu": "map", "sound_menu": "sound"}
@@ -45,12 +45,12 @@ const SLIDERS := {
 	"center_aim": [0.0, 0.4, 0.01], "center_tilt": [0.0, 40.0, 1.0], "render_scale": [0.5, 1.0, 0.05],
 	"minimap_opacity": [0.1, 1.0, 0.05], "minimap_dim": [0.1, 1.0, 0.05], "map_opacity": [0.1, 1.0, 0.05],
 	"fps_limit": [30.0, 240.0, 10.0], "volume_master": [0.0, 1.0, 0.05], "volume_effects": [0.0, 1.0, 0.05],
-	"volume_ambience": [0.0, 1.0, 0.05], "volume_interface": [0.0, 1.0, 0.05],
+	"volume_ambience": [0.0, 1.0, 0.05], "volume_interface": [0.0, 1.0, 0.05], "volume_music": [0.0, 1.0, 0.05],
 }
 const DEV_SLIDER_ROW := 34
 const SLIDER_FIELDS := {"sensitivity": "mouse_sensitivity"}
 const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity",
-		"volume_master", "volume_effects", "volume_ambience", "volume_interface"]
+		"volume_master", "volume_effects", "volume_ambience", "volume_interface", "volume_music"]
 ## Options chosen with buttons side by side, and the start of their texts.
 const CHOICES := {"view": ["normal", "shoulder", "center"], "window_mode": ["window", "borderless", "centered"],
 		"quality": ["low", "medium", "high"]}

@@ -9,6 +9,7 @@ The folder holds (all CC0, see ASSETS.md):
   rpg_sound_pack/    rpg_sound_pack.zip (artisticdude, OpenGameArt)
   combat150/         150gameeffectsounds.zip (OpenGameArt)
   fire-1_0.ogg, Forest_Ambience.mp3, death pain grunts.wav (OpenGameArt)
+  music/             the music tracks named in MUSIC (OpenGameArt)
 
 Ogg and mp3 files are copied as they are. Wav files become mono 16-bit at
 22050 Hz with silence cut off, which keeps the repository small; recordings
@@ -23,6 +24,7 @@ import sys
 import wave
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "sounds"
+MUSIC_OUT = OUT.parent / "music"
 RATE = 22050
 
 # Name in the game -> files (relative to the packs folder, found by file name).
@@ -36,7 +38,6 @@ COPY = {
     "bolt_hit": ["impactWood_heavy_002.ogg", "impactWood_heavy_003.ogg"],
     "fire_blast": ["Fire Spell Impact 1_s06.wav", "Fire Spell Impact 2_s06.wav"],
     "poison": ["slime_000_48kHz_16bit_0.5s_691d3d6e_s04.wav"],
-    "step": ["footstep_grass_000.ogg", "footstep_grass_001.ogg", "footstep_grass_002.ogg", "footstep_grass_003.ogg", "footstep_grass_004.ogg"],
     "roll": ["cloth1.ogg", "cloth2.ogg", "cloth3.ogg"],
     "level_up": ["Healing Spell Impact 1_s08.wav"],
     "portal_open": ["magic1.wav"],
@@ -53,6 +54,13 @@ COPY = {
     "ui_error": ["error_004.ogg"],
     "campfire": ["fire-1_0.ogg"],
     "forest": ["Forest_Ambience.mp3"],
+}
+# Background music, copied as it is: name in the game -> file.
+MUSIC = {
+    "dark_forest": "GameMusic_ForestTheme_24_0.mp3",
+    "lament": "Lament_for_a_Warriors_Soul.mp3",
+    "cathedral": "forest_2_0.ogg",
+    "exploration": "Exploration_0.mp3",
 }
 # Single voices cut out of one recording: name -> (file, [(start, end) seconds]).
 CUT = {
@@ -141,6 +149,11 @@ def main() -> None:
             else:
                 shutil.copyfile(source, target)
             print(target.name)
+    MUSIC_OUT.mkdir(parents=True, exist_ok=True)
+    for name, file in MUSIC.items():
+        source = find(root, file)
+        shutil.copyfile(source, MUSIC_OUT / f"{name}{source.suffix}")
+        print(name + source.suffix)
     for name, (file, parts) in CUT.items():
         samples, rate = read_mono(find(root, file))
         for number, (start, end) in enumerate(parts, 1):

@@ -2,10 +2,16 @@ extends Node
 ## Sound effects and loops (autoload). Sounds are found by name in
 ## assets/sounds: "hit" means hit.ogg / hit.wav or hit_1, hit_2... of which one
 ## is picked at random. Effects in the world are heard from the local hero
-## (see `listen`), interface sounds are flat.
+## (see `listen`), interface sounds are flat. Music from assets/music plays
+## quietly, one track after another with a pause between them.
 
 const FOLDER := "res://assets/sounds"
-const BUSES := ["Effects", "Ambience", "Interface"]
+const BUSES := ["Effects", "Ambience", "Interface", "Music"]
+const MUSIC_FOLDER := "res://assets/music"
+const MUSIC_VOLUME := -10.0
+## Seconds of silence between two tracks, and of fading in and out.
+const MUSIC_PAUSE := Vector2(20.0, 60.0)
+const MUSIC_FADE := 5.0
 ## World sounds: full volume up to this distance, then fading; silent beyond MAX.
 const UNIT_SIZE := 9.0
 const MAX_DISTANCE := 45.0
@@ -15,6 +21,11 @@ const MAX_SAME := 4
 var _streams: Dictionary = {}
 var _playing: Dictionary = {}
 var _listener: AudioListener3D
+var _tracks: Array[AudioStream] = []
+var _music: AudioStreamPlayer
+var _music_on := false
+var _last_track: AudioStream
+var _music_tween: Tween
 
 
 func _ready() -> void:
@@ -32,6 +43,13 @@ func _ready() -> void:
 			if not _streams.has(name):
 				_streams[name] = []
 			_streams[name].append(load(FOLDER.path_join(file)))
+	for file in ResourceLoader.list_directory(MUSIC_FOLDER):
+		if file.get_extension() in ["ogg", "mp3"]:
+			_tracks.append(load(MUSIC_FOLDER.path_join(file)))
+	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
+	_music.finished.connect(_pause_music)
+	add_child(_music)
 	apply_volumes()
 
 
@@ -41,7 +59,7 @@ func has(sound: String) -> bool:
 
 func apply_volumes() -> void:
 	var volumes := {"Master": Settings.volume_master, "Effects": Settings.volume_effects,
-			"Ambience": Settings.volume_ambience, "Interface": Settings.volume_interface}
+			"Ambience": Settings.volume_ambience, "Interface": Settings.volume_interface, "Music": Settings.volume_music}
 	for bus_name: String in volumes:
 		var bus := AudioServer.get_bus_index(bus_name)
 		if bus >= 0:
@@ -147,6 +165,47 @@ func listen(at: Vector3, camera: Camera3D) -> void:
 	if forward.length() < 0.01:
 		forward = Vector3.FORWARD
 	_listener.global_transform = Transform3D(Basis.looking_at(forward.normalized()), at + Vector3.UP * 1.6)
+
+
+func start_music() -> void:
+	if _music_on or _tracks.is_empty():
+		return
+	_music_on = true
+	get_tree().create_timer(3.0).timeout.connect(_next_track)
+
+
+func stop_music() -> void:
+	_music_on = false
+	if _music.playing:
+		_fade_music(-60.0).tween_callback(_music.stop)
+
+
+func is_music_playing() -> bool:
+	return _music.playing
+
+
+func _next_track() -> void:
+	if not _music_on or _music.playing:
+		return
+	var choices := _tracks.filter(func(track: AudioStream) -> bool: return track != _last_track)
+	_last_track = (choices if not choices.is_empty() else _tracks).pick_random()
+	_music.stream = _last_track
+	_music.volume_db = -60.0
+	_music.play()
+	_fade_music(MUSIC_VOLUME)
+
+
+func _pause_music() -> void:
+	if _music_on:
+		get_tree().create_timer(randf_range(MUSIC_PAUSE.x, MUSIC_PAUSE.y)).timeout.connect(_next_track)
+
+
+func _fade_music(volume_db: float) -> Tween:
+	if _music_tween:
+		_music_tween.kill()
+	_music_tween = create_tween()
+	_music_tween.tween_property(_music, "volume_db", volume_db, MUSIC_FADE)
+	return _music_tween
 
 
 func stop_listening() -> void:
