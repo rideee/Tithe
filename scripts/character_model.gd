@@ -33,6 +33,9 @@ const BLADE_LEAN := 0.45
 ## One-handed swords and axes: angle of the blade in the fist while carried
 ## (standing, running); attacks use the angle of the animations (PI / 2).
 const CARRY_TURN := 0.8
+## The same for two-handed weapons, whose attacks lean the blade forward.
+const TWO_HAND_CARRY_TURN := 0.8
+const TWO_HAND_ATTACK_TURN := PI / 2 + BLADE_LEAN
 ## Swords turn round their own axis so the edge, not the flat, leads a cut.
 const EDGE_TURN := PI / 2
 const SHIELD_ROTATION := Vector3(0, PI, 0)
@@ -56,8 +59,10 @@ var _ranged_weapon: Node3D
 var _flash_material: StandardMaterial3D
 var _aim_tween: Tween
 var _blade_tween: Tween
-## One-handed swords and axes that change their angle in the fist.
+## Swords and axes that change their angle in the fist, and the two angles.
 var _carried_blades: Array[Node3D] = []
+var _attack_turn := PI / 2
+var _carry_turn := CARRY_TURN
 var _run := 0.0
 var _legs_yaw := 0.0
 var _rolling := 0.0
@@ -147,7 +152,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	var swinging := _facing_left > 0.0 or _spin_left > 0.0 or _rolling > 0.0
 	_pose.carry = move_toward(_pose.carry, 0.0 if swinging else 1.0, delta * (12.0 if swinging else 5.0))
 	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
-		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
+		var turn := lerpf(_attack_turn, _carry_turn, _pose.carry)
 		for weapon in _carried_blades:
 			weapon.rotation.x = turn
 		_pose.weapon_turn = turn
@@ -162,6 +167,8 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_pose.twist = lerpf(_pose.twist, chest, minf(delta * (40.0 if _facing_left > 0.0 else 12.0), 1.0))
 	_pose.head_twist = lerpf(_pose.head_twist, clampf(wanted - chest, -HEAD_LIMIT, HEAD_LIMIT), minf(delta * 12.0, 1.0))
 	_tree["parameters/locomotion/blend_amount"] = _run
+	# Two-handed weapons: the arms keep the ready pose while standing and running.
+	_tree["parameters/hold/blend_amount"] = _pose.carry if _pose.two_hands else 0.0
 	var pace := maxf(speed / RUN_SPEED, 0.4) * 1.15
 	_tree["parameters/jog_speed/scale"] = -pace if _backwards else pace
 
@@ -471,12 +478,10 @@ func _add_worn_weapons(look: Dictionary) -> void:
 		_melee_weapons = [_hold("hand_r", model[0], model[1], model[2], model.size() > 3)]
 		_pose.two_hands = look.get("two_handed", false)
 		if model[0] in ["sword", "axe"]:
-			if _pose.two_hands:
-				# Leaning forward the blade stays clear of the head.
-				_melee_weapons[0].rotation.x = PI / 2 + BLADE_LEAN
-				_pose.weapon_turn = PI / 2 + BLADE_LEAN
-			else:
-				_carried_blades.append(_melee_weapons[0])
+			_carried_blades.append(_melee_weapons[0])
+			# Two-handed attacks lean the blade forward so it stays clear of the head.
+			_attack_turn = TWO_HAND_ATTACK_TURN if _pose.two_hands else PI / 2
+			_carry_turn = TWO_HAND_CARRY_TURN if _pose.two_hands else CARRY_TURN
 		if model[0] == "sword":
 			_turn_edge(_melee_weapons[0])
 		if model[0] == "dagger":
@@ -529,6 +534,22 @@ func _build_animation_tree(idle: String) -> void:
 	graph.connect_node("locomotion", 0, "idle")
 	graph.connect_node("locomotion", 1, "jog_speed")
 
+	# Arms of a person holding a rail with both fists in front of the belly:
+	# the ready pose for two-handed weapons, laid over the arms and the upper
+	# spine, so the running chest does not swing the weapon.
+	graph.add_node("hold_pose", _clip("Idle_Rail_Loop"))
+	var hold := AnimationNodeBlend2.new()
+	hold.filter_enabled = true
+	# Fingers stay closed as in the other animations: the rail pose opens them.
+	for bone_name in ["spine_02", "spine_03"]:
+		hold.set_filter_path(NodePath("Skeleton3D:" + bone_name), true)
+	for side in ["_l", "_r"]:
+		for bone_name in ["clavicle", "upperarm", "lowerarm", "hand"]:
+			hold.set_filter_path(NodePath("Skeleton3D:" + bone_name + side), true)
+	graph.add_node("hold", hold)
+	graph.connect_node("hold", 0, "locomotion")
+	graph.connect_node("hold", 1, "hold_pose")
+
 	_action = _clip("Sword_Regular_A")
 	graph.add_node("action", _action)
 	graph.add_node("action_seek", AnimationNodeTimeSeek.new())
@@ -541,7 +562,7 @@ func _build_animation_tree(idle: String) -> void:
 	for bone_name in _bone_family("spine_01"):
 		_action_shot.set_filter_path(NodePath("Skeleton3D:" + bone_name), true)
 	graph.add_node("action_shot", _action_shot)
-	graph.connect_node("action_shot", 0, "locomotion")
+	graph.connect_node("action_shot", 0, "hold")
 	graph.connect_node("action_shot", 1, "action_speed")
 
 	graph.add_node("roll", _clip("Roll"))

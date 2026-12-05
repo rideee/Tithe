@@ -27,11 +27,7 @@ const SPIN_TWO := {
 ## Where the blades point in the cyclone: outwards, a little ahead.
 const SPIN_BLADES_ONE := {"hand_r": Vector3(-0.9, 0.1, 0.45)}
 const SPIN_BLADES_TWO := {"hand_r": Vector3(-1.0, 0.1, 0.35), "hand_l": Vector3(1.0, 0.1, 0.35)}
-## Two-handed weapon held ready: the grip in front of the belly (from the chest
-## bone), the blade up and ahead, both arms reaching for it.
-const TWO_HAND_GRIP := Vector3(-0.04, -0.32, 0.4)
-const TWO_HAND_BLADE := Vector3(0.12, 0.8, 0.58)
-## Way the elbows bend in that grip: down and out.
+## Way an elbow bends when the animation gives no clear bend: down and out.
 const ELBOW_POLE := Vector3(0.6, -1.0, -0.2)
 ## Palm centre (where the haft goes) from the wrist, along the hand.
 const PALM := 0.08
@@ -162,19 +158,10 @@ static func _blend(from: Basis, to: Basis, weight: float) -> Basis:
 	return Basis(turn).scaled(scale)
 
 
-## Both hands on a two-handed weapon. While carried, the right hand brings the
-## grip in front of the belly; the left hand always holds the haft above it.
+## Both hands on a two-handed weapon: the right hand holds it as animated
+## (the ready pose comes from the animation tree), the left hand closes on the haft.
 func _hold_with_both(skeleton: Skeleton3D) -> void:
 	var hand_r := skeleton.find_bone("hand_r")
-	if carry > 0.01:
-		var chest := skeleton.get_bone_global_pose(skeleton.find_bone("spine_03")).origin
-		var grip := chest + TWO_HAND_GRIP.rotated(Vector3.UP, twist)
-		var way := TWO_HAND_BLADE.normalized().rotated(Vector3.UP, twist)
-		var wrist := grip - (grip - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin).normalized() * PALM
-		_reach(skeleton, "_r", wrist, carry)
-		var held := skeleton.get_bone_global_pose(hand_r)
-		held.basis = _blend(held.basis, _aimed_hand(skeleton, hand_r, way), carry)
-		skeleton.set_bone_global_pose(hand_r, held)
 	var right := skeleton.get_bone_global_pose(hand_r)
 	var along := (right.basis * Vector3(0, cos(weapon_turn), sin(weapon_turn))).normalized()
 	# The left palm closes on the haft below the right one, nearer the pommel.
@@ -208,10 +195,11 @@ func _reach(skeleton: Skeleton3D, side: String, target: Vector3, weight := 1.0) 
 	var reach := target - shoulder.origin
 	var distance := clampf(reach.length(), 0.01, upper_length + lower_length - 0.001)
 	var toward := reach.normalized()
-	# The elbow bends down and out.
-	var bend := ELBOW_POLE * Vector3(-1.0 if side == "_r" else 1.0, 1.0, 1.0)
-	var pole := bend.rotated(Vector3.UP, twist)
-	pole -= toward * pole.dot(toward)
+	# The elbow keeps bending the way the animation bends it.
+	var pole := (elbow - shoulder.origin) - toward * (elbow - shoulder.origin).dot(toward)
+	if pole.length() < 0.02:
+		pole = (ELBOW_POLE * Vector3(-1.0 if side == "_r" else 1.0, 1.0, 1.0)).rotated(Vector3.UP, twist)
+		pole -= toward * pole.dot(toward)
 	pole = pole.normalized() if pole.length() > 0.001 else Vector3.DOWN
 	var cosine := clampf((upper_length * upper_length + distance * distance - lower_length * lower_length) / (2.0 * upper_length * distance), -1.0, 1.0)
 	var angle := acos(cosine)
