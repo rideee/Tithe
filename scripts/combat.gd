@@ -18,6 +18,7 @@ const BOW_HOLD := Vector3(-0.18, 1.4, -0.6)
 ## Tests switch the automatic waves off.
 static var waves_enabled := true
 
+var _arrow_frame := -1
 var world: World
 var enemies: Dictionary = {}
 var ng_level := 0
@@ -234,7 +235,8 @@ func _resolve_player_attack(blow: Dictionary) -> void:
 			_launch(origin + Vector3.UP * 1.1 + way * 0.8, way, 20.0, 8.0, randf_range(damage[0], damage[1]) * 0.5, 0.0, player.id)
 		return
 	if attack.type == "arrow":
-		_launch(origin + BOW_HOLD.rotated(Vector3.UP, blow.yaw), forward, attack.speed, attack.range,
+		# A volley fans out from the bow, which points where the hero aims.
+		_launch(origin + BOW_HOLD.rotated(Vector3.UP, blow.get("bow_yaw", blow.yaw)), forward, attack.speed, attack.range,
 				randf_range(damage[0], damage[1]), attack.knockback, player.id, attack.get("pierce", false), -BOW_HOLD.z)
 		return
 	if blow.get("shock", false):
@@ -579,7 +581,8 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 		"arrows":
 			var count := Progress.arrow_count(rank)
 			for i in count:
-				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(Progress.arrow_step(rank, offset.length())) * (i - (count - 1) / 2.0), "left": 0.0})
+				_pending.append({"player": id, "attack": attack, "yaw": yaw + deg_to_rad(Progress.arrow_step(rank, offset.length())) * (i - (count - 1) / 2.0),
+						"bow_yaw": yaw, "left": 0.0})
 		"cloud":
 			var damage := Items.attack_damage(attack, v.totals)
 			_clouds.append({"pos": target, "left": skill.time, "tick": 0.3, "radius": skill.radius, "damage": damage, "owner": id})
@@ -722,7 +725,11 @@ func _show_player_hit(id: int, amount: float) -> void:
 
 
 func _show_missile(id: int, pos: Vector3, velocity: Vector3, left: float, hostile: bool) -> void:
-	Sound.play_at("bolt_shot" if hostile else "arrow_shot", pos, -6.0 if hostile else -8.0)
+	# A volley of arrows is heard as one shot.
+	if hostile or Engine.get_process_frames() != _arrow_frame:
+		Sound.play_at("bolt_shot" if hostile else "arrow_shot", pos, -11.0 if hostile else -14.0)
+	if not hostile:
+		_arrow_frame = Engine.get_process_frames()
 	_missiles[id] = {
 		"node": Fx.missile(self, pos, velocity.normalized(), hostile),
 		"velocity": velocity, "left": left + 0.5,
