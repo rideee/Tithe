@@ -39,7 +39,12 @@ def noise(n, cells, rng):
 def save_map(name, rgb, noncolor=False):
     h, w = rgb.shape[:2]
     rgba = np.ones((h, w, 4), dtype=np.float32)
-    rgba[:, :, :3] = np.clip(rgb, 0, 1)
+    rgb = np.clip(rgb, 0, 1)
+    if not noncolor:
+        # The colours above are linear, but the pixels of an 8-bit sRGB image
+        # are stored as given: encode them, or the game shows them far too dark.
+        rgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(rgb, 1 / 2.4) - 0.055)
+    rgba[:, :, :3] = rgb
     image = bpy.data.images.new(name, width=w, height=h, alpha=True)
     image.colorspace_settings.name = "Non-Color" if noncolor else "sRGB"
     image.pixels.foreach_set(rgba.ravel())

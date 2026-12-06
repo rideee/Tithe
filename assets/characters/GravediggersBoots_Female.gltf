@@ -1406,7 +1406,13 @@
 					"index":4
 				},
 				"metallicFactor":0,
-				"roughnessFactor":0.8600000143051147
+				"roughnessFactor":0.8600000143051147,
+				"baseColorFactor":[
+					0.055,
+					0.055,
+					0.055,
+					1.0
+				]
 			}
 		},
 		{
@@ -1421,7 +1427,13 @@
 					"index":6
 				},
 				"metallicFactor":0.3199999928474426,
-				"roughnessFactor":0.800000011920929
+				"roughnessFactor":0.800000011920929,
+				"baseColorFactor":[
+					0.1,
+					0.1,
+					0.1,
+					1.0
+				]
 			}
 		}
 	],

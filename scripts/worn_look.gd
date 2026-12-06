@@ -32,6 +32,8 @@ const METAL_LIGHT := 0.55
 
 ## [original material, legendary] -> material
 static var _made: Dictionary = {}
+## Painted original -> the same with less metal.
+static var _painted: Dictionary = {}
 
 
 ## Gives the node (if it is a mesh) and every mesh under it its worn surface.
@@ -43,9 +45,20 @@ static func apply(root: Node, legendary := true) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			var original := mesh.mesh.surface_get_material(surface) as BaseMaterial3D
 			# Models painted with their own texture maps already look real; the
-			# shader would keep only their plain (white) base colour.
+			# shader would keep only their plain (white) base colour. Their metal
+			# only loses a little shine, or it reflects the night and turns black.
 			if original and not original.emission_enabled and not original.albedo_texture:
 				mesh.set_surface_override_material(surface, material(original, legendary))
+			elif original and original.albedo_texture and original.metallic > MAX_METALLIC:
+				mesh.set_surface_override_material(surface, painted(original))
+
+
+static func painted(original: BaseMaterial3D) -> BaseMaterial3D:
+	if not _painted.has(original):
+		var made := original.duplicate() as BaseMaterial3D
+		made.metallic = MAX_METALLIC
+		_painted[original] = made
+	return _painted[original]
 
 
 static func kind_of(material_name: String) -> int:

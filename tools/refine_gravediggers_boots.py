@@ -5,6 +5,7 @@ Replaces only GravediggersBoots_Male/Female; other legendaries are untouched.
 """
 import bpy
 import math
+import json
 import os
 import random
 import numpy as np
@@ -41,7 +42,12 @@ def value_noise(n, cells, rng):
 def save_image(name, rgb, noncolor=False):
     h, w = rgb.shape[:2]
     rgba = np.ones((h, w, 4), dtype=np.float32)
-    rgba[:, :, :3] = np.clip(rgb, 0, 1)
+    rgb = np.clip(rgb, 0, 1)
+    if not noncolor:
+        # The colours above are linear, but the pixels of an 8-bit sRGB image
+        # are stored as given: encode them, or the game shows them far too dark.
+        rgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(rgb, 1 / 2.4) - 0.055)
+    rgba[:, :, :3] = rgb
     image = bpy.data.images.new(name, width=w, height=h, alpha=True)
     image.colorspace_settings.name = "Non-Color" if noncolor else "sRGB"
     image.pixels.foreach_set(rgba.ravel())
@@ -114,7 +120,25 @@ def make_materials():
     return leather, iron
 
 
+# Tints of tinted_pbr materials: the glTF exporter drops the multiply node, so
+# tint_exported_materials() writes them as base colour factors.
+TINTS = {}
+
+
+def tint_exported_materials(path):
+    with open(path, encoding="utf-8") as file:
+        gltf = json.load(file)
+    for material in gltf.get("materials", []):
+        if material.get("name") in TINTS:
+            pbr = material.setdefault("pbrMetallicRoughness", {})
+            pbr["baseColorFactor"] = [*TINTS[material["name"]], 1.0]
+    with open(path, "w", encoding="utf-8") as file:
+        # The exporter's own layout, so that the diff shows only the tints.
+        file.write(json.dumps(gltf, indent=chr(9), separators=(",", ":")) + chr(10))
+
+
 def tinted_pbr(source, name, tint, roughness, metallic):
+    TINTS[name] = list(tint)
     mat = source.copy()
     mat.name = name
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -456,6 +480,7 @@ def build(gender, leather, iron, thread, bone_mat):
     path = os.path.join(CHARS, "GravediggersBoots_" + gender + ".gltf")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLTF_SEPARATE", use_selection=True,
                               export_animations=False, export_texture_dir="textures")
+    tint_exported_materials(path)
     print("BOOTS_EXPORTED", gender, path)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SOURCES, "GravediggersBoots_" + gender + ".blend"))
     render_preview(gender)
