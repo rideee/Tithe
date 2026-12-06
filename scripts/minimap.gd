@@ -116,8 +116,8 @@ func _draw() -> void:
 	var inner := area.grow(-4)
 	var village := ForestMap.VILLAGE
 	_ground(inner, _corners(village), to_screen, fade.call(VILLAGE_GROUND))
-	for house: Rect2 in Village.footprints():
-		_ground(inner, _corners(house), to_screen, fade.call(HOUSE, 0.85))
+	for house: Dictionary in Village.HOUSES:
+		_ground(inner, Village.outline(house), to_screen, fade.call(HOUSE, 0.85))
 	# The fence with its gate.
 	var gate := Village.GATE_HALF
 	var corners := [Vector3(-gate, 0, village.position.y), Vector3(village.position.x, 0, village.position.y),

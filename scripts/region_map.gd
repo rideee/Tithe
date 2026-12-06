@@ -143,10 +143,13 @@ func _draw() -> void:
 	var village_rect := Rect2(at.call(Vector3(village.position.x, 0, village.position.y)), village.size * scale)
 	draw_rect(village_rect, Color(0.6, 0.45, 0.25, 0.25))
 	draw_rect(village_rect, Color(INK, 0.8), false, 2.0)
-	for house: Rect2 in Village.footprints():
-		var spot := Rect2(at.call(Vector3(house.position.x, 0, house.position.y)), house.size * scale)
-		draw_rect(spot, Color(0.45, 0.25, 0.15, 0.85))
-		draw_rect(spot, INK, false, 1.0)
+	for house: Dictionary in Village.HOUSES:
+		var shape := PackedVector2Array()
+		for corner: Vector2 in Village.outline(house):
+			shape.append(at.call(Vector3(corner.x, 0, corner.y)))
+		draw_colored_polygon(shape, Color(0.45, 0.25, 0.15, 0.85))
+		shape.append(shape[0])
+		draw_polyline(shape, INK, 1.0)
 	_label(village_rect.get_center() + Vector2(0, village_rect.size.y * 0.32), Lang.t("map.village"), 22, font)
 	# Names of the regions.
 	if seen.has(world.map.path[0]):

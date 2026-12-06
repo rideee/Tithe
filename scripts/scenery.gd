@@ -40,8 +40,9 @@ const PLANTS := [
 const STASH_POSITION := Vector3(-3.4, 0, 3.0)
 const CAMP := [
 	["Chest_Wood", STASH_POSITION, 40.0],
-	["Bench", Vector3(2.6, 0, 2.6), -45.0],
-	["Bench", Vector3(-2.6, 0, -2.6), 135.0],
+	# Benches lie across the way to the fire, so whoever sits faces it.
+	["Bench", Vector3(2.6, 0, 2.6), 45.0],
+	["Bench", Vector3(-2.6, 0, -2.6), -135.0],
 	["Stool", Vector3(2.5, 0, -2.4), 30.0],
 	["Cauldron", Vector3(-1.0, 0, 4.6), 0.0],
 	["Crate_Wooden", Vector3(-4.6, 0, 2.0), 15.0],

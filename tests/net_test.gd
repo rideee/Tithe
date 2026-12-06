@@ -98,6 +98,7 @@ func _ready() -> void:
 		"packs": await _packs()
 		"chests": await _chests(args[1] if args.size() > 1 else "")
 		"village": await _village(args[1] if args.size() > 1 else "")
+		"village_look": await _village_look(args[1])
 		"smooth": await _smooth()
 		"look": await _look(args[1])
 		"models": await _models(args[1])
@@ -2227,6 +2228,22 @@ func _shot(folder: String) -> void:
 	await _wait(2.5)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("game2.png"))
 	print("fps: ", Engine.get_frames_per_second())
+
+
+## Screenshots of the village: from above, and the campfire as the game camera sees it.
+func _village_look(folder: String) -> void:
+	Net.start_solo()
+	await _wait(1.0)
+	hud.hide()
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.make_current()
+	for view: Array in [["above", Vector3(-2, 48, 8), Vector3(-2, 0, 6)], ["fire", Vector3(7, 9, 11), Vector3(0, 0.5, 0)],
+			["houses", Vector3(14, 16, 22), Vector3(-12, 0, 2)]]:
+		camera.look_at_from_position(view[1], view[2], Vector3.FORWARD if view[0] == "above" else Vector3.UP)
+		await _wait(0.4)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder.path_join("village_look_%s.png" % view[0]))
 
 
 ## The village: houses, fence, people with their conversations, and trade.

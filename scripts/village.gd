@@ -18,16 +18,17 @@ const GATE_HALF := 4.0
 const FENCE_STEP := 2.0
 ## Front of a house (its door) -> turn of the house.
 const FACES := {"south": 0.0, "east": PI / 2.0, "north": PI, "west": -PI / 2.0}
-## Houses: middle, width along the front and depth (metres, even), front side, walls, chimney.
-## Roofs exist for 4x6, 6x6 and 6x8.
+## Houses: middle, width along the front and depth (metres, even), front side,
+## a few degrees of skew, walls, chimney, light over the door. Set back and
+## skewed unevenly, as a village grows, not in rows. Roofs exist for 4x6, 6x6 and 6x8.
 const HOUSES := [
-	{"pos": Vector3(-20, 0, -10.4), "size": Vector2i(6, 6), "face": "south", "walls": "Plaster", "chimney": true},
-	{"pos": Vector3(-11, 0, -9.4), "size": Vector2i(6, 8), "face": "south", "walls": "UnevenBrick", "chimney": false},
-	{"pos": Vector3(11, 0, -9.4), "size": Vector2i(6, 8), "face": "south", "walls": "UnevenBrick", "chimney": true},
-	{"pos": Vector3(20, 0, -10.4), "size": Vector2i(6, 6), "face": "south", "walls": "Plaster", "chimney": true},
-	{"pos": Vector3(-23.4, 0, 4), "size": Vector2i(6, 8), "face": "east", "walls": "Plaster", "chimney": true},
-	{"pos": Vector3(-24.4, 0, 14), "size": Vector2i(6, 6), "face": "east", "walls": "UnevenBrick", "chimney": true},
-	{"pos": Vector3(-24.4, 0, 24), "size": Vector2i(4, 6), "face": "east", "walls": "Plaster", "chimney": false},
+	{"pos": Vector3(-20.4, 0, -9.9), "size": Vector2i(6, 6), "face": "south", "skew": -9.0, "walls": "Plaster", "chimney": true},
+	{"pos": Vector3(-11.4, 0, -9.2), "size": Vector2i(6, 8), "face": "south", "skew": 4.0, "walls": "UnevenBrick", "chimney": false, "lamp": 1.2},
+	{"pos": Vector3(10.8, 0, -9.1), "size": Vector2i(6, 8), "face": "south", "skew": -6.0, "walls": "UnevenBrick", "chimney": true},
+	{"pos": Vector3(20.8, 0, -8.6), "size": Vector2i(6, 6), "face": "south", "skew": 10.0, "walls": "Plaster", "chimney": true, "lamp": 0.8},
+	{"pos": Vector3(-22.6, 0, 3.4), "size": Vector2i(6, 8), "face": "east", "skew": -8.0, "walls": "Plaster", "chimney": true, "lamp": 1.0},
+	{"pos": Vector3(-23.6, 0, 14.6), "size": Vector2i(6, 6), "face": "east", "skew": 11.0, "walls": "UnevenBrick", "chimney": true, "lamp": 1.0},
+	{"pos": Vector3(-24.6, 0, 24.4), "size": Vector2i(4, 6), "face": "east", "skew": -5.0, "walls": "Plaster", "chimney": false},
 ]
 ## People of the village: kind, where they stand, where they look, how far they
 ## lean back (the monk rests against a post of the gate).
@@ -36,7 +37,8 @@ const PEOPLE := [
 	{"kind": "merchant", "pos": Vector3(-11.0, 0, -3.7), "look_at": Vector3(-9, 0, 4)},
 	{"kind": "smith", "pos": Vector3(11.6, 0, -3.4), "look_at": Vector3(8, 0, 3)},
 	{"kind": "elder", "pos": Vector3(-19.4, 0, 14.0), "look_at": Vector3(-10, 0, 16)},
-	{"kind": "hunter", "pos": Vector3(-17.6, 0, 4.6), "look_at": Vector3(-8, 0, 7)},
+	# The huntress warms herself at the campfire.
+	{"kind": "hunter", "pos": Vector3(-2.0, 0, 1.6), "look_at": Vector3(0, 0, 0)},
 ]
 ## Where the monk waits by the gate: coming this close for the first time starts his talk.
 const MONK_GREETING := 7.0
@@ -51,7 +53,7 @@ const THINGS := [
 	["Anvil_Log", PROPS, Vector3(9.4, 0, -3.6), 80.0, true],
 	["Whetstone", PROPS, Vector3(13.8, 0, -3.9), -60.0, true],
 	["WeaponStand", PROPS, Vector3(14.9, 0, -4.8), 0.0, true],
-	["Barrel", PROPS, Vector3(7.6, 0, -5.0), 0.0, true],
+	["Barrel", PROPS, Vector3(7.2, 0, -4.2), 0.0, true],
 	["Workbench", PROPS, Vector3(16.2, 0, -6.6), 0.0, true],
 	["Barrel", PROPS, Vector3(-16.0, 0, -12.6), 0.0, true],
 	["Barrel", PROPS, Vector3(15.9, 0, -12.6), 0.0, true],
@@ -81,14 +83,11 @@ const ANIMALS := {
 	"bull": {"animal": "Bull", "scale": 0.36, "tint": Color(0.62, 0.56, 0.52)},
 	"horse": {"animal": "Horse", "scale": 0.36, "tint": Color(0.66, 0.6, 0.56)},
 }
-## Small warm lights: forge and doors. No shadows, they are cheap.
+## Small warm light of the forge; doors have theirs in HOUSES. No shadows, they are cheap.
 const LIGHTS := [
 	[Vector3(9.8, 1.2, -3.6), Color(1.0, 0.45, 0.15), 2.2, 6.0],
-	[Vector3(-11.0, 2.6, -4.6), Color(1.0, 0.7, 0.4), 1.2, 7.0],
-	[Vector3(-20.6, 2.6, 14.0), Color(1.0, 0.7, 0.4), 1.0, 6.0],
-	[Vector3(-18.6, 2.6, 4.0), Color(1.0, 0.7, 0.4), 1.0, 6.0],
-	[Vector3(20.0, 2.6, -6.6), Color(1.0, 0.7, 0.4), 0.8, 6.0],
 ]
+const DOOR_LIGHT := Color(1.0, 0.7, 0.4)
 
 var _scenery: Scenery
 
@@ -104,7 +103,11 @@ func build(scenery: Scenery) -> void:
 	for thing: Array in THINGS:
 		if not Scenery._kept_clear(thing[2]):
 			_thing(thing[0], thing[1], thing[2], thing[3], thing[4])
-	for light: Array in LIGHTS:
+	var lights := LIGHTS.duplicate()
+	for house: Dictionary in HOUSES:
+		if house.has("lamp") and not _blocked(_footprint(house)):
+			lights.append([_place(house) * Vector3(0, 2.6, house.size.y / 2.0 + 0.8), DOOR_LIGHT, house.lamp, 7.0 if house.lamp > 1.0 else 6.0])
+	for light: Array in lights:
 		var lamp := OmniLight3D.new()
 		lamp.position = light[0]
 		lamp.light_color = light[1]
@@ -121,11 +124,27 @@ static func footprints() -> Array[Rect2]:
 	return result
 
 
+## Corners of a house seen from above (x, z), for the maps.
+static func outline(house: Dictionary) -> PackedVector2Array:
+	var corners := PackedVector2Array()
+	var half := Vector2(house.size.x, house.size.y) / 2.0
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var spot := _place(house) * Vector3(corner.x * half.x, 0, corner.y * half.y)
+		corners.append(Vector2(spot.x, spot.z))
+	return corners
+
+
+## Where a house stands and how it is turned.
+static func _place(house: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, FACES[house.face] + deg_to_rad(house.get("skew", 0.0))), house.pos)
+
+
 static func _footprint(house: Dictionary) -> Rect2:
-	var size := Vector2(house.size.x, house.size.y)
-	if house.face in ["east", "west"]:
-		size = Vector2(size.y, size.x)
-	return Rect2(house.pos.x - size.x / 2.0, house.pos.z - size.y / 2.0, size.x, size.y)
+	var corners := outline(house)
+	var area := Rect2(corners[0], Vector2.ZERO)
+	for corner: Vector2 in corners:
+		area = area.expand(corner)
+	return area
 
 
 static func _blocked(area: Rect2) -> bool:
@@ -136,8 +155,7 @@ static func _blocked(area: Rect2) -> bool:
 ## roof and its two gables.
 func _house(house: Dictionary) -> void:
 	var root := Node3D.new()
-	root.position = house.pos
-	root.rotation.y = FACES[house.face]
+	root.transform = _place(house)
 	_scenery.add_child(root)
 	var width: int = house.size.x
 	var depth: int = house.size.y
