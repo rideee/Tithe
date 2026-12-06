@@ -7,16 +7,20 @@ extends Node3D
 const STATE_INTERVAL := 0.05
 const VITALS_INTERVAL := 0.1
 const ENEMIES_PER_PACKET := 40
-## Enemy groups wake up when a hero comes this close.
-const WAKE_RANGE := 32.0
-## Hidden groups jump out when a hero comes this close, from this far around.
-const AMBUSH_RANGE := 11.0
-const AMBUSH_RING := Vector2(7.0, 10.0)
+## Enemy groups wake up when a hero comes this close: beyond the edge of the
+## screen even with the camera zoomed out, so they are there before they are seen.
+const WAKE_RANGE := 50.0
+## Hidden groups jump out when a hero comes this close, from this far around
+## (behind trees when there are any).
+const AMBUSH_RANGE := 14.0
+const AMBUSH_RING := Vector2(11.0, 15.0)
 ## A shout of alarm wakes enemies this close to the one who saw a hero.
 const ALARM_RANGE := 13.0
 ## Chance that a group called by the alarm also brings runners from out of sight.
 const RUNNER_CHANCE := 0.5
-const RUNNER_DISTANCE := 24.0
+const RUNNER_DISTANCE := 34.0
+## The she-bear and her cubs chase heroes only this far from where they stand.
+const CAVE_LEASH := 16.0
 ## The ring of the monk heals its wearer and allies around.
 const AURA_RANGE := 10.0
 const AURA_HEAL := 2.0
@@ -68,8 +72,8 @@ var _opened: Dictionary = {}
 var _ring_given: Dictionary = {}
 ## Legendary items dropped by the testing tools, to spread them around.
 var _dev_drops := 0
-## Where the bear of the cave died: the ring of the monk falls there.
-var bear_fell_at := Vector3.INF
+## The she-bear of the cave is dead: the chest in the cave is open.
+var cave_chest_open := false
 
 
 func _ready() -> void:
@@ -243,7 +247,7 @@ func _update_packs(delta: float) -> void:
 			enemy.prepare(next[2])
 			if next[2].get("shout", false):
 				_alarmed[enemy.pack] = true
-				say(enemy, "shout.ambush")
+				say(enemy, "shout.ambush", next[2].get("target", -1))
 		return
 	_pack_timer -= delta
 	if not packs_enabled or _pack_timer > 0.0:
@@ -279,6 +283,8 @@ func _update_packs(delta: float) -> void:
 				"cave":
 					spot = pack.pos + (Vector3.ZERO if i == 0 else Vector3(2.2, 0, 0).rotated(Vector3.UP, i * 2.4)) + Vector3.UP * 0.1
 					setup.turn = PI * 0.75
+					# The she-bear and her cubs stay by their cave.
+					setup.leash = CAVE_LEASH
 			_spawn_queue.append([kinds[i], spot, setup])
 
 
@@ -307,7 +313,7 @@ func raise_alarm(source: Enemy, player_id: int) -> void:
 	_alarmed[pack] = true
 	var style: String = world.map.packs[pack].get("style", "group")
 	if not source.is_beast():
-		say(source, "shout.ambush" if style == "ambush" else "shout.alarm")
+		say(source, "shout.ambush" if style == "ambush" else "shout.alarm", player_id)
 	var player: Player = world.players.get(player_id)
 	if player == null or style not in ["group", "pair"] or world.map.depth.get(world.map.packs[pack].cell, 0) == 0 or randf() >= RUNNER_CHANCE:
 		return
@@ -330,7 +336,11 @@ func _out_of_sight(around: Vector3) -> Vector3:
 
 
 ## A line said aloud above an enemy; `key` names a group of texts key_1, key_2...
-func say(enemy: Enemy, key: String) -> void:
+## About a heroine (`about` is her player id) it takes key_f_1, key_f_2... if
+## there are any, so that she is not called "him".
+func say(enemy: Enemy, key: String, about := -1) -> void:
+	if Net.players.has(about) and Data.HEROES[Net.players[about].get("hero", "warrior")].look.female and Lang.has(key + "_f_1"):
+		key += "_f"
 	var count := 1
 	while Lang.has("%s_%d" % [key, count + 1]):
 		count += 1
@@ -426,9 +436,9 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
 		world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
-		if enemy.kind == "bear":
-			bear_fell_at = pos
-			Net.send_event("bear_fell", [pos])
+		if enemy.kind == "bear" and world.map.cave_spot.is_finite() and pos.distance_to(world.map.cave_spot) < World.BEAR_REACH:
+			cave_chest_open = true
+			Net.send_event("cave_chest", [])
 		if _vitals.has(attacker) and _vitals[attacker].totals.powers.has("broken_vow"):
 			_blasts.append({"pos": pos, "damage": enemy.max_life * 0.4, "owner": attacker, "left": 0.18})
 		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), enemy.level + ng_level * 15)
@@ -657,21 +667,24 @@ func _open_chest(id: int, index: int) -> void:
 	Net.send_event_private(id, "chest_opened", [index])
 
 
-## The ring lies in the cave of the bear; each hero who comes for it after the
-## bear is dead finds one (only once in a session).
+## The ring lies in the chest of the cave, which opens when the she-bear
+## guarding it dies. Each hero near the cave then finds a ring and a few
+## other things in front of the chest (only once in a session).
 func _give_ring(id: int) -> void:
 	var spot: Vector3 = world.map.cave_spot
-	var here: Vector3 = world.players[id].sim_position
-	var near_bear := bear_fell_at.is_finite() and here.distance_to(bear_fell_at) < World.BEAR_REACH + 2.0
-	if _ring_given.has(id) or not spot.is_finite() or (here.distance_to(spot) > ForestMap.CAVE_RADIUS + 2.0 and not near_bear):
-		return
-	var guards := world.map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "cave")
-	if guards.any(func(pack: Dictionary) -> bool: return not pack.spawned) \
-			or enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "bear" and enemy.life > 0.0):
+	if not cave_chest_open or _ring_given.has(id) or not spot.is_finite() \
+			or world.players[id].sim_position.distance_to(spot) > World.BEAR_REACH:
 		return
 	_ring_given[id] = true
-	var at := bear_fell_at if near_bear else spot
-	world.loot.place(Items.create_unique("monks_ring", area_level(spot)), at + Vector3(0.6, 0, 0.6), id)
+	# Heroes who were not there when she fell see the chest open too.
+	Net.send_event_private(id, "cave_chest", [])
+	var front := spot + Scenery.CAVE_CHEST + Scenery.CAVE_OPENING * 1.6
+	var level := area_level(spot)
+	world.loot.place(Items.create_unique("monks_ring", level), front, id)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in rng.randi_range(2, 3):
+		world.loot.place(Items.roll(level + 1, rng), front + Vector3(1.3, 0, 0).rotated(Vector3.UP, PI * 0.6 + i * 1.1), id)
 
 
 ## Testing tools; the request is accepted from the host's own machine only.
@@ -777,7 +790,7 @@ func _use_skill(id: int, v: Dictionary, skill_id: String, yaw: float, target: Ve
 					_vitals[other].buff_left = skill.time
 					if v.totals.powers.has("martyrs_shield"):
 						_vitals[other].life = minf(_vitals[other].life + _vitals[other].totals.max_life * 0.3, _vitals[other].totals.max_life)
-					Net.send_event("buff", [other, skill.time])
+					Net.send_event("buff", [other, skill.time, Progress.buff_power(rank)])
 	Net.send_event("player_skill", [id, skill_id, yaw, target])
 
 
@@ -824,7 +837,7 @@ func _on_event(event: String, args: Array) -> void:
 				world.players[args[0]].show_skill(args[1], args[2], args[3])
 		"buff":
 			if world.players.has(args[0]):
-				world.players[args[0]].show_buff(args[1])
+				world.players[args[0]].show_buff(args[1], args[2] if args.size() > 2 else 0.0)
 		"block":
 			if world.players.has(args[0]) and args[0] != Net.my_id():
 				world.players[args[0]].show_block(args[1])
@@ -864,9 +877,8 @@ func _on_event(event: String, args: Array) -> void:
 		"say":
 			if enemies.has(args[0]) and args[1] is String and Lang.has(args[1]):
 				enemies[args[0]].say(Lang.t(args[1]))
-		"bear_fell":
-			if args.size() == 1 and args[0] is Vector3 and args[0].is_finite():
-				world.bear_spot = args[0]
+		"cave_chest":
+			world.scenery.open_chest("cave")
 		"chest_opened":
 			world.open_chest(args[0])
 

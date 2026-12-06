@@ -11,6 +11,9 @@ const PROPS := "res://assets/props/"
 const CHESTS := "res://assets/props/chests/"
 ## Forest from this level on gets the chests bound in iron.
 const HEAVY_CHEST_LEVEL := 3
+## The cave opens this way (towards the camera); its chest stands here from the middle.
+const CAVE_OPENING := Vector3(0.70710678, 0, 0.70710678)
+const CAVE_CHEST := Vector3(-0.8, 0, -0.8)
 ## No plants this close to a chest.
 const CHEST_CLEAR := 1.8
 ## Names, scale range and chance of each tree kind.
@@ -87,7 +90,7 @@ var obstacles: Array[Vector3] = []
 var clumps: Array[Array] = []
 ## Walls between cells and around the map: [from, to], for the map.
 var walls: Array[Array] = []
-## Index of a chest among the map's points of interest -> its model.
+## Index of a chest among the map's points of interest (or "cave") -> its model.
 var chests: Dictionary = {}
 
 ## Tests keep this area (x, z) free of trees and rocks. Empty in the game.
@@ -231,7 +234,7 @@ func _poi(poi: Dictionary, index: int, map: ForestMap) -> void:
 
 ## Own chests of the forest (Kimi): mossy and rotting near the village, bound
 ## in iron deeper in. The lid opens with the model's own animation.
-func _forest_chest(pos: Vector3, turn: float, index: int, heavy: bool) -> void:
+func _forest_chest(pos: Vector3, turn: float, index: Variant, heavy: bool) -> void:
 	var chest: Node3D = (load(CHESTS + ("ForestChest_Heavy" if heavy else "ForestChest_Mossy") + ".glb") as PackedScene).instantiate()
 	chest.position = pos
 	chest.rotation_degrees.y = turn
@@ -243,11 +246,12 @@ func _forest_chest(pos: Vector3, turn: float, index: int, heavy: bool) -> void:
 			Vector3(bounds.get_center().x, 1.0, bounds.get_center().z))
 
 
-## Lifts the lid of an opened chest.
-func open_chest(index: int) -> void:
+## Lifts the lid of an opened chest (an index of the map's points, or "cave").
+func open_chest(index: Variant) -> void:
 	var chest: Node3D = chests.get(index)
-	if chest == null:
+	if chest == null or chest.has_meta("open"):
 		return
+	chest.set_meta("open", true)
 	var player := chest.find_children("*", "AnimationPlayer", true, false)
 	if not player.is_empty():
 		(player[0] as AnimationPlayer).play("Open")
@@ -256,7 +260,10 @@ func open_chest(index: int) -> void:
 ## The bear's den: a ring of large rocks open to the south-east (towards the
 ## camera), dark ground inside and the faint shine of the ring.
 func _cave(rng: RandomNumberGenerator, middle: Vector3) -> void:
-	var opening := Vector3(1, 0, 1).normalized()
+	var opening := CAVE_OPENING
+	# The chest with the monk's ring, its front to the opening; the she-bear
+	# guards it and it opens when she dies.
+	_forest_chest(middle + CAVE_CHEST, rad_to_deg(atan2(opening.x, opening.z)), "cave", true)
 	for i in CAVE_ROCKS:
 		var direction := Vector3(0, 0, 1).rotated(Vector3.UP, i * TAU / CAVE_ROCKS)
 		if direction.dot(opening) > 0.45:

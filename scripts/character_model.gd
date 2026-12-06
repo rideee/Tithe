@@ -33,6 +33,9 @@ const BLADE_LEAN := 0.45
 ## One-handed swords and axes: angle of the blade in the fist while carried
 ## (standing, running); attacks use the angle of the animations (PI / 2).
 const CARRY_TURN := 0.8
+## Daggers are carried pointing down along the fist, like a stab, so the run
+## animation's wrist does not swing their tips across the body.
+const DAGGER_CARRY_TURN := 0.15
 ## Swords and axes turn round their own axis so the edge, not the flat,
 ## leads a cut: the axe head faces the way the knuckles do.
 const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
@@ -158,7 +161,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
 		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
 		for weapon in _carried_blades:
-			weapon.rotation.x = turn
+			weapon.rotation.x = lerpf(PI / 2, weapon.get_meta("carry_turn", CARRY_TURN), _pose.carry)
 		_pose.weapon_turn = turn
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
@@ -473,8 +476,10 @@ func _add_weapons(weapon: String) -> void:
 	match weapon:
 		"daggers":
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
+			_carry_daggers()
 		"daggers_bow":
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
+			_carry_daggers()
 			_ranged_weapon = _hold("hand_l", "bow")
 			_ranged_weapon.hide()
 		"none":
@@ -509,6 +514,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			_turn_edge(_melee_weapons[0], model[0])
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3, unique))
+			_carry_daggers()
 	if look.has("offhand_model"):
 		var model: Array = look.offhand_model
 		var in_hand: bool = model[0] != "shield"
@@ -526,6 +532,12 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			# Strapped to the outside of the forearm.
 			offhand.position = SHIELD_OFFSET
 			offhand.rotation = SHIELD_ROTATION
+
+
+func _carry_daggers() -> void:
+	for dagger in _melee_weapons:
+		dagger.set_meta("carry_turn", DAGGER_CARRY_TURN)
+		_carried_blades.append(dagger)
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.

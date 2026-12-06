@@ -10,6 +10,7 @@ var minimap: Minimap
 var big_map: Minimap
 var chat: Chat
 var quests: QuestPanel
+var effects: EffectBar
 var tracker: QuestTracker
 var region_map: RegionMap
 
@@ -87,6 +88,10 @@ func _ready() -> void:
 	tracker.minimap = minimap
 	tracker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(tracker)
+	effects = EffectBar.new()
+	effects.world = world
+	effects.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(effects)
 	windows = ItemWindows.new()
 	windows.world = world
 	root.add_child(windows)
@@ -98,6 +103,7 @@ func _ready() -> void:
 	big_map.windows = windows
 	quests = QuestPanel.new()
 	quests.world = world
+	bar.quests = quests
 	quests.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(quests)
 	region_map = RegionMap.new()
@@ -153,7 +159,7 @@ func _process(_delta: float) -> void:
 		if Settings.mouse_captured:
 			player.mouse_blocked = false
 		elif not pressed:
-			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse() 					or quests.owns_mouse() or tracker.owns_mouse() or region_map.owns_mouse()
+			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse() 					or quests.owns_mouse() or tracker.owns_mouse() or effects.owns_mouse() or region_map.owns_mouse()
 		player.input_enabled = not windows.is_typing()
 
 

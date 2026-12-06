@@ -50,6 +50,8 @@ const POI_CHANCES := {"cabin": 0.25, "wagon": 0.3, "chest": 0.35}
 ## The cave: where it lies in its cell, how big the ring of rocks is.
 const CAVE_OFFSET := Vector3(-8, 0, -8)
 const CAVE_RADIUS := 6.0
+## The waypoint of the cave, from the middle of its part of the forest.
+const CAVE_WAYPOINT := Vector3(9, 0, 9)
 ## Waypoint of the village, south-east of the campfire.
 const VILLAGE_WAYPOINT := Vector3(7.0, 0, 6.5)
 ## Waypoints in the forest: cell of the main path (index) and offset from its middle.
@@ -95,6 +97,9 @@ func waypoints() -> Array[Dictionary]:
 	for entry: Array in FOREST_WAYPOINTS:
 		var index: int = entry[0] if entry[0] >= 0 else path.size() + entry[0]
 		result.append({"id": "path_%d" % index if entry[0] >= 0 else "end", "pos": center(path[index]) + entry[1]})
+	# Always one near the bear's cave, in its part of the forest but off the rocks.
+	if cave_spot.is_finite():
+		result.append({"id": "cave", "pos": center(cave) + CAVE_WAYPOINT})
 	return result
 
 

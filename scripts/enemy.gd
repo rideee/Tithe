@@ -43,6 +43,8 @@ var _detour_left := 0.0
 var _chatty := false
 var _chat_left := 0.0
 var _home_turn := NAN
+## Host only: never chases a hero this far from home (0: anywhere).
+var _leash := 0.0
 var _speech: Label3D
 
 
@@ -79,6 +81,7 @@ func prepare(setup: Dictionary) -> void:
 	if setup.has("turn"):
 		_home_turn = setup.turn
 		_model.rotation.y = setup.turn
+	_leash = setup.get("leash", 0.0)
 	_chatty = setup.get("chatty", false) and not _beast
 	_chat_left = randf_range(1.0, 5.0)
 	if setup.has("target"):
@@ -277,7 +280,7 @@ func _pick_target() -> Player:
 	for player: Player in combat.world.players.values():
 		var distance := player.sim_position.distance_to(global_position)
 		# The walls of the forest hide heroes in the next part.
-		if not player.downed and distance < best_distance and not World.in_camp(player.sim_position) 				and not combat.wall_between(global_position, player.sim_position):
+		if not player.downed and distance < best_distance and not World.in_camp(player.sim_position) 				and not combat.wall_between(global_position, player.sim_position) and not _beyond_leash(player):
 			best = player
 			best_distance = distance
 	if best:
@@ -287,12 +290,18 @@ func _pick_target() -> Player:
 	return best
 
 
+func _beyond_leash(player: Player) -> bool:
+	return _leash > 0.0 and player.sim_position.distance_to(_home) > _leash
+
+
 func alert(player_id: int) -> void:
 	if _target_id == 0:
 		_target_id = player_id
 
 
 func _can_chase(player: Player) -> bool:
+	if _beyond_leash(player):
+		return false
 	if player.downed or (player.sim_position.distance_to(global_position) > LOSE_RANGE and _provoked <= 0.0):
 		return false
 	return _provoked > 0.0 or not World.in_camp(player.sim_position)

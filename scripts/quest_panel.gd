@@ -1,8 +1,7 @@
 class_name QuestPanel
 extends Control
-## Quests on the screen: the quest log (key J) with all quests and the icon of
-## the aura while the ring of the monk is worn. The goal of the tracked quest
-## is drawn by QuestTracker.
+## The quest log (key J) with all quests. The goal of the tracked quest is drawn
+## by QuestTracker.
 
 const LOG_SIZE := Vector2(720, 440)
 const LIST_WIDTH := 240.0
@@ -74,26 +73,8 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if not Net.active or Save.inventory == null:
 		return
-	_draw_aura()
 	if log_open:
 		_draw_log()
-
-
-## A small sun while the ring of the monk heals everyone around.
-func _draw_aura() -> void:
-	var me := world.local_player()
-	if me == null or not me.totals.powers.has("monks_ring"):
-		return
-	var center := Vector2(38, 112)
-	var pulse := 0.85 + 0.15 * sin(Time.get_ticks_msec() / 400.0)
-	draw_circle(center, 21, Color(0, 0, 0, 0.6))
-	draw_circle(center, 18, Color(0.95, 0.75, 0.35, 0.25 * pulse))
-	for i in 10:
-		var direction := Vector2.RIGHT.rotated(i * TAU / 10.0)
-		draw_line(center + direction * 8.0, center + direction * 15.0 * pulse, Color(1.0, 0.86, 0.5), 2.0, true)
-	draw_circle(center, 6.5, Color(1.0, 0.93, 0.7))
-	draw_arc(center, 20, 0, TAU, 28, UiStyle.GOLD, 1.5, true)
-	UiStyle.draw_text(self, center + Vector2(28, 6), Lang.t("aura.light"), Color("f0d890"), 15)
 
 
 func _draw_log() -> void:

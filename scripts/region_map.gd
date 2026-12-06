@@ -174,7 +174,7 @@ func _draw() -> void:
 		draw_arc(spot, 11.0 if hovered else 9.0, 0, TAU, 20, RUNE.lightened(0.4 if hovered else 0.0), 3.0, true)
 		draw_circle(spot, 3.5, RUNE.lightened(0.5))
 		if travel:
-			_label(spot + Vector2(0, 26), Lang.t("waypoint." + ("village" if point.id == "village" else ("end" if point.id == "end" else "forest"))), 15, UiStyle.TEXT_FONT, 1.0 if hovered else 0.75)
+			_label(spot + Vector2(0, 26), Lang.t("waypoint." + (point.id if point.id in ["village", "end", "cave"] else "forest")), 15, UiStyle.TEXT_FONT, 1.0 if hovered else 0.75)
 	# Heroes.
 	for id: int in world.players:
 		var hero: Player = world.players[id]

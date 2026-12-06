@@ -1,7 +1,7 @@
 class_name ActionBar
 extends Control
 ## Compact bar at the bottom: life globe, two potions and dodge, eight skill slots,
-## four small buttons and the globe of fury or focus.
+## six small buttons and the globe of fury or focus.
 
 const ORB := 124.0
 const SLOT := 50.0
@@ -11,7 +11,7 @@ const REDRAW_INTERVAL := 0.05
 ## Slots before the skills.
 const FIRST_SKILL := 3
 const SKILLS := ["attack_primary", "attack_secondary", "skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6"]
-const BUTTONS := ["town", "inventory", "character", "options", "skills"]
+const BUTTONS := ["town", "inventory", "character", "options", "skills", "quests"]
 const PICKER_WIDTH := 250.0
 const PICKER_ROW := 42.0
 const LIFE_COLOR := Color("9c1512")
@@ -20,6 +20,7 @@ const FOCUS_COLOR := Color("1f8a74")
 
 var world: World
 var windows: ItemWindows
+var quests: QuestPanel
 
 var _life: ColorRect
 var _resource: ColorRect
@@ -165,6 +166,7 @@ func press(button: String) -> void:
 		"character": windows.toggle_sheet()
 		"options": windows.toggle_options()
 		"skills": windows.toggle_skills()
+		"quests": quests.toggle_log()
 
 
 # --- Layout ---------------------------------------------------------------------------
@@ -261,11 +263,6 @@ func _draw_front() -> void:
 		if Progress.SKILLS.has(skill):
 			_draw_cooldown(_slot_rect(i + FIRST_SKILL), player.skill_cooldowns.get(skill, 0.0), Progress.shape(skill, player.totals).cooldown)
 		_key(_slot_rect(i + FIRST_SKILL), SKILLS[i])
-	if player.buff_left > 0.0:
-		var place := Rect2(_bar_rect().position.x + 20, _bar_rect().position.y - 42, 34, 34)
-		UiStyle.draw_slot(_front, place, UiStyle.GOLD, Color(0, 0, 0, 0.65))
-		SkillIcons.draw(_front, "war_cry", place.grow(-3), SkillIcons.color("war_cry"))
-		UiStyle.draw_text(_front, place.end - Vector2(6, 2), str(ceili(player.buff_left)), Color.WHITE, 15, true)
 	if Settings.show_numbers:
 		for entry: Array in [[_life_rect(), player.life, player.totals.max_life], [_resource_rect(), player.resource, player.totals.max_resource]]:
 			var text := "%d / %d" % [ceili(entry[1]), roundi(entry[2])]
@@ -413,6 +410,13 @@ func _symbol(kind: String, c: Vector2, color: Color) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-7, 6), c + Vector2(0, -6), c + Vector2(7, 6)]), color, 1.8, true)
 			for point: Vector2 in [Vector2(-7, 6), Vector2(0, -6), Vector2(7, 6)]:
 				draw_circle(c + point, 3.2, color)
+		"quests":
+			# Rolled scroll: a sheet with lines between two rods.
+			draw_rect(Rect2(c + Vector2(-5, -7), Vector2(10, 14)), color, false, 1.6)
+			for row in 3:
+				draw_line(c + Vector2(-3, -3.5 + row * 3.5), c + Vector2(3, -3.5 + row * 3.5), color, 1.2)
+			draw_line(c + Vector2(-8, -8), c + Vector2(8, -8), color, 2.4)
+			draw_line(c + Vector2(-8, 8), c + Vector2(8, 8), color, 2.4)
 		"options":
 			for i in 8:
 				var out := Vector2.RIGHT.rotated(i * TAU / 8.0)

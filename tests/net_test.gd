@@ -108,6 +108,7 @@ func _ready() -> void:
 		"shimmer": await _shimmer(args[1])
 		"fireside": await _fireside(args[1])
 		"twist": await _twist(args[1])
+		"daggers": await _daggers(args[1] if args.size() > 1 else "")
 		"neck": await _neck(args[1])
 		"zoom": await _zoom(args[1])
 		"feet": await _feet()
@@ -301,6 +302,12 @@ func _combat() -> void:
 	player.aim_override = 0.0
 	var id := combat.spawn_enemy("knifer", Vector3(0, 0.1, -13.3))
 	var behind := combat.spawn_enemy("knifer", Vector3(0, 0.1, -5))
+	# The rogue is a woman: shouts about her say "her", not "him".
+	for attempt in 12:
+		combat.say(combat.enemies[id], "shout.alarm", Net.my_id())
+		await get_tree().process_frame
+		var heard: String = combat.enemies[id]._speech.text
+		_check(heard != Lang.t("shout.alarm_4") and not heard.contains(" go!"), "a shout about the rogue does not call her him: " + heard)
 	Input.action_press("attack_primary")
 	await _until(func() -> bool: return not combat.enemies.has(id), 4.0, "daggers kill an enemy in front")
 	Input.action_release("attack_primary")
@@ -696,6 +703,57 @@ func _neck(folder: String) -> void:
 
 
 ## Running in eight directions while looking at the camera, without and with an attack.
+## The rogue's daggers point down while carried and keep their angle while
+## running instead of swinging their tips across the body.
+func _daggers(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 205, 0)
+	stage.add_child(sun)
+	var camera := Camera3D.new()
+	camera.fov = 30.0
+	stage.add_child(camera)
+	camera.look_at_from_position(Vector3(2.5, 1.6, -5.5), Vector3(0, 0.9, 0))
+	camera.make_current()
+	var model := CharacterModel.new()
+	stage.add_child(model)
+	model.build(Items.look("rogue", Items.starting_equipment("rogue")))
+	var blades: Array = model._melee_weapons
+	_check(blades.size() == 2, "the rogue holds two daggers")
+	for frame in 40:
+		model.animate(Vector3.ZERO, get_process_delta_time(), false)
+		await get_tree().process_frame
+	for blade: Node3D in blades:
+		_check(blade.global_basis.y.dot(Vector3.DOWN) > 0.6, "a dagger held standing points down (%.2f)" % blade.global_basis.y.dot(Vector3.DOWN))
+	if not folder.is_empty():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_stand.png"))
+	# Running: the angle between blade and forearm stays put (the blade does not
+	# turn in the fist), and the tips never turn up or across towards the body.
+	var skeleton: Skeleton3D = model._skeleton
+	var arms := [["lowerarm_r", "hand_r"], ["lowerarm_l", "hand_l"]]
+	var angles := [[], []]
+	for frame in 150:
+		var delta := get_process_delta_time()
+		model.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
+		await get_tree().process_frame
+		if frame > 30:
+			for side in 2:
+				var elbow := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(arms[side][0])).origin
+				var wrist := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(arms[side][1])).origin
+				var blade: Node3D = blades[side]
+				angles[side].append(rad_to_deg((wrist - elbow).angle_to(blade.global_basis.y)))
+		if frame == 100 and not folder.is_empty():
+			get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_run.png"))
+	for side in 2:
+		var spread: float = angles[side].max() - angles[side].min()
+		print("dagger %d: %.0f..%.0f degrees from the forearm" % [side, angles[side].min(), angles[side].max()])
+		_check(spread < 35.0, "a running dagger keeps its angle to the forearm (moves %.0f degrees)" % spread)
+	stage.queue_free()
+
+
 func _twist(folder: String) -> void:
 	menu.hide()
 	var stage := Node3D.new()
@@ -2176,32 +2234,62 @@ func _village(folder: String) -> void:
 		tracker._unhandled_input(event)
 	_check(tracker.corner().distance_to(Vector2(Settings.windows.quest_tracker)) < 1.0 and tracker.corner().x < grab.x - 250.0, "the tracker is dragged")
 	Settings.windows.erase("quest_tracker")
+	# Effects: the aura of the monk's ring shows an icon that tells what it does
+	# and can be dragged.
+	var effects := hud.effects
+	Save.inventory.equipment.ring = Items.create_unique("monks_ring", 2)
+	Save.inventory._equipment_updated()
+	await _wait(0.2)
+	_check(effects.effects().has("aura"), "the aura of the ring shows as an effect")
+	_check(effects.describe("aura")[1] == Lang.t("power_text.monks_ring"), "hovering the aura tells what it does")
+	var start := effects.corner()
+	var hold := effects.icon_rect(0).get_center()
+	for event: InputEvent in [_mouse_button(hold, true), _mouse_motion(hold + Vector2(400, 200)), _mouse_button(hold + Vector2(400, 200), false)]:
+		effects._unhandled_input(event)
+	_check(effects.corner().distance_to(start + Vector2(400, 200)) < 1.0, "the effects are dragged")
+	Settings.windows.erase("effects")
+	Save.inventory.equipment.erase("ring")
+	Save.inventory._equipment_updated()
 	_check(not Dialogs.options("monk", "start").any(func(option: Dictionary) -> bool: return option.get("action", "") == "return_ring"), "no ring, nothing to give back")
 	hud.windows.close_all()
 	await _wait(0.6)
 	_check(hud.windows.partner.is_empty(), "the monk greets only once")
-	# The ring lies in the cave once the she-bear is gone.
+	# The ring lies in a chest in the cave, guarded by the she-bear and her cubs;
+	# the chest opens when she dies. A waypoint always stands near the cave.
 	var cave := world.map.cave_spot
 	_check(cave.is_finite() and world.map.kinds[world.map.cave] == "cave", "the forest has a cave")
+	var cave_point: Array = world.waypoints.filter(func(point: Dictionary) -> bool: return point.id == "cave")
+	_check(cave_point.size() == 1 and cave_point[0].pos.distance_to(cave) < 25.0, "a waypoint stands near the cave")
+	var cave_chest: Node3D = world.scenery.chests.get("cave")
+	_check(cave_chest != null and cave_chest.global_position.distance_to(cave) < 2.0, "a chest stands in the cave")
+	var cave_lid: Node3D = cave_chest.find_child("Lid_Pivot", true, false) if cave_chest else null
+	var shut := cave_lid.global_basis if cave_lid else Basis()
+	var guard_pack := world.map.packs.find(world.map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "cave")[0])
+	world.map.packs[guard_pack].spawned = true
+	var home: Vector3 = world.map.packs[guard_pack].pos
+	var bear: Enemy = world.combat.enemies[world.combat.spawn_enemy("bear", home + Vector3(0, 0.1, 0))]
+	bear.prepare({"pack": guard_pack, "leash": Combat.CAVE_LEASH})
+	world.combat.dev["god"] = true
 	player.global_position = cave + Vector3(1, 0.1, 1)
-	await _wait(0.6)
+	await _wait(1.0)
 	_check(not world.loot.visible_items.values().any(func(entry: Dictionary) -> bool: return entry.item.unique == "monks_ring"), "the she-bear guards the ring")
-	for pack: Dictionary in world.map.packs:
-		if pack.get("style", "") == "cave":
-			pack.spawned = true
-	await _wait(3.4)
-	_check(world.loot.visible_items.values().any(func(entry: Dictionary) -> bool: return entry.item.unique == "monks_ring"), "the ring lies in the cave")
-	# A she-bear killed away from the cave drops the ring where she fell.
-	world.combat._ring_given.erase(1)
-	var far := ForestMap.center(world.map.path[1])
-	var bear: Enemy = world.combat.enemies[world.combat.spawn_enemy("bear", far)]
-	player.global_position = far + Vector3(4, 0.1, 0)
+	# Beyond her leash she does not follow but goes back to the cave.
+	var away := home + (home - cave).normalized() * (Combat.CAVE_LEASH + 8.0)
+	player.global_position = away + Vector3(0, 0.1, 0)
+	bear.alert(1)
+	await _wait(3.0)
+	_check(bear.global_position.distance_to(home) < Combat.CAVE_LEASH, "the she-bear stays by her cave")
+	player.global_position = cave + Vector3(1, 0.1, 1)
 	await _wait(0.3)
-	var fell := bear.global_position
 	world.combat._damage_enemy(bear, 99999.0, Vector3.FORWARD, 0.0, 1)
-	await _wait(3.4)
-	_check(world.bear_spot.is_finite() and world.loot.visible_items.values().any(func(entry: Dictionary) -> bool:
-			return entry.item.unique == "monks_ring" and entry.node.global_position.distance_to(fell) < 3.0), "the she-bear drops the ring where she falls")
+	world.combat.dev["god"] = false
+	await _wait(3.6)
+	_check(cave_lid != null and cave_lid.global_basis.z.angle_to(shut.z) > deg_to_rad(60.0), "the chest opens when the she-bear dies")
+	var by_chest: Array = world.loot.visible_items.values().filter(func(entry: Dictionary) -> bool: return entry.node.global_position.distance_to(cave_chest.global_position) < 4.0)
+	_check(by_chest.any(func(entry: Dictionary) -> bool: return entry.item.unique == "monks_ring"), "the ring lies by the chest")
+	_check(by_chest.size() >= 3, "other things lie by the chest too (%d)" % by_chest.size())
+	if not folder.is_empty():
+		get_viewport().get_texture().get_image().save_png(folder.path_join("cave_chest.png"))
 	_check(Save.character.waypoints.size() == 1, "no forest waypoint found yet")
 	Save.inventory.add(Items.create_unique("monks_ring", 2))
 	_check(Quests.goal("ring") == "quest.ring.goal_return", "the goal changes once the ring is found")
@@ -2268,6 +2356,9 @@ func _village(folder: String) -> void:
 	player.global_position = Vector3(0, 0.1, 3)
 	await _wait(0.3)
 	_check(hud.windows.shop.is_empty(), "walking away closes trade")
+	hud.bar._unhandled_input(_mouse_button(hud.bar._button_rect(ActionBar.BUTTONS.find("quests")).get_center(), true))
+	_check(hud.quests.log_open, "the bar button opens the quest log")
+	hud.quests.toggle_log()
 	if not folder.is_empty():
 		# The quest log, the tracker and the aura icon.
 		Save.character.quests.ring = 1

@@ -26,6 +26,8 @@ var build: Dictionary = Progress.new_build()
 var skill_cooldowns: Dictionary = {}
 ## Seconds left of the war cry.
 var buff_left := 0.0
+## Extra damage in percent of the war cry now on the hero.
+var buff_power := 0.0
 ## Set by the HUD while the mouse is busy with windows or item names.
 var mouse_blocked := false
 var input_enabled := true
@@ -257,8 +259,9 @@ func _perform(id: String, yaw: float) -> void:
 			voice("war_cry")
 
 
-func show_buff(time: float) -> void:
+func show_buff(time: float, power := 0.0) -> void:
 	buff_left = time
+	buff_power = power
 	Fx.burst(get_parent(), _visual.global_position, Color("e8b850"), 1.5)
 
 
