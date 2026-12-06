@@ -3,9 +3,9 @@ extends Control
 ## Map of the surroundings, turned like the camera so that up is where the camera
 ## looks. The small one sits in a corner and can be dragged; the large one (Tab) is
 ## drawn over the game or in a window. Like an old automap it only shows what the
-## hero has seen (World.revealed): walls of the forest and clumps of trees and
-## rocks as uneven lines, the village, portals, waypoints, people with their
-## names, enemies and allies. Openings between parts are simply gaps.
+## hero has seen (World.revealed): the uneven edges of the forest, a faint trail,
+## the village, portals, waypoints, the cave, people with their names, enemies
+## and allies. Single trees and rocks are left out; openings are simply gaps.
 
 const SMALL_SIZE := 220.0
 const SMALL_MIN := 120.0
@@ -22,17 +22,13 @@ const VILLAGE_GROUND := Color(0.6, 0.48, 0.3, 0.13)
 const WALL := Color("b7a27a")
 const WAYPOINT := Color("7fb2ff")
 const HOUSE := Color("7a5a3c")
-
-## Points of a clump outline between two of its corners.
-const CURVE_STEPS := 5
+const TRAIL := Color("a8875a")
 
 var world: World
 var windows: ItemWindows
 ## true for the large map shown with Tab.
 var large := false
 
-## Outline of each clump of trees and rocks (x, z), made once.
-var _clump_shapes: Array[PackedVector2Array] = []
 var _dragging := false
 var _grab := Vector2.ZERO
 
@@ -137,17 +133,13 @@ func _draw() -> void:
 	if inside.call(camp):
 		draw_circle(camp, 6.0 if large else 3.0, fade.call(Color.BLACK, 0.6))
 		draw_circle(camp, 4.5 if large else 2.5, fade.call(Color("ff9a3c")))
-	# Clumps of trees and rocks as uneven outlines.
-	if _clump_shapes.is_empty():
-		_clump_shapes = _clump_outlines()
-	for shape: PackedVector2Array in _clump_shapes:
-		var first := Vector3(shape[0].x, 0, shape[0].y)
-		if absf(first.x - center.x) > reach or absf(first.z - center.z) > reach or not world.is_revealed(first):
+	# The trail, faint and dashed, where the hero has been.
+	var trail: PackedVector3Array = world.map.trail
+	for i in range(0, trail.size() - 2, 4):
+		var from: Vector3 = trail[i]
+		if absf(from.x - center.x) > reach or absf(from.z - center.z) > reach or not world.is_revealed(from):
 			continue
-		for i in shape.size():
-			var a := shape[i]
-			var b := shape[(i + 1) % shape.size()]
-			_clipped_line(inner, to_screen.call(Vector3(a.x, 0, a.y)), to_screen.call(Vector3(b.x, 0, b.y)), fade.call(WALL, 0.55), 1.8 if large else 1.0)
+		_clipped_line(inner, to_screen.call(from), to_screen.call(trail[i + 2]), fade.call(TRAIL, 0.55), 2.0 if large else 1.2)
 	var font := get_theme_default_font()
 	for target: Dictionary in world.interactables:
 		var point: Vector2 = to_screen.call(target.pos)
@@ -212,38 +204,6 @@ func _draw() -> void:
 	var arrow := PackedVector2Array([middle + tip * length, middle - tip * length * 0.6 + side, middle - tip * length * 0.25, middle - tip * length * 0.6 - side])
 	draw_colored_polygon(arrow, fade.call(Color("f4ecd8")))
 	draw_polyline(arrow + PackedVector2Array([arrow[0]]), fade.call(Color.BLACK, 0.7), 1.0, true)
-
-
-## An uneven, smooth ring around each clump of trees and rocks.
-func _clump_outlines() -> Array[PackedVector2Array]:
-	var result: Array[PackedVector2Array] = []
-	for clump: Array in world.scenery.clumps:
-		var middle: Vector3 = clump[0]
-		var radius: float = clump[1]
-		var shape := PackedVector2Array()
-		for i in 9:
-			var angle := i * TAU / 9.0
-			var wobble := 0.82 + 0.36 * fposmod(sin(middle.x * 3.1 + middle.z * 1.7 + i * 2.3) * 917.3, 1.0)
-			shape.append(Vector2(middle.x, middle.z) + Vector2(radius * wobble, 0).rotated(angle))
-		result.append(_rounded(shape, CURVE_STEPS))
-	return result
-
-
-## A closed curve through the corners (Catmull-Rom), so outlines bend softly.
-static func _rounded(corners: PackedVector2Array, steps: int) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	var count := corners.size()
-	for i in count:
-		var p0 := corners[(i - 1 + count) % count]
-		var p1 := corners[i]
-		var p2 := corners[(i + 1) % count]
-		var p3 := corners[(i + 2) % count]
-		for step in steps:
-			var t := float(step) / steps
-			var t2 := t * t
-			var t3 := t2 * t
-			result.append(0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3))
-	return result
 
 
 static func _corners(rect: Rect2) -> PackedVector2Array:

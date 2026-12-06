@@ -1,13 +1,15 @@
 class_name ForestMap
 extends RefCounted
 ## Layout of the world: the village in the south and the forest north of its
-## gate. The forest is one wide area as in Diablo 2: a block of square cells
-## with a few corners cut off, so its edge is uneven. Most cells are open to
+## gate. The forest is one wide area as in Diablo 2: a band of square cells
+## three wide that wanders north row by row, with pockets to the sides and a
+## few cells of the edge cut off, so it stretches one way and its edge is uneven. Most cells are open to
 ## their neighbours; some borders are lines of trees with a gap and a few are
 ## closed, so the area has parts without being a maze. A random tree of ways
 ## keeps every cell reachable. The way on (the end, later the road to the
-## fields) lies somewhere on the northern edge and the bear's cave in a far
-## corner, so both have to be found. Deeper cells hold stronger enemies. Walls
+## fields) lies at the far end of the band and the bear's cave in a corner
+## halfway there, so both have to be found. A trail leads from the gate to the
+## end, not to every place. Deeper cells hold stronger enemies. Walls
 ## wander a little, so the forest has no straight edges. Everything comes from
 ## the given random generator, so all players get the same forest.
 
@@ -15,13 +17,23 @@ const CELL := 48.0
 ## The village (x, z); its gate is in the middle of the northern fence.
 const VILLAGE := Rect2(-28, -14, 56, 44)
 const GATE := Vector3(0, 0, -14)
-## The area: cells from -MAX_SIDE to MAX_SIDE across and ROWS rows north of the gate.
+## The area: ROWS rows north of the gate, each three cells wide around a middle
+## that moves at most one cell sideways per row and stays within MAX_SIDE.
 const MAX_SIDE := 2
-const ROWS := 5
+const ROWS := 8
 ## The end lies in the last row, this many rows north of the gate.
 const MIN_ROWS := ROWS - 1
-## How many cells of the edge are cut off, so the area is not a square.
-const CUT_CELLS := [3, 6]
+## Chance of a pocket: one more cell beside a row.
+const POCKET_CHANCE := 0.4
+## How many cells of the edge are cut off, so the edge is uneven.
+const CUT_CELLS := [1, 3]
+## The cave lies about this many steps from the gate.
+const CAVE_DEPTH := 5
+## The trail: how far its bends wander from the middle of a cell, its width,
+## and how far from it the distance to the trail is known.
+const TRAIL_WANDER := 9.0
+const TRAIL_WIDTH := 3.6
+const TRAIL_REACH := 7
 ## Borders between neighbours: open, a line of trees with a gap, or closed.
 ## Borders on the tree of ways are never closed.
 const BORDERS_ON_WAY := {"open": 0.7, "partial": 0.3}
@@ -78,6 +90,10 @@ var borders: Dictionary = {}
 var ways: Dictionary = {}
 ## Cells of the way from the gate to the end, in order.
 var path: Array[Vector2i] = []
+## The trail from the gate to the end: points about a metre apart.
+var trail := PackedVector3Array()
+## Squares of a metre near the trail -> distance from it.
+var _trail_near: Dictionary = {}
 ## The cell of the bear's cave and the middle of the cave (the ring lies there).
 var cave := Vector2i(0, -99)
 var cave_spot := Vector3.INF
@@ -91,6 +107,7 @@ var packs: Array[Dictionary] = []
 func _init(rng: RandomNumberGenerator) -> void:
 	_lay_area(rng)
 	_measure_depth()
+	_lay_trail(rng)
 	for cell: Vector2i in kinds:
 		kinds[cell] = "end" if cell == path.back() else _roll_kind(rng)
 	_place_cave(rng)
@@ -113,7 +130,7 @@ func waypoints() -> Array[Dictionary]:
 	return result
 
 
-## A far corner off the way to the end: deep, with few neighbours.
+## A corner off the way to the end, about halfway there, with few neighbours.
 func _place_cave(rng: RandomNumberGenerator) -> void:
 	var best := -1
 	var cells := all_cells()
@@ -122,7 +139,7 @@ func _place_cave(rng: RandomNumberGenerator) -> void:
 		if cell in path:
 			continue
 		var neighbours := STEPS.filter(func(step: Vector2i) -> bool: return has_cell(cell + step)).size()
-		var score: int = depth[cell] * 10 + (4 - neighbours) * 6 + rng.randi_range(0, 5)
+		var score: int = -absi(depth[cell] - CAVE_DEPTH) * 10 + (4 - neighbours) * 6 + rng.randi_range(0, 5)
 		if score > best:
 			best = score
 			cave = cell
@@ -142,7 +159,7 @@ func _place_pois(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 		for attempt in 10:
 			var spot := center(cell) + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
 			if spot.distance_to(center(cell)) < 10.0 or pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < 10.0) \
-					or on_way(cell, spot, 5.0):
+					or on_way(cell, spot, 5.0) or trail_distance(spot) < 6.0:
 				continue
 			# Fronts face the camera (south or east), so nothing hides behind them.
 			pois.append({"kind": kind, "pos": spot, "turn": [0.0, 90.0][rng.randi() % 2] + rng.randf_range(-15, 15), "cell": cell})
@@ -229,7 +246,7 @@ func level_at(pos: Vector3) -> int:
 	var cell := cell_at(pos)
 	if not has_cell(cell) or not cell_rect(cell).grow(0.01).has_point(Vector2(pos.x, pos.z)):
 		return 1
-	return mini(1 + depth[cell] / 2, MAX_LEVEL)
+	return mini(1 + depth[cell] / 3, MAX_LEVEL)
 
 
 static func key(a: Vector2i, b: Vector2i) -> String:
@@ -328,12 +345,17 @@ func passages() -> Array[Array]:
 	return result
 
 
-## The block of cells with some of its edge cut off, a random tree of ways
+## The band of cells with some of its edge cut off, a random tree of ways
 ## through it, the kind of every border, and the way from the gate to the end.
 func _lay_area(rng: RandomNumberGenerator) -> void:
+	var band := 0
 	for y in ROWS:
-		for x in range(-MAX_SIDE, MAX_SIDE + 1):
+		if y > 1:
+			band = clampi(band + rng.randi_range(-1, 1), -MAX_SIDE, MAX_SIDE)
+		for x in range(band - 1, band + 2):
 			kinds[Vector2i(x, y)] = ""
+		if y > 1 and rng.randf() < POCKET_CHANCE:
+			kinds[Vector2i(band + (2 if rng.randf() < 0.5 else -2), y)] = ""
 	var to_cut := rng.randi_range(CUT_CELLS[0], CUT_CELLS[1])
 	for attempt in 60:
 		if to_cut == 0:
@@ -411,6 +433,43 @@ func _way_to(goal: Vector2i) -> Array[Vector2i]:
 	while result[0] != Vector2i.ZERO:
 		result.insert(0, came[result[0]])
 	return result
+
+
+## A winding trail from the gate through the gaps of the way to the end,
+## bending around the middles of its cells.
+func _lay_trail(rng: RandomNumberGenerator) -> void:
+	var points: Array[Vector3] = [GATE + Vector3(0, 0, 3), GATE]
+	for i in path.size():
+		if i > 0:
+			points.append(gaps[key(path[i - 1], path[i])])
+		var bend := Vector3(rng.randf_range(-TRAIL_WANDER, TRAIL_WANDER), 0, rng.randf_range(-TRAIL_WANDER, TRAIL_WANDER))
+		points.append(center(path[i]) + (Vector3.ZERO if i == path.size() - 1 else bend))
+	points.append(points.back())
+	trail.clear()
+	for i in range(1, points.size() - 2):
+		var p0 := points[i - 1]
+		var p1 := points[i]
+		var p2 := points[i + 1]
+		var p3 := points[i + 2]
+		var steps := maxi(ceili(p1.distance_to(p2)), 1)
+		for step in steps:
+			var t := float(step) / steps
+			trail.append(0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
+					+ (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t))
+	trail.append(points.back())
+	for point: Vector3 in trail:
+		var here := Vector2i(floori(point.x), floori(point.z))
+		for dx in range(-TRAIL_REACH, TRAIL_REACH + 1):
+			for dz in range(-TRAIL_REACH, TRAIL_REACH + 1):
+				var square := here + Vector2i(dx, dz)
+				var distance := Vector2(square.x + 0.5 - point.x, square.y + 0.5 - point.z).length()
+				if distance < _trail_near.get(square, INF):
+					_trail_near[square] = distance
+
+
+## How far a spot is from the trail; INF when further than TRAIL_REACH.
+func trail_distance(spot: Vector3) -> float:
+	return _trail_near.get(Vector2i(floori(spot.x), floori(spot.z)), INF)
 
 
 func _measure_depth() -> void:

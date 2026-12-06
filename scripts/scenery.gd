@@ -61,6 +61,9 @@ const WAYPOINT_SHINE := 2.6
 const WALL_LAYER := 8
 ## Paths through a cell (centre to each opening) stay this free.
 const PATH_WIDTH := 2.6
+## Trees and rocks keep this far from the middle of the trail, plants this far.
+const TRAIL_CLEAR := 4.5
+const TRAIL_PLANTS := 1.8
 
 ## Dark tints: the originals are made for sunny scenes.
 const LEAF_TINT := Color(0.36, 0.42, 0.36)
@@ -86,8 +89,11 @@ static var clear_area := Rect2()
 static var _materials: Dictionary = {}
 static var _faded_materials: Dictionary = {}
 
+var _map: ForestMap
+
 
 func build(rng: RandomNumberGenerator, map: ForestMap) -> void:
+	_map = map
 	var area := map.bounds()
 	_ground(rng, area)
 	_border(area)
@@ -179,6 +185,7 @@ func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i) -> v
 			var tree_kind := rng.randf()
 			var variant := rng.randi()
 			if _kept_clear(here) or here.distance_to(middle) < ForestMap.OPEN_MIDDLE or map.on_way(cell, here, PATH_WIDTH) \
+					or map.trail_distance(here) < TRAIL_CLEAR \
 					or keep_off.any(func(spot_radius: Array) -> bool: return here.distance_to(spot_radius[0]) < spot_radius[1]):
 				continue
 			if is_tree:
@@ -398,6 +405,9 @@ func _ground(rng: RandomNumberGenerator, area: Rect2) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/ground.gdshader")
 	material.set_shader_parameter("patches", patches)
+	var fire := Village.campfire()
+	material.set_shader_parameter("camp_center", Vector2(fire.x, fire.z))
+	_trail_texture(material, area)
 	for layer: Array in [["soil", "Ground106"], ["moss", "Ground037"]]:
 		material.set_shader_parameter(layer[0] + "_color", load(PHOTOS + layer[1] + "_Color.jpg"))
 		material.set_shader_parameter(layer[0] + "_normal", load(PHOTOS + layer[1] + "_NormalGL.jpg"))
@@ -410,6 +420,24 @@ func _ground(rng: RandomNumberGenerator, area: Rect2) -> void:
 	mesh.position = middle
 	add_child(mesh)
 	_solid_box(Vector3(plane.size.x, 1, plane.size.y), middle + Vector3(0, -0.5, 0))
+
+
+## The trail drawn into a picture of the area, a pixel per metre: bright on the
+## trail, fading out at its edge. The ground shader lays bare soil there.
+func _trail_texture(material: ShaderMaterial, area: Rect2) -> void:
+	var origin := area.position.floor()
+	var size := Vector2i(ceili(area.size.x) + 1, ceili(area.size.y) + 1)
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_L8)
+	var half := ForestMap.TRAIL_WIDTH / 2.0
+	for y in size.y:
+		for x in size.x:
+			var distance := _map.trail_distance(Vector3(origin.x + x + 0.5, 0, origin.y + y + 0.5))
+			if distance < half + 1.5:
+				var bright := clampf((half + 1.5 - distance) / 2.0, 0.0, 1.0)
+				image.set_pixel(x, y, Color(bright, bright, bright))
+	material.set_shader_parameter("trail", ImageTexture.create_from_image(image))
+	material.set_shader_parameter("trail_origin", origin)
+	material.set_shader_parameter("trail_size", Vector2(size))
 
 
 ## Invisible walls around everything; the walls of trees and the fence normally
@@ -586,7 +614,9 @@ func _plants(rng: RandomNumberGenerator, area: Rect2, share: float) -> void:
 			if share < 1.0 and (spot.distance_to(Village.campfire()) < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
 					or houses.any(func(house: Rect2) -> bool: return house.grow(0.3).has_point(Vector2(spot.x, spot.z)))):
 				continue
-			# Nothing grows through a chest.
+			# Nothing grows on the trail or through a chest.
+			if _map and _map.trail_distance(spot) < TRAIL_PLANTS:
+				continue
 			if chests.values().any(func(chest: Node3D) -> bool: return chest.position.distance_to(spot) < CHEST_CLEAR):
 				continue
 			places.append(Transform3D(place, spot))

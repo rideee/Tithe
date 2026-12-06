@@ -130,14 +130,17 @@ func _draw() -> void:
 		var middle: Vector3 = (wall[0] + wall[1]) / 2.0
 		if seen.has(ForestMap.cell_at(middle)) or seen.has(ForestMap.cell_at(middle + Vector3(0, 0, 1))):
 			draw_line(at.call(wall[0]), at.call(wall[1]), Color(FOREST_INK, 0.75), 2.0, true)
-	# The road north along the main path.
-	var road: Array[Vector2] = [at.call(Vector3(0, 0, 8)), at.call(ForestMap.GATE)]
-	for cell: Vector2i in world.map.path:
-		if not seen.has(cell):
-			break
-		road.append(at.call(ForestMap.center(cell)))
-	for i in road.size() - 1:
-		_dashed(road[i], road[i + 1], ROAD)
+	# The trail from the gate to the end, where the hero has been.
+	var trail: PackedVector3Array = world.map.trail
+	var run := PackedVector2Array()
+	for i in range(0, trail.size(), 3):
+		if world.is_revealed(trail[i]):
+			run.append(at.call(trail[i]))
+		if (not world.is_revealed(trail[i]) or i + 3 >= trail.size()) and run.size() > 1:
+			draw_polyline(run, Color(ROAD, 0.55), 2.0, true)
+			run.clear()
+		elif not world.is_revealed(trail[i]):
+			run.clear()
 	# The village: fence, houses and the name.
 	var village := ForestMap.VILLAGE
 	var village_rect := Rect2(at.call(Vector3(village.position.x, 0, village.position.y)), village.size * scale)
