@@ -42,3 +42,5 @@ Model własny (Kimi, Blender 5.3, skrypt `tools/make_iron_cap.py`), CC BY-SA 4.0
 Modele i tekstury własne (Kimi, Blender 5.3, skrypt `tools/make_forest_chests.py`), CC BY-SA 4.0: `assets/props/chests` — `ForestChest_Clean`, `ForestChest_Mossy`, `ForestChest_Heavy`; wspólna skala, osobny `Lid_Pivot`, animacja `Open`, mapy Albedo/Normal/Roughness, spakowane źródła `.blend` i podglądy `.png`.
 
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.
+
+Dźwięki własne (Claude, synteza w `tools/make_drop_sounds.py`), CC BY-SA 4.0: `assets/sounds/drop_metal_*`, `drop_jewel_*`, `drop_glass_*` i `drop_legendary` — upadające przedmioty (broń, biżuteria, mikstury) i dzwon przedmiotu legendarnego.

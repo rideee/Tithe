@@ -1247,6 +1247,11 @@ func _smooth() -> void:
 
 ## Items, inventory, saving and solo loot.
 func _items() -> void:
+	# Falling items: a quiet sound by material, legendary ones their bell.
+	for sound in ["item_drop", "drop_metal", "drop_jewel", "drop_glass", "drop_legendary"]:
+		_check(Sound._streams.has(sound), "drop sound %s is loaded" % sound)
+	_check(Loot.drop_sound(Items.create("broad_sword", 3)) == "drop_metal" and Loot.drop_sound(Items.create("wooden_shield", 3)) == "item_drop",
+			"weapons fall with metal, shields with the soft drop")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var rarities := [0, 0, 0, 0]

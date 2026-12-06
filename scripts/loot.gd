@@ -149,6 +149,20 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				place(item, player.sim_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), 0)
 
 
+## Quiet sound of an ordinary item falling, by what it is made of (legendary
+## items ring their own bell, see the ground_add event).
+static func drop_sound(item: Dictionary) -> String:
+	var base: Dictionary = Items.BASES.get(item.get("base", ""), {})
+	match base.get("slot", ""):
+		"weapon":
+			return "drop_metal"
+		"ring", "amulet":
+			return "drop_jewel"
+		"offhand":
+			return "drop_metal" if base.has("damage") else "item_drop"
+	return "item_drop"
+
+
 func _on_event(event: String, args: Array) -> void:
 	match event:
 		"ground_add":
@@ -156,10 +170,12 @@ func _on_event(event: String, args: Array) -> void:
 			node.position = args[2]
 			add_child(node)
 			visible_items[args[0]] = {"item": args[1], "node": node}
-			Sound.play_at("item_drop", args[2], -8.0)
 			if args[1].rarity == Items.Rarity.UNIQUE and not args[1].known:
+				Sound.play_at("drop_legendary", args[2], 0.0, 0.0)
 				Fx.text(self, args[2] + Vector3.UP * 2.0, Lang.t("item.legendary"), Items.LEGENDARY_TEXT)
 				Fx.burst(self, args[2], Combat.LEGENDARY_COLOR, 3.0)
+			else:
+				Sound.play_at(drop_sound(args[1]), args[2], -7.0)
 		"ground_remove":
 			if not visible_items.has(args[0]):
 				return
@@ -178,6 +194,7 @@ func _on_event(event: String, args: Array) -> void:
 			supply.position = args[1]
 			add_child(supply)
 			pickups.append({"kind": args[0], "node": supply})
+			Sound.play_at("item_drop" if args[0] == "scrolls" else "drop_glass", args[1], -10.0)
 		"gold":
 			Save.add_gold(args[0])
 			Sound.play("gold", -4.0, "Effects")
