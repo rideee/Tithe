@@ -133,7 +133,7 @@ func _draw() -> void:
 			continue
 		_clipped_line(inner, to_screen.call(wall[0]), to_screen.call(wall[1]), fade.call(WALL, 0.8), 2.5 if large else 1.6)
 	# Campfire.
-	var camp: Vector2 = to_screen.call(Vector3.ZERO)
+	var camp: Vector2 = to_screen.call(Village.campfire())
 	if inside.call(camp):
 		draw_circle(camp, 6.0 if large else 3.0, fade.call(Color.BLACK, 0.6))
 		draw_circle(camp, 4.5 if large else 2.5, fade.call(Color("ff9a3c")))

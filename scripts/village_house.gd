@@ -3,8 +3,8 @@ class_name VillageHouse
 extends Node3D
 ## A house of the village in scenes/village.tscn. Move and turn it in the
 ## editor; the game builds it where it stands. The door is in the front wall,
-## the side facing +Z (south when not turned). Keep fronts to the south or the
-## east: the camera looks from the south-east and a house must not hide anyone.
+## the side facing +Z (south when not turned). The camera looks from the
+## south-east: keep people out of the few metres north-west of a house.
 
 ## Width along the front x depth in metres. The walls are 2 m modules and
 ## roofs exist only for these sizes.

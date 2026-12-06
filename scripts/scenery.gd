@@ -452,19 +452,23 @@ func _outer_forest(rng: RandomNumberGenerator, map: ForestMap) -> void:
 		_many(OUTER_TREES[chunk.z], chunks[chunk])
 
 
-## Things around the campfire stand in the village scene (group Camp). Heroes
-## appear between them (World.spawn_point), so they keep off the four main directions.
+## The campfire burns where the village scene puts it; the things around it
+## stand in its group Camp. Heroes appear between them (World.spawn_point), so
+## they keep off the four main directions.
 func _camp() -> void:
-	_campfire()
+	var fire := Node3D.new()
+	fire.position = Village.campfire()
+	add_child(fire)
+	_campfire(fire)
 
 
-func _campfire() -> void:
+func _campfire(fire: Node3D) -> void:
 	for i in 9:
 		var stone := _model(NATURE, ROCKS[i % 3])
 		stone.position = Vector3(0.75, 0, 0).rotated(Vector3.UP, i * TAU / 9.0)
 		stone.rotation.y = i * 2.1
 		stone.scale = Vector3.ONE * 0.11
-		add_child(stone)
+		fire.add_child(stone)
 	var bark := StandardMaterial3D.new()
 	bark.albedo_color = Color("241811")
 	for i in 5:
@@ -478,7 +482,7 @@ func _campfire() -> void:
 		piece.material_override = bark
 		piece.rotation = Vector3(0.85, i * TAU / 5.0, 0)
 		piece.position = Vector3(0, 0.28, 0) + Basis(Vector3.UP, i * TAU / 5.0) * Vector3(0, 0, -0.22)
-		add_child(piece)
+		fire.add_child(piece)
 	var flames := CPUParticles3D.new()
 	flames.position.y = 0.25
 	flames.amount = 55
@@ -510,9 +514,9 @@ func _campfire() -> void:
 	drop.material = glow
 	flames.mesh = drop
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(flames)
-	add_child(FireLight.new())
-	Sound.loop_at("campfire", self, 0.0, 3.0)
+	fire.add_child(flames)
+	fire.add_child(FireLight.new())
+	Sound.loop_at("campfire", fire, 0.0, 3.0)
 	var sparks := CPUParticles3D.new()
 	sparks.position.y = 0.6
 	sparks.amount = 14
@@ -533,8 +537,8 @@ func _campfire() -> void:
 	spark.material = hot
 	sparks.mesh = spark
 	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sparks)
-	_solid_cylinder(Vector3.ZERO, 0.85)
+	fire.add_child(sparks)
+	_solid_cylinder(fire.position, 0.85)
 
 
 func _tree(pos: Vector3, kind: float, variant: int, size: float, turn: float) -> void:
@@ -579,7 +583,7 @@ func _plants(rng: RandomNumberGenerator, area: Rect2, share: float) -> void:
 		for i in roundi(plant[1] * share * area.get_area() / PLANT_AREA):
 			var spot := _random_spot(rng, area)
 			var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(plant[2][0], plant[2][1]))
-			if share < 1.0 and (spot.length() < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
+			if share < 1.0 and (spot.distance_to(Village.campfire()) < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
 					or houses.any(func(house: Rect2) -> bool: return house.grow(0.3).has_point(Vector2(spot.x, spot.z)))):
 				continue
 			# Nothing grows through a chest.
