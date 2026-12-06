@@ -183,6 +183,24 @@ W każdym zadaniu jest ukryta poszlaka. Komplet trzech odblokowuje możliwość 
 - Opisy gry, zrzuty ekranu i nazwy widoczne dla gracza nie zdradzają finału (P).
 - Akt drugi przejmie wybór z bieżącego przejścia (P).
 
+### Początek gry (decyzje autora 2026-12-06)
+
+Dziś postać pojawia się przy ognisku i nikt nic nie mówi. Gra potrzebuje wprowadzenia, które od razu wciąga w intrygę zakonu, ale niczego nie zdradza.
+
+- **Bohater to wędrowiec:** obcy, który trafia do wsi w złym momencie i zostaje wciągnięty w jej sprawy.
+- **Wstęp na planszach (P: 5–6 ilustracji z tekstem):**
+  1. Dolina, wieś i klasztor na wzgórzu, który od pokoleń „opiekuje się” okolicą.
+  2. Daniny rosną z roku na rok: najpierw zboże, potem bydło.
+  3. Kto nie płaci, traci dom; nocą wozy jadą drogą pod górę, do klasztoru, i wiozą ludzi.
+  4. Wędrowiec idzie drogą przez las i widzi dym nad spaloną zagrodą.
+  5. Brama wsi, przy niej mnich opatruje rannych.
+- **Krótki filmik w silniku (P: 30–45 s)** zamiast lub po planszach: noc na polach, zbrojni z herbem zakonu wywlekają chłopa z domu, zagroda płonie, wóz z ludźmi odjeżdża w stronę klasztoru. Bez imion i bez zdradzania roli mnicha.
+- **Intryga od razu:** pierwsze sceny pokazują okrucieństwo zakonu, a mnich zjawia się jako ten, który pomaga. Przy drugim przejściu ta sama scena znaczy co innego.
+- **Postać wprowadzająca (jak Warriv w D2): sołtys.** Gdy bohater pierwszy raz pojawi się we wsi, sołtys podchodzi do ogniska i sam zaczyna rozmowę: kim jest, co się dzieje we wsi, kto tu mieszka (kupiec, kowal, myśliwa, mnich), gdzie jest skrzynia i jak wrócić portalem. Na końcu wskazuje mnicha przy bramie i pierwsze zadanie. Mnich przestaje zaczepiać bohatera sam przy bramie, jeśli sołtys już go przedstawił (P).
+- **Głosy:** po polsku postacie mówią głosem z syntezy mowy (TTS), po angielsku na razie same napisy. Narzędzie i głosy muszą mieć licencję pozwalającą na publiczne repozytorium i darmowe wydanie; przed pobraniem pytamy autora.
+- **Ilustracje:** przygotowuje Claude: własne obrazy wygenerowane narzędziami albo gotowe zasoby z internetu na licencji pozwalającej na publiczne repo (wpis w ASSETS.md, pytanie przed pobraniem). Styl mroczny i realistyczny jak gra, bez stylu bajki.
+- Wstęp można pominąć i obejrzeć ponownie z menu (P). Pokazuje się przy pierwszym wejściu do gry nową postacią.
+
 ### Plan aktu pierwszego (decyzje autora 2026-12-06)
 
 Akt ma być długi i bogaty jak pierwszy akt Diablo 2: kilka dużych obszarów, podziemia, zadania wymagające szukania i drobne sprawy ludzi ze wsi. Pierwsze przejście ok. 2–3 godzin (P), kolejne krócej. Poborca nie jest bossem aktu, tylko mini-bossem pól.
@@ -232,14 +250,15 @@ Akt ma być długi i bogaty jak pierwszy akt Diablo 2: kilka dużych obszarów, 
 
 1. Generator szerokich obszarów i przebudowa lasu (z grotą).
 2. Przejścia między obszarami, kamień podróży w każdym, mapa regionu z wieloma obszarami.
-3. Pola i spalone zagrody: poborca, karawana, krzywda, krowa.
-4. Generator lochów z modułów: piwnica stodoły.
-5. Bagna: zaginieni, dezerter, zaginiony syn.
-6. Obóz najemników (stała scena) i jego loch.
-7. Cmentarz i krypty, grabarz.
-8. Klasztor: dziedziniec (scena) i wnętrze.
-9. Kopalnia, finał, opat i Wierzyciel, NG+.
-10. Wydanie 0.1 po ukończeniu całego aktu.
+3. Początek gry: plansze, filmik, sołtys wprowadzający, głosy TTS po polsku.
+4. Pola i spalone zagrody: poborca, karawana, krzywda, krowa.
+5. Generator lochów z modułów: piwnica stodoły.
+6. Bagna: zaginieni, dezerter, zaginiony syn.
+7. Obóz najemników (stała scena) i jego loch.
+8. Cmentarz i krypty, grabarz.
+9. Klasztor: dziedziniec (scena) i wnętrze.
+10. Kopalnia, finał, opat i Wierzyciel, NG+.
+11. Wydanie 0.1 po ukończeniu całego aktu.
 
 ## 8. Wrogowie
 
@@ -369,6 +388,8 @@ Tłumaczenia z plików działają od pierwszego ekranu z tekstem.
 Pełne drzewka, zdrada, finał z opatem, potem Wierzyciel, NG+, pełne filtry skrzynki i hazard należą do wydania 0.1.
 
 ### Później
+
+**Menu główne do całkowitej przebudowy** (decyzja autora 2026-12-06): wygląd, układ i to, co w nim jest, zaplanujemy z autorem później.
 
 Własne modele broni legendarnych i nowa animacja wybuchu ognia (notatki autora). Cechy elit i dodatkowe ataki bossów w NG+, akt drugi, czarodziejka, łatwiejsze łączenie przez internet, ewentualnie pad.
 
