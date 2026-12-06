@@ -2282,9 +2282,12 @@ func _village(folder: String) -> void:
 	_check(not blocked.call(Vector3(0, 0, -11), Vector3(0, 0, -17)), "the gate is open")
 	_check(blocked.call(Vector3(-6, 0, -12), Vector3(-6, 0, -17)), "the fence beside the gate is closed")
 	# Houses stand by the northern and western fence, fronts to the camera, so no house hides anyone.
-	for house: Dictionary in Village.HOUSES:
-		_check(house.face in ["south", "east"], "house fronts face the camera")
-	for person: Dictionary in Village.PEOPLE:
+	# Fronts to the south (turn 0) or the east (90°), a little skew allowed.
+	for house: Dictionary in Village.houses():
+		var turn := wrapf(rad_to_deg(house.turn), -180.0, 180.0)
+		_check(turn > -30.0 and turn < 120.0, "house fronts face the camera")
+	_check(Village.people().size() == 5 and Village.things().any(func(thing: Dictionary) -> bool: return thing.stash), "the village scene has its people and the stash")
+	for person: Dictionary in Village.people():
 		# The camera looks from the south-east: no house may stand on the way to it.
 		var hidden := false
 		for step in 20:

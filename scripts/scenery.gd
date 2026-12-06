@@ -35,20 +35,6 @@ const PLANTS := [
 	["Pebble_Round_2", 120, [0.6, 1.5]],
 	["Bush_Common", 30, [0.45, 0.7]],
 ]
-## Prop, position around the campfire, rotation in degrees. Heroes appear
-## between them (World.spawn_point), so they keep off the four main directions.
-const STASH_POSITION := Vector3(-3.4, 0, 3.0)
-const CAMP := [
-	["Chest_Wood", STASH_POSITION, 40.0],
-	# Benches lie across the way to the fire, so whoever sits faces it.
-	["Bench", Vector3(2.6, 0, 2.6), 45.0],
-	["Bench", Vector3(-2.6, 0, -2.6), -135.0],
-	["Stool", Vector3(2.5, 0, -2.4), 30.0],
-	["Cauldron", Vector3(-1.0, 0, 4.6), 0.0],
-	["Crate_Wooden", Vector3(-4.6, 0, 2.0), 15.0],
-	["Bag", Vector3(-4.3, 0, 3.8), 30.0],
-	["Barrel", Vector3(4.4, 0, 2.2), 0.0],
-]
 ## Plants are counted for this much ground (m²) and scaled to each part.
 const PLANT_AREA := 3600.0
 ## The village has fewer plants: people walk there.
@@ -466,9 +452,9 @@ func _outer_forest(rng: RandomNumberGenerator, map: ForestMap) -> void:
 		_many(OUTER_TREES[chunk.z], chunks[chunk])
 
 
+## Things around the campfire stand in the village scene (group Camp). Heroes
+## appear between them (World.spawn_point), so they keep off the four main directions.
 func _camp() -> void:
-	for item: Array in CAMP:
-		_prop(PROPS, item[0], item[1], item[2])
 	_campfire()
 
 

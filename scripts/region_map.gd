@@ -143,7 +143,7 @@ func _draw() -> void:
 	var village_rect := Rect2(at.call(Vector3(village.position.x, 0, village.position.y)), village.size * scale)
 	draw_rect(village_rect, Color(0.6, 0.45, 0.25, 0.25))
 	draw_rect(village_rect, Color(INK, 0.8), false, 2.0)
-	for house: Dictionary in Village.HOUSES:
+	for house: Dictionary in Village.houses():
 		var shape := PackedVector2Array()
 		for corner: Vector2 in Village.outline(house):
 			shape.append(at.call(Vector3(corner.x, 0, corner.y)))

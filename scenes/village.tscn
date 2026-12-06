@@ -1,0 +1,369 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/village_layout.gd" id="1_pldg8"]
+[ext_resource type="Script" path="res://scripts/village_house.gd" id="2_mv8fa"]
+[ext_resource type="Script" path="res://scripts/village_person.gd" id="3_agvku"]
+[ext_resource type="Script" path="res://scripts/village_thing.gd" id="4_5m02y"]
+[ext_resource type="Script" path="res://scripts/village_pen.gd" id="5_7sh0f"]
+
+[node name="Village" type="Node3D" unique_id=590278289]
+script = ExtResource("1_pldg8")
+
+[node name="Houses" type="Node3D" parent="." unique_id=207588518]
+
+[node name="House" type="Node3D" parent="Houses" unique_id=1480118360]
+transform = Transform3D(0.98768836, 0, -0.15643448, 0, 1, 0, 0.15643448, 0, 0.98768836, -20.4, 0, -9.9)
+script = ExtResource("2_mv8fa")
+
+[node name="House2" type="Node3D" parent="Houses" unique_id=1582743000]
+transform = Transform3D(0.9975641, 0, 0.06975647, 0, 1, 0, -0.06975647, 0, 0.9975641, -11.4, 0, -9.2)
+script = ExtResource("2_mv8fa")
+size = "6x8"
+walls = "UnevenBrick"
+chimney = false
+lamp = 1.2
+
+[node name="House3" type="Node3D" parent="Houses" unique_id=1335780100]
+transform = Transform3D(0.9945219, 0, -0.104528464, 0, 1, 0, 0.104528464, 0, 0.9945219, 10.8, 0, -9.1)
+script = ExtResource("2_mv8fa")
+size = "6x8"
+walls = "UnevenBrick"
+
+[node name="House4" type="Node3D" parent="Houses" unique_id=145343412]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 20.8, 0, -8.6)
+script = ExtResource("2_mv8fa")
+lamp = 0.8
+
+[node name="House5" type="Node3D" parent="Houses" unique_id=122696890]
+transform = Transform3D(0.1391731, 0, 0.99026805, 0, 1, 0, -0.99026805, 0, 0.1391731, -22.6, 0, 3.4)
+script = ExtResource("2_mv8fa")
+size = "6x8"
+lamp = 1.0
+
+[node name="House6" type="Node3D" parent="Houses" unique_id=1456442867]
+transform = Transform3D(-0.19080903, 0, 0.98162717, 0, 1, 0, -0.98162717, 0, -0.19080903, -23.6, 0, 14.6)
+script = ExtResource("2_mv8fa")
+walls = "UnevenBrick"
+lamp = 1.0
+
+[node name="House7" type="Node3D" parent="Houses" unique_id=2028794372]
+transform = Transform3D(0.087155804, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, 0.087155804, -24.6, 0, 24.4)
+script = ExtResource("2_mv8fa")
+size = "4x6"
+chimney = false
+
+[node name="People" type="Node3D" parent="." unique_id=541503952]
+
+[node name="Monk" type="Node3D" parent="People" unique_id=731446787]
+transform = Transform3D(-0.8274757, 0, -0.56150144, 0, 1, 0, 0.56150144, 0, -0.8274757, -4.75, 0, -13)
+script = ExtResource("3_agvku")
+kind = "monk"
+lean = 0.1
+
+[node name="Merchant" type="Node3D" parent="People" unique_id=1563157906]
+transform = Transform3D(-0.9678837, 0, -0.2513984, 0, 1, 0, 0.2513984, 0, -0.9678837, -11, 0, -3.7)
+script = ExtResource("3_agvku")
+kind = "merchant"
+
+[node name="Smith" type="Node3D" parent="People" unique_id=362988964]
+transform = Transform3D(-0.8715755, 0, 0.49026135, 0, 1, 0, -0.49026135, 0, -0.8715755, 11.6, 0, -3.4)
+script = ExtResource("3_agvku")
+kind = "smith"
+
+[node name="Elder" type="Node3D" parent="People" unique_id=2049699922]
+transform = Transform3D(-0.20810764, 0, -0.9781059, 0, 1, 0, 0.9781059, 0, -0.20810764, -19.4, 0, 14)
+script = ExtResource("3_agvku")
+
+[node name="Hunter" type="Node3D" parent="People" unique_id=179025646]
+transform = Transform3D(-0.70710677, 0, -0.70710677, 0, 1, 0, 0.70710677, 0, -0.70710677, -2.38, 0.05, -2.38)
+script = ExtResource("3_agvku")
+kind = "hunter"
+idle = "Sitting_Idle_Loop"
+
+[node name="Camp" type="Node3D" parent="." unique_id=476955105]
+
+[node name="Stash" type="Node3D" parent="Camp" unique_id=941291274]
+transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, -3.4, 0, 3)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Chest_Wood"
+solid = true
+stash = true
+
+[node name="Bench" type="Node3D" parent="Camp" unique_id=1084947356]
+transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 2.6, 0, 2.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Bench"
+solid = true
+stash = false
+
+[node name="Bench2" type="Node3D" parent="Camp" unique_id=214902558]
+transform = Transform3D(-0.70710677, 0, -0.70710677, 0, 1, 0, 0.70710677, 0, -0.70710677, -2.6, 0, -2.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Bench"
+solid = true
+stash = false
+
+[node name="Stool" type="Node3D" parent="Camp" unique_id=509429040]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 2.5, 0, -2.4)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Stool"
+solid = true
+stash = false
+
+[node name="Cauldron" type="Node3D" parent="Camp" unique_id=2083317367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 4.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Cauldron"
+solid = true
+stash = false
+
+[node name="Crate_Wooden" type="Node3D" parent="Camp" unique_id=965240254]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, -4.6, 0, 2)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Crate_Wooden"
+solid = true
+stash = false
+
+[node name="Bag" type="Node3D" parent="Camp" unique_id=1602821183]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, -4.3, 0, 3.8)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Bag"
+solid = true
+stash = false
+
+[node name="Barrel" type="Node3D" parent="Camp" unique_id=2074893012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0, 2.2)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Things" type="Node3D" parent="." unique_id=1418927435]
+
+[node name="Barrel_Apples" type="Node3D" parent="Things" unique_id=770475122]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 0, -4.4)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel_Apples"
+solid = true
+stash = false
+
+[node name="FarmCrate_Apple" type="Node3D" parent="Things" unique_id=1047503909]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, -13.6, 0, -4)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "FarmCrate_Apple"
+solid = true
+stash = false
+
+[node name="FarmCrate_Carrot" type="Node3D" parent="Things" unique_id=47605737]
+transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, -14.2, 0, -2.9)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "FarmCrate_Carrot"
+solid = true
+stash = false
+
+[node name="Crate_Wooden" type="Node3D" parent="Things" unique_id=1420231879]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, -15.8, 0, -6.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Crate_Wooden"
+solid = true
+stash = false
+
+[node name="Anvil_Log" type="Node3D" parent="Things" unique_id=208992587]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, 9.4, 0, -3.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Anvil_Log"
+solid = true
+stash = false
+
+[node name="Whetstone" type="Node3D" parent="Things" unique_id=774233730]
+transform = Transform3D(0.49999997, 0, -0.86602545, 0, 1, 0, 0.86602545, 0, 0.49999997, 13.8, 0, -3.9)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Whetstone"
+solid = true
+stash = false
+
+[node name="WeaponStand" type="Node3D" parent="Things" unique_id=2142229802]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.9, 0, -4.8)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "WeaponStand"
+solid = true
+stash = false
+
+[node name="Barrel" type="Node3D" parent="Things" unique_id=538266461]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0, -4.2)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Workbench" type="Node3D" parent="Things" unique_id=1759098532]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.2, 0, -6.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Workbench"
+solid = true
+stash = false
+
+[node name="Barrel2" type="Node3D" parent="Things" unique_id=904557987]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, -12.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Barrel3" type="Node3D" parent="Things" unique_id=682093245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.9, 0, -12.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Crate_Wooden2" type="Node3D" parent="Things" unique_id=990254066]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 16, 0, -11.2)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Crate_Wooden"
+solid = true
+stash = false
+
+[node name="Bench" type="Node3D" parent="Things" unique_id=1860143291]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -19.4, 0, 17.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Bench"
+solid = true
+stash = false
+
+[node name="Table_Large" type="Node3D" parent="Things" unique_id=166729756]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.4, 0, 19)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Table_Large"
+solid = true
+stash = false
+
+[node name="Dummy" type="Node3D" parent="Things" unique_id=1037131761]
+transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, -15.4, 0, 1.2)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Dummy"
+solid = true
+stash = false
+
+[node name="Barrel4" type="Node3D" parent="Things" unique_id=1220804435]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 8.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Crate_Wooden3" type="Node3D" parent="Things" unique_id=1012399969]
+transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, -21, 0, 9.4)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Crate_Wooden"
+solid = true
+stash = false
+
+[node name="Barrel5" type="Node3D" parent="Things" unique_id=1560617631]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.6, 0, -2.2)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Bucket_Wooden_1" type="Node3D" parent="Things" unique_id=1930313233]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0, 3)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Bucket_Wooden_1"
+solid = false
+stash = false
+
+[node name="Prop_Wagon" type="Node3D" parent="Things" unique_id=678728263]
+transform = Transform3D(0.34202015, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, 0.34202015, -4, 0, 24)
+script = ExtResource("4_5m02y")
+folder = "village"
+model = "Prop_Wagon"
+solid = true
+stash = false
+
+[node name="Prop_Crate" type="Node3D" parent="Things" unique_id=508338720]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, -0.8, 0, 25.6)
+script = ExtResource("4_5m02y")
+folder = "village"
+model = "Prop_Crate"
+solid = true
+stash = false
+
+[node name="Prop_Crate2" type="Node3D" parent="Things" unique_id=2145443541]
+transform = Transform3D(0.81915206, 0, 0.57357645, 0, 1, 0, -0.57357645, 0, 0.81915206, 0.3, 0, 26.4)
+script = ExtResource("4_5m02y")
+folder = "village"
+model = "Prop_Crate"
+solid = true
+stash = false
+
+[node name="Stall_Cart_Empty" type="Node3D" parent="Things" unique_id=959896022]
+transform = Transform3D(0.8660254, 0, -0.5, 0, 1, 0, 0.5, 0, 0.8660254, 4.6, 0, 22)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Stall_Cart_Empty"
+solid = true
+stash = false
+
+[node name="Barrel6" type="Node3D" parent="Things" unique_id=1407810594]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 26)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Barrel"
+solid = true
+stash = false
+
+[node name="Bucket_Wooden_2" type="Node3D" parent="Things" unique_id=1889772719]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, 22.6)
+script = ExtResource("4_5m02y")
+folder = "props"
+model = "Bucket_Wooden_1"
+solid = false
+stash = false
+
+[node name="Pens" type="Node3D" parent="." unique_id=851841146]
+
+[node name="Pen" type="Node3D" parent="Pens" unique_id=1825942582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0, 8)
+script = ExtResource("5_7sh0f")
+animals = PackedStringArray("cow", "cow", "cow")
+
+[node name="Pen2" type="Node3D" parent="Pens" unique_id=1121668652]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0, 22)
+script = ExtResource("5_7sh0f")
+animals = PackedStringArray("bull", "horse", "horse")
+
+[node name="Lights" type="Node3D" parent="." unique_id=1453300985]
+
+[node name="Forge" type="OmniLight3D" parent="Lights" unique_id=611524963]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.8, 1.2, -3.6)
+light_color = Color(1, 0.45, 0.15, 1)
+light_energy = 2.2
+omni_range = 6.0

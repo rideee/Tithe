@@ -94,14 +94,13 @@ func nearest_interactable(pos: Vector3) -> Dictionary:
 
 
 func _build_camp_people() -> void:
-	interactables.append({"kind": "stash", "pos": Scenery.STASH_POSITION, "reach": 2.4, "height": 1.3})
-	for person: Dictionary in Village.PEOPLE:
+	interactables.append({"kind": "stash", "pos": Village.stash_position(), "reach": 2.4, "height": 1.3})
+	for person: Dictionary in Village.people():
 		if Scenery._kept_clear(person.pos) and person.kind != "monk":
 			continue
 		var model := CharacterModel.new()
 		model.position = person.pos
-		var facing: Vector3 = person.look_at - person.pos
-		model.rotation.y = atan2(-facing.x, -facing.z)
+		model.rotation.y = person.turn
 		model.rotate_object_local(Vector3.RIGHT, person.get("lean", 0.0))
 		add_child(model)
 		var look: Dictionary = Data.PEOPLE_LOOKS[person.kind].duplicate()
@@ -119,7 +118,7 @@ func _build_camp_people() -> void:
 	if map.cave_spot.is_finite():
 		interactables.append({"kind": "cave", "pos": map.cave_spot, "reach": 0.0, "height": 3.6})
 	# Animals in the pens; on tests' small maps there may be no room for them.
-	for pen: Dictionary in Village.PENS:
+	for pen: Dictionary in Village.pens():
 		if scenery.clear_area.intersects(pen.rect):
 			continue
 		for i in pen.animals.size():
