@@ -23,6 +23,11 @@ uniform float relief = 1.0;
 // Faint glow and edge light of legendary items lying on the ground.
 uniform vec4 glow : source_color = vec4(0.0);
 uniform float rim = 0.0;
+// Clothes bent by a skeleton: the shape moves under a projection from three
+// sides and the photo would swim, so they use their texture coordinates.
+uniform bool use_uv = false;
+// Repeats of the photo across the texture coordinates.
+uniform float uv_tiles = 6.0;
 
 varying vec3 body_pos;
 varying vec3 body_normal;
@@ -63,7 +68,19 @@ vec3 triplanar_normal(vec3 p, vec3 n, vec3 w, float strength) {
 void fragment() {
 	vec3 color = tint.rgb;
 	float rough = roughness;
-	if (has_maps) {
+	if (has_maps && use_uv) {
+		vec2 at = UV * uv_tiles;
+		vec3 photo = texture(color_map, at).rgb;
+		vec3 average = textureLod(color_map, vec2(0.5), 12.0).rgb;
+		vec3 hue = clamp(photo / max(average, vec3(0.02)), vec3(0.15), vec3(2.5));
+		float light = dot(photo, vec3(0.3, 0.59, 0.11)) / max(dot(average, vec3(0.3, 0.59, 0.11)), 0.02);
+		vec3 shade = mix(vec3(clamp(light, 0.15, 2.5)), hue, 0.3);
+		color *= mix(vec3(1.0), shade, detail);
+		float average_rough = textureLod(rough_map, vec2(0.5), 12.0).r;
+		rough = clamp(roughness + (texture(rough_map, at).r - average_rough) * 1.2, 0.08, 1.0);
+		NORMAL_MAP = texture(normal_map, at).rgb;
+		NORMAL_MAP_DEPTH = relief;
+	} else if (has_maps) {
 		vec3 n = normalize(body_normal);
 		vec3 w = blend_weights(n);
 		vec3 p = body_pos * tiles;

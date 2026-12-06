@@ -87,7 +87,8 @@ def materials():
     y, x = np.mgrid[0:n, 0:n].astype(np.float32)
     weave = np.sin(x * math.pi) * np.sin(y * math.pi)
     weave = (weave + 1) * 0.5
-    cloth_albedo = np.array([0.014, 0.012, 0.011])[None, None, :] * (0.78 + broad[:, :, None] * 0.18 + weave[:, :, None] * 0.10)
+    # Mid grey linen (the author wanted a lighter hood; 0.014 was near black, 0.30 nearly white).
+    cloth_albedo = np.array([0.13, 0.12, 0.105])[None, None, :] * (0.78 + broad[:, :, None] * 0.18 + weave[:, :, None] * 0.10)
     cloth = pbr("PenitentHood_CharcoalCloth", cloth_albedo, weave * 0.10 + fine * 0.035,
                  0.84 + fine * 0.12, strength=0.38)
     return cloth

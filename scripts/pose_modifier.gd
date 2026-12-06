@@ -60,6 +60,10 @@ var _grip_modifiers: Array = []
 var carry := 0.0
 ## Turn of the weapon in the right hand around the hand's X axis.
 var weapon_turn := PI / 2
+## One-handed swords and axes: the wrists of `tilted_hands` bend round the
+## hand's X axis, so the blade leans while the weapon stays in the fist.
+var blade_tilt := 0.0
+var tilted_hands: Array[String] = []
 ## Hand that keeps the aimed weapon level.
 var grip_hand := "hand_l"
 var hidden_bones: Array[int] = []
@@ -89,6 +93,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var pose := skeleton.get_bone_global_pose(neck)
 		pose.basis = Basis(Vector3.UP, head_twist) * pose.basis
 		skeleton.set_bone_global_pose(neck, pose)
+	if absf(blade_tilt) > 0.001:
+		for bone_name in tilted_hands:
+			var bone := skeleton.find_bone(bone_name)
+			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone) * Quaternion(Vector3.RIGHT, blade_tilt))
+	if dual and not two_hands:
+		_close_left_fist(skeleton)
 	if aim > 0.01:
 		for bone_name: String in aim_pose:
 			var bone := skeleton.find_bone(bone_name)
@@ -196,7 +206,12 @@ func _hold_with_both(skeleton: Skeleton3D) -> void:
 	_grip_pole.global_position = to_world * ((shoulder + left.origin) * 0.5 + ELBOW_POLE.rotated(Vector3.UP, twist))
 	if weight < 0.5:
 		return
-	# Mirrored copy of the closed right fingers.
+	_close_left_fist(skeleton)
+
+
+## Mirrored copy of the closed right fingers (the clips hold the weapon in the
+## right hand only, the left one is open).
+func _close_left_fist(skeleton: Skeleton3D) -> void:
 	for finger in FINGERS:
 		var q := skeleton.get_bone_pose_rotation(skeleton.find_bone(finger + "_r"))
 		skeleton.set_bone_pose_rotation(skeleton.find_bone(finger + "_l"), Quaternion(q.x, -q.y, -q.z, q.w))

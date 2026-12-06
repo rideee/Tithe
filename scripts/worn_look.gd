@@ -20,7 +20,8 @@ const TEXTURES := "res://assets/textures/"
 const MAPS := {
 	0: ["Metal038", 3.0, 1.2, 0.8],
 	1: ["Wood035", 2.5, 1.0, 0.9],
-	2: ["Leather033A", 3.5, 1.0, 0.9],
+	# Leather shows little of its photo: its pale cracks read as marble.
+	2: ["Leather033A", 3.5, 0.45, 0.9],
 	3: ["Rock030", 5.0, 0.6, 0.6],
 	5: ["Fabric045", 2.5, 1.2, 1.0],
 }
@@ -30,7 +31,10 @@ const MAX_METALLIC := 0.8
 ## Least brightness of metal (sRGB luminance).
 const METAL_LIGHT := 0.55
 
-## [original material, legendary] -> material
+## Repeats of the photo across the texture coordinates of skinned clothes.
+const UV_TILES := 6.0
+
+## [original material, legendary, skinned] -> material
 static var _made: Dictionary = {}
 ## Painted original -> the same with less metal.
 static var _painted: Dictionary = {}
@@ -42,13 +46,14 @@ static func apply(root: Node, legendary := true) -> void:
 	if root is MeshInstance3D:
 		meshes.append(root)
 	for mesh: MeshInstance3D in meshes:
+		var skinned := mesh.skin != null
 		for surface in mesh.mesh.get_surface_count():
 			var original := mesh.mesh.surface_get_material(surface) as BaseMaterial3D
 			# Models painted with their own texture maps already look real; the
 			# shader would keep only their plain (white) base colour. Their metal
 			# only loses a little shine, or it reflects the night and turns black.
 			if original and not original.emission_enabled and not original.albedo_texture:
-				mesh.set_surface_override_material(surface, material(original, legendary))
+				mesh.set_surface_override_material(surface, material(original, legendary, skinned))
 			elif original and original.albedo_texture and original.metallic > MAX_METALLIC:
 				mesh.set_surface_override_material(surface, painted(original))
 
@@ -70,8 +75,8 @@ static func kind_of(material_name: String) -> int:
 	return 2
 
 
-static func material(original: BaseMaterial3D, legendary := true) -> ShaderMaterial:
-	var key := [original, legendary]
+static func material(original: BaseMaterial3D, legendary := true, skinned := false) -> ShaderMaterial:
+	var key := [original, legendary, skinned]
 	if not _made.has(key):
 		var kind := kind_of(original.resource_name)
 		var made := ShaderMaterial.new()
@@ -97,6 +102,8 @@ static func material(original: BaseMaterial3D, legendary := true) -> ShaderMater
 			made.set_shader_parameter("tiles", entry[1])
 			made.set_shader_parameter("detail", entry[2])
 			made.set_shader_parameter("relief", entry[3])
+			made.set_shader_parameter("use_uv", skinned)
+			made.set_shader_parameter("uv_tiles", UV_TILES)
 		made.set_shader_parameter("metallic", minf(original.metallic, MAX_METALLIC))
 		made.set_shader_parameter("roughness", clampf(original.roughness + 0.08, 0.2, 1.0))
 		if legendary:

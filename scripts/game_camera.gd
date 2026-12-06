@@ -54,10 +54,11 @@ func _process(delta: float) -> void:
 	if free_camera and not DevTools.unlocked:
 		free_camera = false
 	if free_camera:
+		# WASD or arrows move, Space or Page Up rises, Ctrl or Page Down sinks.
 		var move := Vector3(
-			float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
-			float(Input.is_physical_key_pressed(KEY_PAGEUP)) - float(Input.is_physical_key_pressed(KEY_PAGEDOWN)),
-			float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+			_held([KEY_D, KEY_RIGHT]) - _held([KEY_A, KEY_LEFT]),
+			_held([KEY_SPACE, KEY_PAGEUP]) - _held([KEY_CTRL, KEY_PAGEDOWN]),
+			_held([KEY_S, KEY_DOWN]) - _held([KEY_W, KEY_UP]))
 		var speed := 8.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.0
 		global_position += global_basis * move.normalized() * speed * delta
 		return
@@ -135,6 +136,10 @@ func _exit_tree() -> void:
 ## 0 in the normal view, 1 when the camera stands right in front of the hero.
 func closeness() -> float:
 	return 0.0 if Settings.third_person else smoothstep(DROP_DISTANCE, MIN_DISTANCE, _current)
+
+
+static func _held(keys: Array) -> float:
+	return 1.0 if keys.any(func(key: Key) -> bool: return Input.is_physical_key_pressed(key)) else 0.0
 
 
 func shake(strength: float) -> void:

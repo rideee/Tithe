@@ -483,11 +483,14 @@ func use_skill(id: String) -> bool:
 func _simulate(delta: float) -> void:
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
 	var input := Vector2.ZERO
-	if input_enabled and not downed:
+	# The fitting camera takes WASD and Space for itself.
+	var camera := get_viewport().get_camera_3d()
+	var steering: bool = input_enabled and not downed and not (camera is GameCamera and camera.free_camera)
+	if steering:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, Settings.view_yaw())
 
-	if input_enabled and not downed and _dash_left <= 0.0 and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
+	if steering and _dash_left <= 0.0 and dodge_cooldown <= 0.0 and Input.is_action_just_pressed("dodge"):
 		dodging = true
 		_dodge_left = DODGE_TIME
 		dodge_cooldown = DODGE_COOLDOWN

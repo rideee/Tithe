@@ -735,7 +735,9 @@ func _neck(folder: String) -> void:
 ## middle of its leather handle must sit in the fist. With a folder, close-ups
 ## of the right fist from the front and from outside.
 func _grips(folder: String) -> void:
-	const WEAPONS := [["sword", "broad_sword", ""], ["tithe_taker", "", "tithe_taker"]]
+	# Name, base or legendary in the right hand, the same for the left hand.
+	const WEAPONS := [["sword", "broad_sword", "", "", ""], ["tithe_taker", "", "tithe_taker", "", ""],
+			["dual", "broad_sword", "", "", "tithe_taker"], ["axes", "hatchet", "", "hatchet", ""]]
 	menu.hide()
 	var stage := Node3D.new()
 	add_child(stage)
@@ -752,6 +754,8 @@ func _grips(folder: String) -> void:
 		gear.weapon = Items.create_unique(WEAPONS[i][2], 8) if WEAPONS[i][2] != "" else Items.create(WEAPONS[i][1], 8)
 		if Items.BASES[gear.weapon.base].get("two_handed", false):
 			gear.erase("offhand")
+		if WEAPONS[i][3] != "" or WEAPONS[i][4] != "":
+			gear.offhand = Items.create_unique(WEAPONS[i][4], 8) if WEAPONS[i][4] != "" else Items.create(WEAPONS[i][3], 8)
 		var warrior := CharacterModel.new()
 		warrior.position = Vector3(i * 2.5, 0, 0)
 		stage.add_child(warrior)
@@ -762,18 +766,34 @@ func _grips(folder: String) -> void:
 			warrior.animate(Vector3.ZERO, get_process_delta_time(), false)
 		await get_tree().process_frame
 	for i in warriors.size():
-		var weapon: Node3D = warriors[i]._melee_weapons[0]
-		var handle := _handle_center(weapon)
-		var fist: Vector3 = weapon.global_position
-		if handle.is_finite():
-			_check(handle.distance_to(fist) < 0.03, "%s: the handle sits in the fist (%.3f m off)" % [WEAPONS[i][0], handle.distance_to(fist)])
+		for weapon: Node3D in warriors[i]._melee_weapons:
+			var left: bool = weapon.get_parent().bone_name == "hand_l"
+			var name: String = "%s_%s" % [WEAPONS[i][0], "left" if left else "right"]
+			# The middle of the closed fist must lie on the line of the handle.
+			var fist: Vector3 = weapon.get_parent().global_transform * (WeaponGrip.FIST * Vector3(-1.0 if left else 1.0, 1.0, 1.0))
+			var axis: Vector3 = weapon.global_basis.y.normalized()
+			var off := fist - weapon.global_position
+			var from_line := (off - axis * off.dot(axis)).length()
+			_check(from_line < 0.015, "%s: the handle passes through the fist (%.3f m off)" % [name, from_line])
+			var handle := _handle_center(weapon)
+			if handle.is_finite():
+				_check(handle.distance_to(fist) < 0.035, "%s: the middle of the handle is in the fist (%.3f m off)" % [name, handle.distance_to(fist)])
+			if folder.is_empty():
+				continue
+			var side := -1.0 if left else 1.0
+			for view: Array in [["front", Vector3(0, 0.1, -0.8)], ["out", Vector3(-0.8 * side, 0.1, -0.2)], ["in", Vector3(0.8 * side, 0.1, 0.2)]]:
+				camera.look_at_from_position(fist + view[1].rotated(Vector3.UP, warriors[i].global_rotation.y), fist)
+				await _wait(0.1)
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(folder.path_join("grip_%s_%s.png" % [name, view[0]]))
 		if folder.is_empty():
 			continue
-		for view: Array in [["front", Vector3(0, 0.1, -0.8)], ["out", Vector3(-0.8, 0.1, -0.2)]]:
-			camera.look_at_from_position(fist + view[1], fist)
-			await _wait(0.1)
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(folder.path_join("grip_%s_%s.png" % [WEAPONS[i][0], view[0]]))
+		# The whole warrior: how the wrists carry the blades.
+		var middle := warriors[i].global_position + Vector3(0, 1.0, 0)
+		camera.look_at_from_position(middle + Vector3(0.8, 0.3, -3.2), middle)
+		await _wait(0.1)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder.path_join("grip_%s_body.png" % WEAPONS[i][0]))
 
 
 ## Middle of the leather handle of an own model, INF without one.
@@ -2960,7 +2980,7 @@ func _legend_look(folder: String) -> void:
 		image.convert(Image.FORMAT_RGBA8)
 		var fit := minf(float(cell - 8) / image.get_width(), float(cell - 8) / image.get_height())
 		image.resize(maxi(1, int(image.get_width() * fit)), maxi(1, int(image.get_height() * fit)))
-		_check(_colourful(image), "icon of %s shows colour" % uniques[i])
+		_check(_colourful(image, uniques[i] in GREY_LEGENDS), "icon of %s shows colour" % uniques[i])
 		sheet.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(i % 4 * cell + 4, i / 4 * cell + 4))
 	sheet.save_png(folder.path_join("legend_icons.png"))
 	icons.queue_free()
@@ -2969,7 +2989,12 @@ func _legend_look(folder: String) -> void:
 
 ## Visible pixels, a few with real colour (a silver ring is mostly grey) and
 ## not washed out to white.
-func _colourful(image: Image) -> bool:
+## Legendary items meant to be grey (the light grey linen hood): their
+## pictures only must not be white.
+const GREY_LEGENDS := ["penitent_hood"]
+
+
+func _colourful(image: Image, grey := false) -> bool:
 	var coloured := 0
 	var bright := 0
 	var seen := 0
@@ -2983,4 +3008,4 @@ func _colourful(image: Image) -> bool:
 				coloured += 1
 			if pixel.v > 0.92 and pixel.s < 0.08:
 				bright += 1
-	return seen > 0 and coloured > seen * 0.02 and bright < seen * 0.35
+	return seen > 0 and (grey or coloured > seen * 0.02) and bright < seen * 0.35

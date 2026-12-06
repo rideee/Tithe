@@ -30,15 +30,16 @@ const HAIR_STRETCH_FROM := 1.62
 const HAIR_STRETCH := 2.6
 const SHIELD_OFFSET := Vector3(0, 0.14, -0.09)
 const BLADE_LEAN := 0.45
-## One-handed swords and axes: angle of the blade in the fist while carried
-## (standing, running); attacks use the angle of the animations (PI / 2).
+## One-handed swords and axes: angle of the blade to the fist while carried
+## (standing, running); attacks use the angle of the animations (PI / 2). The
+## weapon stays in the fist, the wrist bends (`PoseModifier.blade_tilt`).
 const CARRY_TURN := 0.8
 ## A running bow follows the fingers instead of lying across the swinging fist;
 ## otherwise its upper limb passes through the head.
 const BOW_RUN_TURN := 0.0
 ## Swords and axes turn round their own axis so the edge, not the flat,
 ## leads a cut: the axe head faces the way the knuckles do.
-const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
+const ONE_HANDED := ["sword", "axe"]
 const DAGGER_EDGE_TURN := PI / 2
 ## Own dagger models that need a further turn: the inner curve of the Plague
 ## Sisters (the glowing string) faces up, the back of the blade down.
@@ -77,6 +78,8 @@ var _aim_tween: Tween
 var _blade_tween: Tween
 ## One-handed swords and axes, which change their angle in the fist.
 var _carried_blades: Array[Node3D] = []
+## Angle of the one-handed blades to the fists (see CARRY_TURN).
+var _blade_turn := PI / 2
 ## Right and left dagger of the rogue.
 var _daggers: Array = []
 var _run := 0.0
@@ -171,11 +174,10 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_pose.spin_arms = move_toward(_pose.spin_arms, 1.0 if _spin_left > 0.0 else 0.0, delta * 8.0)
 	var swinging := _facing_left > 0.0 or _spin_left > 0.0 or _rolling > 0.0
 	_pose.carry = move_toward(_pose.carry, 0.0 if swinging else 1.0, delta * (12.0 if swinging else 5.0))
-	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
-		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
-		for weapon in _carried_blades:
-			weapon.rotation.x = turn
-		_pose.weapon_turn = turn
+	if not _carried_blades.is_empty():
+		if not (_blade_tween and _blade_tween.is_running()):
+			_blade_turn = lerpf(PI / 2, CARRY_TURN, _pose.carry)
+		_pose.blade_tilt = _blade_turn - PI / 2
 	if not _daggers.is_empty() and not (_blade_tween and _blade_tween.is_running()):
 		# Like the bow, running blades follow the fingers instead of pointing
 		# across the swinging fists towards the head.
@@ -265,12 +267,17 @@ func _point_blades(windup: float) -> void:
 	if _blade_tween:
 		_blade_tween.kill()
 	_blade_tween = create_tween().set_parallel(true)
-	for weapon in _melee_weapons:
+	var turned := _melee_weapons.filter(func(weapon: Node3D) -> bool: return weapon not in _carried_blades)
+	for weapon: Node3D in turned:
 		_blade_tween.tween_property(weapon, "rotation:x", 0.15, windup * 0.6)
+	if not _carried_blades.is_empty():
+		_blade_tween.tween_property(self, "_blade_turn", 0.15, windup * 0.6)
 	_blade_tween.chain().tween_interval(0.22)
 	_blade_tween.chain()
-	for weapon in _melee_weapons:
+	for weapon: Node3D in turned:
 		_blade_tween.tween_property(weapon, "rotation:x", PI / 2, 0.15)
+	if not _carried_blades.is_empty():
+		_blade_tween.tween_property(self, "_blade_turn", PI / 2, 0.15)
 
 
 func flash(color := Color(1, 0.9, 0.8, 0.12), time := 0.12) -> void:
@@ -497,6 +504,7 @@ static func dress(instance: MeshInstance3D, tint: Color) -> void:
 
 func _add_weapons(weapon: String) -> void:
 	_carried_blades = []
+	_pose.blade_tilt = 0.0
 	_daggers = []
 	match weapon:
 		"daggers":
@@ -525,6 +533,8 @@ func _add_worn_weapons(look: Dictionary) -> void:
 	_carried_blades = []
 	_daggers = []
 	_pose.weapon_turn = PI / 2
+	_pose.blade_tilt = 0.0
+	_pose.tilted_hands = []
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
 		var unique: String = model[4] if model.size() > 4 else ""
@@ -536,9 +546,8 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			_melee_weapons[0].transform = in_hand
 			_pose.weapon_turn = atan2(in_hand.basis.y.z, in_hand.basis.y.y)
 			_add_grip(WeaponGrip.off_hand(model[0], model[1]))
-		elif model[0] in EDGE_TURN:
-			_carried_blades.append(_melee_weapons[0])
-			_turn_edge(_melee_weapons[0], model[0])
+		elif model[0] in ONE_HANDED:
+			_grip_one_handed(_melee_weapons[0], false)
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3, unique))
 			_carry_daggers(unique)
@@ -548,8 +557,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 		var offhand := _hold("hand_l" if in_hand else "lowerarm_l", model[0], model[1], model[2], model.size() > 3, model[4] if model.size() > 4 else "")
 		if model[0] in ["sword", "axe"]:
 			# A second weapon for the warrior.
-			_carried_blades.append(offhand)
-			_turn_edge(offhand, model[0])
+			_grip_one_handed(offhand, true)
 			_melee_weapons.append(offhand)
 			_pose.dual = true
 		elif model[0] == "bow":
@@ -580,10 +588,15 @@ func _fit_daggers() -> void:
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.
-func _turn_edge(weapon: Node3D, kind: String) -> void:
-	for part in weapon.get_children():
-		if part is Node3D:
-			part.rotate_y(EDGE_TURN[kind])
+## A one-handed sword or axe held by the measured shape of the fist like the
+## two-handed ones: the grip (the weapon's origin) through the middle of the
+## fist along the knuckles, the edge where the knuckles face.
+func _grip_one_handed(weapon: Node3D, left: bool) -> void:
+	weapon.transform = WeaponGrip.hand_on_weapon(left, 0.0).affine_inverse()
+	# The cyclone points the blades by this angle (mirrored hands share it).
+	_pose.weapon_turn = atan2(weapon.basis.y.z, weapon.basis.y.y)
+	_carried_blades.append(weapon)
+	_pose.tilted_hands.append("hand_l" if left else "hand_r")
 
 
 ## Left hand on the haft of a two-handed weapon, solved by Godot's IK
