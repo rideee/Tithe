@@ -407,6 +407,7 @@ action.map = Mapa
 action.labels = Napisy przedmiotów
 action.view_center = Widok z postacią na środku
 action.reset_camera = Reset kamery
+action.reset_layout = Domyślny układ interfejsu
 enemy.thug = Zbir
 enemy.knifer = Nożownik
 enemy.crossbowman = Kusznik

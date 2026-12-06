@@ -163,6 +163,14 @@ func _process(_delta: float) -> void:
 		player.input_enabled = not windows.is_typing()
 
 
+## Every moved window and interface element goes back to its default place.
+func reset_layout() -> void:
+	Settings.windows = {}
+	Settings.save()
+	for item: CanvasItem in find_children("*", "CanvasItem", true, false):
+		item.queue_redraw()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Exact matches: Shift+C must not also count as C.
 	if event.is_action_pressed("pause"):
@@ -185,6 +193,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		world.camera.toggle_view(true)
 	elif event.is_action_pressed("reset_camera", false, true):
 		world.camera.reset()
+	elif event.is_action_pressed("reset_layout", false, true):
+		reset_layout()
 	elif event.is_action_pressed("map", false, true):
 		Settings.map_shown = not Settings.map_shown
 	elif event.is_action_pressed("region_map", false, true):

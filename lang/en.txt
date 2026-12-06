@@ -407,6 +407,7 @@ action.map = Map
 action.labels = Item names
 action.view_center = View with the hero in the middle
 action.reset_camera = Reset the camera
+action.reset_layout = Default interface layout
 enemy.thug = Thug
 enemy.knifer = Knifer
 enemy.crossbowman = Crossbowman

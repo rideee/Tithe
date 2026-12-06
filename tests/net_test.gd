@@ -2306,7 +2306,14 @@ func _village(folder: String) -> void:
 	for event: InputEvent in [_mouse_button(hold, true), _mouse_motion(hold + Vector2(400, 200)), _mouse_button(hold + Vector2(400, 200), false)]:
 		effects._unhandled_input(event)
 	_check(effects.corner().distance_to(start + Vector2(400, 200)) < 1.0, "the effects are dragged")
-	Settings.windows.erase("effects")
+	# F12 puts the moved parts of the interface back in their default places.
+	Settings.windows["minimap"] = Vector2(300, 300)
+	var f12 := InputEventKey.new()
+	f12.physical_keycode = KEY_F12
+	f12.pressed = true
+	_check(f12.is_action_pressed("reset_layout"), "F12 resets the interface layout")
+	hud._unhandled_input(f12)
+	_check(Settings.windows.is_empty() and effects.corner().distance_to(start) < 1.0, "the moved interface goes back to its default places")
 	Save.inventory.equipment.erase("ring")
 	Save.inventory._equipment_updated()
 	_check(not Dialogs.options("monk", "start").any(func(option: Dictionary) -> bool: return option.get("action", "") == "return_ring"), "no ring, nothing to give back")
