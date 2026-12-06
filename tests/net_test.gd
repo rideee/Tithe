@@ -425,6 +425,19 @@ func _packs() -> void:
 	for enemy: Enemy in combat.enemies.values():
 		var pos := enemy.global_position
 		_check(pos.y > -0.2 and pos.y < 0.6, "enemy stands on the ground %s" % pos)
+	# Enemies far from every hero sleep and wake when one comes back.
+	await _wait(1.2)
+	var by_camp := combat.enemies.values().filter(func(enemy: Enemy) -> bool:
+			return enemy.global_position.length() < 40.0)
+	var by_hero := combat.enemies.values().filter(func(enemy: Enemy) -> bool:
+			return enemy.global_position.distance_to(player.global_position) < 30.0)
+	_check(not by_camp.is_empty() and by_camp.all(func(enemy: Enemy) -> bool: return enemy.asleep and not enemy._model.visible),
+			"enemies left far behind sleep")
+	_check(not by_hero.is_empty() and by_hero.all(func(enemy: Enemy) -> bool: return not enemy.asleep), "enemies by the hero are awake")
+	player.global_position = Vector3(0, 0.1, -16)
+	await _wait(1.2)
+	_check(by_camp.all(func(enemy: Enemy) -> bool: return not is_instance_valid(enemy) or (not enemy.asleep and enemy._model.visible)),
+			"they wake when the hero comes back")
 
 
 ## Forest chests: Kimi's models (mossy near the village, bound in iron deeper
@@ -2692,7 +2705,8 @@ func _perf(forest_spot: Vector3) -> void:
 ## viewport) apart; the rest of the frame is mostly enemy AI and combat.
 ## Enemies come in steps and chase the hero, who cannot die. Headless runs
 ## measure only the logic. Prints a table; fails if the step with most
-## enemies falls below MIN_FPS. Other heavy programs on the computer (Blender)
+## enemies falls below MIN_FPS. Then the hero goes to the camp and the frame
+## is measured with all of them asleep. Other heavy programs on the computer (Blender)
 ## distort the numbers.
 func _swarm() -> void:
 	const STEPS := [0, 10, 20, 40, 60, 80]
@@ -2734,6 +2748,10 @@ func _swarm() -> void:
 				sums[0] / frames, sums[1] / frames, sums[2] / frames])
 		frame_last = ms
 	_check(frame_last < 1000.0 / MIN_FPS, "%d enemies keep a frame under %.1f ms: %.2f ms" % [STEPS[-1], 1000.0 / MIN_FPS, frame_last])
+	# Left behind far away, they sleep and cost almost nothing.
+	player.global_position = Vector3(0, 0.1, 3)
+	await _wait(1.0)
+	await _measure("camp, %d asleep" % world.combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.asleep).size())
 
 
 func _measure(label: String) -> void:

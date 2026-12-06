@@ -9,6 +9,13 @@ const MELEE_ARC := 100.0
 ## How far ahead enemies look for trees, rocks and camp equipment.
 const LOOK_AHEAD := 1.8
 const DETOUR_TIME := 0.5
+## Farther than this from every hero an enemy sleeps: no AI, no movement, no
+## animation, not drawn. It wakes when a hero comes nearer than WAKE_DISTANCE
+## (a little less, so it does not flicker at the edge). Both lie beyond the
+## screen and beyond Combat.WAKE_RANGE, where groups are made.
+const SLEEP_DISTANCE := 70.0
+const WAKE_DISTANCE := 60.0
+const SLEEP_CHECK := 0.5
 
 var id := 0
 var kind := ""
@@ -21,6 +28,8 @@ var combat: Combat
 var poison_ready := 0.0
 ## Host only: index of its group in ForestMap.packs, -1 for none.
 var pack := -1
+## Host only: no hero is near, so its AI and movement stand still.
+var asleep := false
 
 var _stats: Dictionary
 ## CharacterModel for people, AnimalModel for beasts (same calls).
@@ -46,6 +55,7 @@ var _home_turn := NAN
 ## Host only: never chases a hero this far from home (0: anywhere).
 var _leash := 0.0
 var _speech: Label3D
+var _sleep_timer := randf() * SLEEP_CHECK
 
 
 func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maximum: float) -> void:
@@ -143,6 +153,7 @@ func take_hit(new_life: float, direction: Vector3, knockback: float, attacker: i
 	if not Net.is_host():
 		return
 	_knockback = direction * knockback
+	asleep = false
 	_target_id = attacker
 	_provoked = PROVOKED_TIME
 	if knockback >= 5.0 and _windup > 0.0:
@@ -155,6 +166,8 @@ func die(direction: Vector3) -> void:
 	collision_mask = 0
 	set_physics_process(false)
 	set_process(false)
+	_model.visible = true
+	_model.process_mode = Node.PROCESS_MODE_INHERIT
 	if Settings.gore and randf() < 0.6 and not _beast:
 		var limb: RigidBody3D = _model.sever()
 		limb.linear_velocity = direction * 4.0 + Vector3(randf_range(-1, 1), 4.5, randf_range(-1, 1))
@@ -170,6 +183,17 @@ func die(direction: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	# Too far from this computer's hero to be seen: not moved, animated or drawn.
+	var local: Player = combat.world.local_player()
+	if local:
+		var distance := _flat(local.sim_position - global_position).length()
+		var far := distance > (WAKE_DISTANCE if not _model.visible else SLEEP_DISTANCE)
+		if _model.visible == far:
+			_model.visible = not far
+			# Its animation players stop too.
+			_model.process_mode = Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
+		if far:
+			return
 	if Net.is_host():
 		_model.global_position = _steps.sample()
 	else:
@@ -184,6 +208,15 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not Net.is_host():
+		return
+	_sleep_timer -= delta
+	if _sleep_timer <= 0.0:
+		_sleep_timer = SLEEP_CHECK
+		var nearest := INF
+		for player: Player in combat.world.players.values():
+			nearest = minf(nearest, _flat(player.sim_position - global_position).length())
+		asleep = _provoked <= 0.0 and nearest > (WAKE_DISTANCE if asleep else SLEEP_DISTANCE)
+	if asleep:
 		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_provoked = maxf(_provoked - delta, 0.0)

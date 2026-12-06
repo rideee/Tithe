@@ -227,6 +227,9 @@ func _send_vitals(id: int) -> void:
 func _send_enemy_states() -> void:
 	var values := PackedFloat32Array()
 	for enemy: Enemy in enemies.values():
+		# A sleeping enemy stands still; clients keep its last place.
+		if enemy.asleep:
+			continue
 		values.append_array([enemy.id, enemy.global_position.x, enemy.global_position.y,
 				enemy.global_position.z, enemy.yaw()])
 		if values.size() >= ENEMIES_PER_PACKET * 5:
@@ -504,7 +507,7 @@ func enemy_shoots(enemy: Enemy, speed: float) -> void:
 func separation(enemy: Enemy) -> Vector3:
 	var push := Vector3.ZERO
 	for other: Enemy in enemies.values():
-		if other != enemy:
+		if other != enemy and not other.asleep:
 			push += _push_from(enemy.global_position, other.global_position, 0.95)
 	for player: Player in world.players.values():
 		push += _push_from(enemy.global_position, player.sim_position, 0.9)
