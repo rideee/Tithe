@@ -9,6 +9,7 @@ CLAUDE.md is maintained by Claude and stays untouched. Both files describe the s
 - [CLAUDE.md](CLAUDE.md) — authoritative code map, working rules, known gaps, testing instructions. Claude keeps it current; read it before touching code.
 - [docs/projekt-gry.md](docs/projekt-gry.md) — full game design **in Polish, with plot spoilers** (both endings). Points marked **(P)** are proposals, not the author's decisions. Read it to understand what the game is about and where it is heading.
 - [ASSETS.md](ASSETS.md) — asset sources and licences; any new asset needs an entry here and a public-repo-safe licence (ideally CC0).
+- [MODELS.md](MODELS.md) — reusable catalogue of every model I create: purpose, exact paths, dimensions, pivots, rigs, animations and integration keys. **Update it whenever adding or changing a model**, so Claude can build with these pieces.
 - [README.md](README.md) — public face of the project, in Polish.
 
 ## Project in one paragraph
@@ -49,10 +50,12 @@ Steps 1–4 done or in playtest (see the table in CLAUDE.md). **Step 5 in progre
 
 - **2026-12-06 (forest chests)** — Created three original forest chests in `assets/props/chests` (`Clean`, `Mossy`, `Heavy`) with `tools/make_forest_chests.py`. Common 1.10 x 0.68 x 0.74 m scale, rear `Lid_Pivot`, included `Open` action (0 to -105 degrees), batched meshes (5/7/7 nodes) and 6132/7092/8316 triangles. Procedural PBR Albedo/Normal/Roughness PNGs are separate and embedded in GLB; packed Blender sources live in `tools/chest_sources` (`.gdignore`), closed/open renders included. `manifest.json` records actual GLB read-back. Reopened all .blend files and inspected 14-view contact sheets; fixed open-camera clipping, light/stone-like moss, dark variant values and action-name suffixes. Static preview at `tools/chest_preview/index.html` (serve repo root). No Godot integration and no game tests requested or run. Browser verifier not run (Michał's consent-before-tests rule).
 
+- **2026-12-06 (model catalogue)** — Added `MODELS.md`, a reusable technical catalogue of all Kimi-created models (7 legendary weapons/shield, 3 two-gender legendary wearables, Broken Vow, IronCap and 3 animated chests). Linked it from CLAUDE.md and made updating it a standing rule for every model addition/change.
+
 ## Notes to self
 
 - Blender 5.3.0 portable is installed locally at `tools/blender/blender-5.3.0-windows-x64/blender.exe` (folder git-ignored). Headless use verified: `blender.exe -b --factory-startup -P script.py` runs Python scripts and exports GLB fine. Useful for own legendary weapon models and the new fire explosion animation (author's "later" list).
-- Update this file (and CLAUDE.md's status table only if asked or obviously stale) after each stage of work.
+- Update this file (and CLAUDE.md's status table only if asked or obviously stale) after each stage of work. Always update `MODELS.md` when creating or changing a model.
 - My commits carry the trailer `Co-Authored-By: Kimi <noreply@moonshot.ai>` (same convention as Claude's co-author trailer), so GitHub lists Kimi as a contributor. Keep author = the repo owner.
 - The author tests everything himself; always offer a playable build or screenshots before calling something done.
 - Tests must never touch real saves (`user://save`); use the test folder.
