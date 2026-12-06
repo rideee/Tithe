@@ -1,15 +1,25 @@
-"""Synthesises the sounds of items falling to the ground into assets/sounds.
+"""Makes the sounds of items falling to the ground in assets/sounds.
 
-Usage: python tools/make_drop_sounds.py
+Usage: python tools/make_drop_sounds.py <folder with the decoded recordings>
 
-Ordinary drops are short and quiet, each kind of item with its own material
-(metal for weapons, a small ring for jewellery, glass for potions; armour keeps
-the leather drop from the Kenney pack). A legendary item rings a low bell with
-a rising shimmer and a long tail. Mono 16-bit wav at 22050 Hz, written by the
-Python standard library and numpy. The sounds are own assets (CC BY-SA 4.0).
+The folder holds these CC0 recordings, decoded from ogg to wav first with
+tools/ogg_to_wav.gd (see ASSETS.md):
+  1484.wav, 1110.wav  "Gong, strong #2" and "Tibetan Bowl Struck #1",
+                      BigSoundBank (Joseph Sardin)
+  metal_hit_01.wav, metal_hit_03.wav, metal_sheet_05.wav, keys_02.wav,
+  keys_03.wav         "100 CC0 metal and wood SFX", rubberduck, OpenGameArt
+
+Ordinary drops are short and quiet, each kind of item with its own material:
+dull metal for weapons, a jingle of a small chain for jewellery, synthesised
+thick glass for potions (armour keeps the leather drop of the Kenney pack). A
+legendary item strikes a gong a fourth lower than recorded, over a deep thump,
+with the singing bowl an octave lower as a faint shimmer: one solid, heavy
+sound like a loot filter alert, not a jingle. Mono 16-bit wav at 22050 Hz,
+written with the Python standard library and numpy.
 """
 
 import pathlib
+import sys
 import wave
 
 import numpy as np
@@ -98,26 +108,25 @@ def save(name, signal, peak):
     print(name, "%.2f s" % (len(signal) / RATE))
 
 
-def metal(variant):
-    # A blade on the ground: a dull knock, a muted clink and a smaller bounce.
-    total = np.zeros(int(0.55 * RATE))
-    base = [820.0, 960.0][variant]
-    for at, gain in [(0.0, 1.0), (0.085 + variant * 0.02, 0.35)]:
-        t = time(0.45)
-        clink = partials(t, base, [1.0, 2.71, 4.93, 7.2], [0.16, 0.08, 0.04, 0.025], [0.5, 0.35, 0.2, 0.1], 0.01)
-        knock = thud(t, 0.025, 500.0, 2.0)
-        place(total, (lowpass(clink, 3200.0) + knock) * gain, at)
-    return reverb(total, 0.12, 0.25)
+def load(name, pitch=1.0):
+    """A recording as floats at RATE, started at its first loud sample and
+    played `pitch` times faster (below 1: lower and longer)."""
+    with wave.open(str(SOURCE / (name + ".wav"))) as file:
+        rate = file.getframerate()
+        data = np.frombuffer(file.readframes(file.getnframes()), "<i2").astype(float) / 32768.0
+        if file.getnchannels() == 2:
+            data = data.reshape(-1, 2).mean(1)
+    data = data[np.argmax(np.abs(data) > np.abs(data).max() * 0.05):]
+    # Low-pass before taking fewer samples, so nothing folds back as noise.
+    data = lowpass(data, RATE * 0.45 * min(1.0, pitch))
+    step = rate / RATE * pitch
+    return np.interp(np.arange(0, len(data) - 1, step), np.arange(len(data)), data)
 
 
-def jewel(variant):
-    # A ring or an amulet: two light taps of a small bell.
-    total = np.zeros(int(0.7 * RATE))
-    base = [2350.0, 2600.0][variant]
-    for at, gain in [(0.0, 1.0), (0.11, 0.45), (0.18, 0.2)]:
-        t = time(0.5)
-        place(total, partials(t, base, [1.0, 2.32, 4.1], [0.22, 0.09, 0.05], [0.5, 0.25, 0.1], 0.004) * gain, at)
-    return reverb(total, 0.18, 0.3)
+def recorded(name, cutoff, length):
+    # Muffled and short: heard, but under the fight.
+    sound = lowpass(load(name), cutoff)[:int(length * RATE)]
+    return fade_out(sound, length * 0.4)
 
 
 def glass(variant):
@@ -132,28 +141,27 @@ def glass(variant):
 
 
 def legendary():
-    # A low bell struck once, a deep swell under it and a rising shimmer of
-    # small bells above, with a long tail: heard over a fight, not a jingle.
-    length = 3.2
+    length = 3.4
     total = np.zeros(int(length * RATE))
+    gong = load("1484", 0.75)[:len(total)]
+    total[:len(gong)] += fade_out(gong, 1.4)
+    bowl = load("1110", 0.5)[:len(total)]
+    total[:len(bowl)] += fade_out(bowl, 1.6) * 0.25 * np.abs(gong).max() / np.abs(bowl).max()
     t = time(length)
-    bell = partials(t, 146.8, [0.5, 1.0, 1.19, 1.5, 2.0, 2.52, 3.0, 4.07],
-            [1.6, 1.4, 0.9, 1.0, 0.8, 0.5, 0.4, 0.25], [0.5, 0.8, 0.35, 0.45, 0.4, 0.25, 0.18, 0.12], 0.002)
-    strike = thud(time(0.3), 0.04, 900.0, 3.0)
-    swell = np.sin(2 * np.pi * 73.4 * t) * (1 - np.exp(-t / 0.15)) * np.exp(-t / 1.1) * 0.6
-    place(total, bell + swell, 0.0)
-    place(total, strike, 0.0)
-    # D major arpeggio, each note a small bell with a slightly detuned twin.
-    for i, note in enumerate([587.3, 740.0, 880.0, 1174.7, 1480.0]):
-        tn = time(length - 0.25 - i * 0.07)
-        small = partials(tn, note, [1.0, 2.0, 3.01], [0.9, 0.4, 0.2], [0.22, 0.07, 0.03], 0.003)
-        small += partials(tn, note * 1.004, [1.0], [0.8], [0.12])
-        place(total, small * (0.9 - i * 0.08), 0.25 + i * 0.07)
-    return reverb(total, 0.35, 1.2)
+    # The deep thump of something heavy landing, under the strike.
+    boom = np.sin(2 * np.pi * (48.0 * t + 14.0 * (1 - np.exp(-t / 0.08)) * 0.08)) * np.exp(-t / 0.45)
+    total += boom * (1 - np.exp(-t / 0.004)) * np.abs(gong).max() * 0.9
+    place(total, thud(time(0.25), 0.03, 400.0, 1.0) * np.abs(gong).max() * 2.0, 0.0)
+    return reverb(total, 0.2, 1.0)
 
 
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
+SOURCE = pathlib.Path(sys.argv[1])
+for index, name in enumerate(["metal_hit_01", "metal_hit_03", "metal_sheet_05"]):
+    save("drop_metal_%d" % (index + 1), recorded(name, 3500.0, 0.45), 0.6)
+for index, name in enumerate(["keys_02", "keys_03"]):
+    save("drop_jewel_%d" % (index + 1), recorded(name, 6000.0, 0.45), 0.5)
 for variant in range(2):
-    save("drop_metal_%d" % (variant + 1), metal(variant), 0.55)
-    save("drop_jewel_%d" % (variant + 1), jewel(variant), 0.45)
     save("drop_glass_%d" % (variant + 1), glass(variant), 0.5)
-save("drop_legendary", legendary(), 0.9)
+save("drop_legendary", legendary(), 0.95)

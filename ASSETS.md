@@ -23,6 +23,8 @@
 | Magic Spell SFX | JaggedStone | CC0 1.0 | https://opengameart.org/content/magic-spell-sfx | `assets/sounds/portal_open.ogg` |
 | Teleport Spell | Ogrebane | CC0 1.0 | https://opengameart.org/content/teleport-spell | `assets/sounds/portal_use.wav` |
 | Female high-pitched scream SFX | WuxiaScrub | CC0 1.0 | https://opengameart.org/content/female-high-pitched-scream-sfx | `assets/sounds/death_female_2..4` |
+| Gong, strong #2; Tibetan Bowl Struck #1 | Joseph Sardin (BigSoundBank) | CC0 1.0 | https://bigsoundbank.com/gong-strong-2-s1484.html, https://bigsoundbank.com/tibetan-bowl-struck-s1110.html | w `assets/sounds/drop_legendary.wav` |
+| 100 CC0 metal and wood SFX (metal_hit_01, metal_hit_03, metal_sheet_05, keys_02, keys_03) | rubberduck | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | w `assets/sounds/drop_metal_*`, `drop_jewel_*` |
 | Dark Forest Theme (muzyka) | cynicmusic | CC0 1.0 | https://opengameart.org/content/dark-forest-theme | `assets/music/dark_forest.mp3` |
 | Medieval: Exploration (muzyka) | RandomMind | CC0 1.0 | https://opengameart.org/content/medieval-exploration | `assets/music/exploration.mp3` |
 | Alegreya, Alegreya SC | Juan Pablo del Peral, Huerta Tipográfica | SIL OFL 1.1 (`assets/fonts/OFL.txt`) | https://github.com/google/fonts | `assets/fonts` |
@@ -43,4 +45,4 @@ Modele i tekstury własne (Kimi, Blender 5.3, skrypt `tools/make_forest_chests.p
 
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.
 
-Dźwięki własne (Claude, synteza w `tools/make_drop_sounds.py`), CC BY-SA 4.0: `assets/sounds/drop_metal_*`, `drop_jewel_*`, `drop_glass_*` i `drop_legendary` — upadające przedmioty (broń, biżuteria, mikstury) i dzwon przedmiotu legendarnego.
+Dźwięki upadających przedmiotów (Claude, `tools/make_drop_sounds.py`, pobrane 2026-12-06), CC BY-SA 4.0: `assets/sounds/drop_metal_*` i `drop_jewel_*` to przycięte i przytłumione nagrania CC0 rubberducka, `drop_legendary` to gong i misa z BigSoundBank (obniżone) z syntetycznym niskim uderzeniem, `drop_glass_*` są w całości syntetyczne. Oryginały leżą w `packs/sounds` (poza repozytorium).
