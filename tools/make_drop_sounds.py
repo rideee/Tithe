@@ -14,7 +14,7 @@ dull metal for weapons, a jingle of a small chain for jewellery, synthesised
 thick glass for potions (armour keeps the leather drop of the Kenney pack). A
 legendary item strikes a gong a fourth lower than recorded, over a deep thump,
 with the singing bowl an octave lower as a faint shimmer: one solid, heavy
-sound like a loot filter alert, not a jingle. Mono 16-bit wav at 22050 Hz,
+sound like a loot filter alert, not a jingle, under two seconds. Mono 16-bit wav at 22050 Hz,
 written with the Python standard library and numpy.
 """
 
@@ -141,18 +141,19 @@ def glass(variant):
 
 
 def legendary():
-    length = 3.4
+    # Under two seconds with the tail (the author: longer drags on).
+    length = 1.4
     total = np.zeros(int(length * RATE))
     gong = load("1484", 0.75)[:len(total)]
-    total[:len(gong)] += fade_out(gong, 1.4)
+    total[:len(gong)] += fade_out(gong, 1.0)
     bowl = load("1110", 0.5)[:len(total)]
-    total[:len(bowl)] += fade_out(bowl, 1.6) * 0.25 * np.abs(gong).max() / np.abs(bowl).max()
+    total[:len(bowl)] += fade_out(bowl, 1.1) * 0.25 * np.abs(gong).max() / np.abs(bowl).max()
     t = time(length)
     # The deep thump of something heavy landing, under the strike.
-    boom = np.sin(2 * np.pi * (48.0 * t + 14.0 * (1 - np.exp(-t / 0.08)) * 0.08)) * np.exp(-t / 0.45)
+    boom = np.sin(2 * np.pi * (48.0 * t + 14.0 * (1 - np.exp(-t / 0.08)) * 0.08)) * np.exp(-t / 0.3)
     total += boom * (1 - np.exp(-t / 0.004)) * np.abs(gong).max() * 0.9
     place(total, thud(time(0.25), 0.03, 400.0, 1.0) * np.abs(gong).max() * 2.0, 0.0)
-    return reverb(total, 0.2, 1.0)
+    return reverb(total, 0.2, 0.35)
 
 
 if len(sys.argv) < 2:

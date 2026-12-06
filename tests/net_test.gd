@@ -1765,6 +1765,7 @@ func _legend(folder: String) -> void:
 	await _click(windows._legend_row(0).get_center(), MOUSE_BUTTON_LEFT)
 	await _wait(0.5)
 	_check(world.loot.visible_items.size() == 1 and world.loot.visible_items.values()[0].item.unique == first, "a click drops just that item")
+	_check(Sound._playing.get("drop_legendary", 0) > 0, "the dropped legendary item strikes the gong")
 	var usable := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", "rogue") == "rogue" and key != first)
 	for unique: String in usable:
 		windows.pick_legendary(unique)

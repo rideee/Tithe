@@ -66,14 +66,16 @@ func _process(_delta: float) -> void:
 
 
 ## Host: puts an item on the ground for one player, or for everyone (owner 0).
-func place(item: Dictionary, pos: Vector3, owner_id: int) -> int:
+## `found`: it fell from an enemy, a chest or the testing tools (a legendary
+## one strikes the gong), not from a hero's bag.
+func place(item: Dictionary, pos: Vector3, owner_id: int, found := true) -> int:
 	var same := _ground.keys().filter(func(key: int) -> bool: return _ground[key].owner == owner_id)
 	if same.size() >= MAX_PER_OWNER:
 		_remove(same[0], 0)
 	var id := _next_id
 	_next_id += 1
 	_ground[id] = {"item": item, "pos": Vector3(pos.x, 0.05, pos.z), "owner": owner_id}
-	_announce(id, owner_id)
+	_announce(id, owner_id, found)
 	return id
 
 
@@ -81,7 +83,7 @@ func add_player(id: int) -> void:
 	if Net.is_host() and id != Net.my_id():
 		for ground_id: int in _ground:
 			if _ground[ground_id].owner == 0:
-				Net.send_event_private(id, "ground_add", [ground_id, _ground[ground_id].item, _ground[ground_id].pos])
+				Net.send_event_private(id, "ground_add", [ground_id, _ground[ground_id].item, _ground[ground_id].pos, ""])
 
 
 func remove_player(id: int) -> void:
@@ -116,12 +118,15 @@ func drop(item: Dictionary) -> void:
 	Net.send_request("drop", [item])
 
 
-func _announce(id: int, owner_id: int) -> void:
+## Args of ground_add: id, item, position and how it sounds ("" silent, for
+## items already lying when a hero joins).
+func _announce(id: int, owner_id: int, found: bool) -> void:
 	var entry: Dictionary = _ground[id]
+	var args := [id, entry.item, entry.pos, "found" if found else "dropped"]
 	if owner_id == 0:
-		Net.send_event("ground_add", [id, entry.item, entry.pos])
+		Net.send_event("ground_add", args)
 	else:
-		Net.send_event_private(owner_id, "ground_add", [id, entry.item, entry.pos])
+		Net.send_event_private(owner_id, "ground_add", args)
 
 
 func _remove(id: int, taker: int) -> void:
@@ -146,7 +151,7 @@ func _on_request(id: int, request: String, args: Array) -> void:
 		"drop":
 			var item := Items.sanitize(args[0])
 			if not item.is_empty():
-				place(item, player.sim_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), 0)
+				place(item, player.sim_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), 0, false)
 
 
 ## Quiet sound of an ordinary item falling, by what it is made of (legendary
@@ -170,11 +175,12 @@ func _on_event(event: String, args: Array) -> void:
 			node.position = args[2]
 			add_child(node)
 			visible_items[args[0]] = {"item": args[1], "node": node}
-			if args[1].rarity == Items.Rarity.UNIQUE and not args[1].known:
+			var how: String = args[3] if args.size() > 3 and args[3] is String else ""
+			if how == "found" and args[1].rarity == Items.Rarity.UNIQUE:
 				Sound.play_at("drop_legendary", args[2], 0.0, 0.0)
 				Fx.text(self, args[2] + Vector3.UP * 2.0, Lang.t("item.legendary"), Items.LEGENDARY_TEXT)
 				Fx.burst(self, args[2], Combat.LEGENDARY_COLOR, 3.0)
-			else:
+			elif how != "":
 				Sound.play_at(drop_sound(args[1]), args[2], -7.0)
 		"ground_remove":
 			if not visible_items.has(args[0]):
