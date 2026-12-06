@@ -1,0 +1,66 @@
+{
+  "units": "metres",
+  "common_base": [
+    1.1,
+    0.68
+  ],
+  "closed_height": 0.74,
+  "lid_node": "Lid_Pivot",
+  "open_action": "Open",
+  "models": {
+    "Clean": {
+      "triangles": 6132,
+      "mesh_nodes": 5,
+      "embedded_images": 6,
+      "pivot_gltf_translation": [
+        0,
+        0.6600000262260437,
+        -0.3580000102519989
+      ],
+      "animations": [
+        "Open"
+      ],
+      "textures": [
+        "textures/Clean_Wood_Albedo.png",
+        "textures/Clean_Wood_Normal.png",
+        "textures/Clean_Wood_Roughness.png"
+      ]
+    },
+    "Mossy": {
+      "triangles": 7092,
+      "mesh_nodes": 7,
+      "embedded_images": 6,
+      "pivot_gltf_translation": [
+        0,
+        0.6600000262260437,
+        -0.3580000102519989
+      ],
+      "animations": [
+        "Open"
+      ],
+      "textures": [
+        "textures/Mossy_Wood_Albedo.png",
+        "textures/Mossy_Wood_Normal.png",
+        "textures/Mossy_Wood_Roughness.png"
+      ]
+    },
+    "Heavy": {
+      "triangles": 8316,
+      "mesh_nodes": 7,
+      "embedded_images": 6,
+      "pivot_gltf_translation": [
+        0,
+        0.6600000262260437,
+        -0.3580000102519989
+      ],
+      "animations": [
+        "Open"
+      ],
+      "textures": [
+        "textures/Heavy_Wood_Albedo.png",
+        "textures/Heavy_Wood_Normal.png",
+        "textures/Heavy_Wood_Roughness.png"
+      ]
+    }
+  }
+}

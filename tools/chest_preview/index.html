@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leśne skrzynie — Tithe</title>
+<style>
+:root{color-scheme:dark;--bg:#111713;--panel:#1b231d;--line:#354238;--text:#eee8d9;--muted:#a8b0a3;--accent:#b7c88a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#263127 0,var(--bg) 55%);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+header,main{width:min(1180px,calc(100% - 32px));margin:auto}header{padding:54px 0 28px}h1{font:600 clamp(32px,5vw,58px)/1.1 Georgia,serif;margin:0 0 12px}header p{color:var(--muted);max-width:720px;margin:0}.specs{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.specs span{border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding-bottom:48px}.card{overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:14px}.card img{width:100%;aspect-ratio:1;object-fit:cover;background:#303733}.content{padding:20px}.number{color:var(--accent);font-size:12px;letter-spacing:.16em;text-transform:uppercase}h2{font:600 25px/1.2 Georgia,serif;margin:6px 0 12px}.content p{color:var(--muted);min-height:78px}.stats{color:var(--text);font-size:13px;margin:14px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button,.actions a{border:1px solid var(--line);border-radius:7px;background:#252f27;color:var(--text);padding:8px 12px;text-decoration:none;cursor:pointer;font:inherit;font-size:13px}.actions button:hover,.actions a:hover{border-color:var(--accent)}.actions button.active{background:var(--accent);color:#172011}.downloads{margin-top:10px}footer{padding:0 0 40px;color:var(--muted);font-size:13px}footer a{color:var(--accent)}@media(max-width:850px){.grid{grid-template-columns:1fr}.content p{min-height:0}.card img{aspect-ratio:1.2}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Leśne skrzynie</h1>
+  <p>Trzy oryginalne modele do Tithe. Wspólna skala, osobne wieko, pivot na tylnych zawiasach i animacja otwarcia <strong>Open</strong> do 105°.</p>
+  <div class="specs"><span>1,10 × 0,68 × 0,74 m</span><span>Albedo · Normal · Roughness</span><span>GLB + spakowane BLEND</span><span>CC0 1.0</span></div>
+</header>
+<main class="grid">
+  <article class="card" data-kind="Clean">
+    <img src="../../assets/props/chests/ForestChest_Clean_Closed.png" alt="Czysta drewniana skrzynia">
+    <div class="content"><span class="number">Wariant 01</span><h2>Czysta</h2><p>Jasne, surowe deski, wyraźne usłojenie i widoczne gwoździe. Naturalne wykończenie bez zabrudzeń.</p><div class="stats">6132 trójkąty · 5 meshy</div><div class="actions"><button class="pose active">Zamknięta</button><button class="pose">Otwarta</button></div><div class="actions downloads"><a href="../../assets/props/chests/ForestChest_Clean.glb" download>GLB</a><a href="../chest_sources/ForestChest_Clean.blend" download>BLEND</a></div></div>
+  </article>
+  <article class="card" data-kind="Mossy">
+    <img src="../../assets/props/chests/ForestChest_Mossy_Closed.png" alt="Zarastająca mchem leśna skrzynia">
+    <div class="content"><span class="number">Wariant 02</span><h2>Zamszona</h2><p>Zwietrzałe drewno, zaschnięte błoto, mech w szczelinach i przy podstawie oraz zardzewiałe okucia.</p><div class="stats">7092 trójkąty · 7 meshy</div><div class="actions"><button class="pose active">Zamknięta</button><button class="pose">Otwarta</button></div><div class="actions downloads"><a href="../../assets/props/chests/ForestChest_Mossy.glb" download>GLB</a><a href="../chest_sources/ForestChest_Mossy.blend" download>BLEND</a></div></div>
+  </article>
+  <article class="card" data-kind="Heavy">
+    <img src="../../assets/props/chests/ForestChest_Heavy_Closed.png" alt="Ciężka wzmacniana skrzynia">
+    <div class="content"><span class="number">Wariant 03</span><h2>Wzmacniana</h2><p>Grube ciemne deski, metalowe narożniki, nitowane pasy, zamek, zadrapania i leśny kurz.</p><div class="stats">8316 trójkątów · 7 meshy</div><div class="actions"><button class="pose active">Zamknięta</button><button class="pose">Otwarta</button></div><div class="actions downloads"><a href="../../assets/props/chests/ForestChest_Heavy.glb" download>GLB</a><a href="../chest_sources/ForestChest_Heavy.blend" download>BLEND</a></div></div>
+  </article>
+</main>
+<footer>Generator: <a href="../make_forest_chests.py">make_forest_chests.py</a> · <a href="../../assets/props/chests/manifest.json">Manifest techniczny</a> · Wszystkie tekstury są również osadzone w GLB i BLEND.</footer>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
