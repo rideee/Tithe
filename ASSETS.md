@@ -29,14 +29,16 @@
 
 Pobrano 2026-12-03. Tekstury modeli zmniejszono do 1024 px i odbarwiono, a z animacji wybrano potrzebne klipy. Pliki przygotowuje `tools/prepare_assets.gd`.
 
-Model własny (Kimi, Blender 5.3, skrypt `tools/make_tithe_taker.py`), CC0 1.0: `assets/props/TitheTaker.glb` — legendarny miecz „Poborca Dziesięciny"; podgląd `assets/props/TitheTaker_preview.png`.
+Własne assety Tithe (modele, ich tekstury i podglądy) są od 2026-12-06 na licencji [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pl): wolno ich używać i je przerabiać, także komercyjnie, ale trzeba podać autora (Tithe, https://github.com/rideee/Tithe) i udostępniać przeróbki na tej samej licencji. Wersje opublikowane wcześniej jako CC0 1.0 pozostają CC0. Skrypty Blendera, które je generują (`tools/make_*.py`, `tools/refine_*.py`), są kodem na GPL-3.0 lub nowszej, jak reszta kodu.
 
-Modele własne (Kimi, Blender 5.3, skrypt `tools/make_legendaries.py`), CC0 1.0, w `assets/props`: `Widowmaker.glb` (Katańca/Widowmaker), `DeadBell.glb` (Dzwon Śmierci), `LastConfession.glb` (Ostatnia Spowiedź), `PlagueSisters.glb` (Siostry Zarazy), `PoachersPride.glb` (Duma Kłusownika), `MartyrsShield.glb` (Tarcza Męczennika) + podglądy `*_preview.png`.
+Model własny (Kimi, Blender 5.3, skrypt `tools/make_tithe_taker.py`), CC BY-SA 4.0: `assets/props/TitheTaker.glb` — legendarny miecz „Poborca Dziesięciny"; podgląd `assets/props/TitheTaker_preview.png`.
 
-Własne warianty części Quaternius (Kimi, Blender 5.3, skrypt `tools/make_wearables.py`), CC0 1.0: `PenitentHood`, `ThiefsHands`, `GravediggersBoots` w wersjach `_Male`/`_Female` (`assets/characters`) oraz własny `BrokenVow.glb` (`assets/props`) + podglądy `*_preview.png`.
+Modele własne (Kimi, Blender 5.3, skrypt `tools/make_legendaries.py`), CC BY-SA 4.0, w `assets/props`: `Widowmaker.glb` (Katańca/Widowmaker), `DeadBell.glb` (Dzwon Śmierci), `LastConfession.glb` (Ostatnia Spowiedź), `PlagueSisters.glb` (Siostry Zarazy), `PoachersPride.glb` (Duma Kłusownika), `MartyrsShield.glb` (Tarcza Męczennika) + podglądy `*_preview.png`.
 
-Model własny (Kimi, Blender 5.3, skrypt `tools/make_iron_cap.py`), CC0 1.0: `assets/props/IronCap.glb` — żebrowany i nitowany żelazny hełm + podgląd `IronCap_preview.png`.
+Własne warianty części Quaternius (Kimi, Blender 5.3, skrypt `tools/make_wearables.py`), CC BY-SA 4.0: `PenitentHood`, `ThiefsHands`, `GravediggersBoots` w wersjach `_Male`/`_Female` (`assets/characters`) oraz własny `BrokenVow.glb` (`assets/props`) + podglądy `*_preview.png`.
 
-Modele i tekstury własne (Kimi, Blender 5.3, skrypt `tools/make_forest_chests.py`), CC0 1.0: `assets/props/chests` — `ForestChest_Clean`, `ForestChest_Mossy`, `ForestChest_Heavy`; wspólna skala, osobny `Lid_Pivot`, animacja `Open`, mapy Albedo/Normal/Roughness, spakowane źródła `.blend` i podglądy `.png`.
+Model własny (Kimi, Blender 5.3, skrypt `tools/make_iron_cap.py`), CC BY-SA 4.0: `assets/props/IronCap.glb` — żebrowany i nitowany żelazny hełm + podgląd `IronCap_preview.png`.
+
+Modele i tekstury własne (Kimi, Blender 5.3, skrypt `tools/make_forest_chests.py`), CC BY-SA 4.0: `assets/props/chests` — `ForestChest_Clean`, `ForestChest_Mossy`, `ForestChest_Heavy`; wspólna skala, osobny `Lid_Pivot`, animacja `Open`, mapy Albedo/Normal/Roughness, spakowane źródła `.blend` i podglądy `.png`.
 
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.

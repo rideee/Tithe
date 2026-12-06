@@ -11,6 +11,7 @@ Dark 3D hack and slash inspired by Diablo 2, co-op for up to 4, Godot 4.7.2. Als
 - Commit and push finished, tested changes without asking. Branches when useful.
 - **Release only with explicit consent.** Offer a build for testing first.
 - Ask before downloading anything, naming file, source and size. Assets need a licence that allows a public repository (ideally CC0) and an entry in [ASSETS.md](ASSETS.md).
+- **Licences (decided by the author 2026-12-06, applies to Claude and Kimi):** code (scripts, shaders, scenes, tools, Blender generator scripts) is GPL-3.0-or-later ([LICENSE](LICENSE)); own assets made for Tithe (models, their textures and previews) are **CC BY-SA 4.0**, not CC0; versions published earlier as CC0 stay CC0. Third-party assets keep their licences (ideally CC0) in ASSETS.md. Kimi: KIMI.md, MODELS.md and the docstrings of `tools/make_*.py` still call own models CC0; update them to CC BY-SA 4.0 and record new models that way.
 - The repository is public: no private data.
 - **Kimi (another model) also works on this project** and keeps its notes in [KIMI.md](KIMI.md). Read it at the start of work to know what it did or is doing; pull before starting and avoid overwriting its changes. Reusable models made by Kimi are catalogued in [MODELS.md](MODELS.md): purpose, exact paths, pivots, scale, rigs and integration keys. Kimi updates that catalogue whenever it adds a model.
 
