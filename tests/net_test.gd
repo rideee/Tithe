@@ -48,7 +48,7 @@ func _ready() -> void:
 	if role in ["host", "mover", "watcher", "watcher2", "extra", "oldversion", "solo", "skills", "quit_write", "quit_check"]:
 		Scenery.clear_area = TEST_GROUND
 	# The scripted fights happen near the fire, so only its square counts as the safe village.
-	if role not in ["packs", "forest", "village"]:
+	if role not in ["packs", "forest", "village", "chests"]:
 		World.camp_area = Rect2(-6, -6, 12, 12)
 	# The monk at the gate would start talking in the middle of other tests.
 	World.greetings = role == "village"
@@ -96,6 +96,7 @@ func _ready() -> void:
 			_check(Save.list_characters().size() == 1 and Save.list_characters()[0].id == kept, "the deleted character is gone")
 		"windows": await _windows(args[1])
 		"packs": await _packs()
+		"chests": await _chests(args[1] if args.size() > 1 else "")
 		"village": await _village(args[1] if args.size() > 1 else "")
 		"smooth": await _smooth()
 		"look": await _look(args[1])
@@ -408,6 +409,54 @@ func _packs() -> void:
 	for enemy: Enemy in combat.enemies.values():
 		var pos := enemy.global_position
 		_check(pos.y > -0.2 and pos.y < 0.6, "enemy stands on the ground %s" % pos)
+
+
+## Forest chests: Kimi's models (mossy near the village, bound in iron deeper
+## in) whose lid opens. With a folder, screenshots of a chest closed and open.
+func _chests(folder: String) -> void:
+	# Chests are random: pick a forest with both kinds (the seed of the world is
+	# the first random number of the session).
+	var pick := 0
+	for attempt in 500:
+		seed(attempt)
+		var test_map := ForestMap.new(_seeded(randi()))
+		var levels := test_map.pois.filter(func(poi: Dictionary) -> bool: return poi.kind == "chest") 				.map(func(poi: Dictionary) -> bool: return test_map.level_at(poi.pos) >= Scenery.HEAVY_CHEST_LEVEL)
+		if levels.has(true) and levels.has(false):
+			pick = attempt
+			break
+	seed(pick)
+	Net.start_solo()
+	await _wait(0.5)
+	var map := world.map
+	var indices := range(map.pois.size()).filter(func(i: int) -> bool: return map.pois[i].kind == "chest")
+	_check(not indices.is_empty(), "the forest has chests")
+	for i: int in indices:
+		var model: Node3D = world.scenery.chests.get(i)
+		var heavy := map.level_at(map.pois[i].pos) >= Scenery.HEAVY_CHEST_LEVEL
+		_check(model != null and model.scene_file_path.contains("Heavy" if heavy else "Mossy"),
+				"chest %d is the %s forest chest" % [i, "heavy" if heavy else "mossy"])
+	if indices.is_empty():
+		return
+	# The one nearest the village: mossy.
+	indices.sort_custom(func(a: int, b: int) -> bool: return map.pois[a].pos.length() < map.pois[b].pos.length())
+	var index: int = indices[0]
+	var pos: Vector3 = map.pois[index].pos
+	var lid: Node3D = world.scenery.chests[index].find_child("Lid_Pivot", true, false)
+	_check(lid != null, "the chest has a lid")
+	var player := world.local_player()
+	player.global_position = pos + Vector3(0, 0.1, 2.2)
+	world.camera.distance = 7.0
+	await _wait(0.8)
+	if not folder.is_empty():
+		get_viewport().get_texture().get_image().save_png(folder.path_join("chest_closed.png"))
+	var closed := lid.global_basis
+	Net.send_request("chest", [index])
+	await _wait(1.8)
+	_check(lid.global_basis.z.angle_to(closed.z) > deg_to_rad(60.0), "the lid of an opened chest lifts")
+	_check(not world.interactables.any(func(entry: Dictionary) -> bool: return entry.kind == "chest" and entry.index == index),
+			"an opened chest cannot be used again")
+	if not folder.is_empty():
+		get_viewport().get_texture().get_image().save_png(folder.path_join("chest_open.png"))
 
 
 func _seeded(value: int) -> RandomNumberGenerator:

@@ -8,6 +8,11 @@ extends Node3D
 const PHOTOS := "res://assets/textures/"
 const NATURE := "res://assets/nature/"
 const PROPS := "res://assets/props/"
+const CHESTS := "res://assets/props/chests/"
+## Forest from this level on gets the chests bound in iron.
+const HEAVY_CHEST_LEVEL := 3
+## No plants this close to a chest.
+const CHEST_CLEAR := 1.8
 ## Names, scale range and chance of each tree kind.
 const TREES := [
 	{"names": ["Pine_1", "Pine_2", "Pine_3", "Pine_4", "Pine_5"], "scale": [0.6, 0.85], "chance": 0.6, "crown": 1.9},
@@ -82,6 +87,8 @@ var obstacles: Array[Vector3] = []
 var clumps: Array[Array] = []
 ## Walls between cells and around the map: [from, to], for the map.
 var walls: Array[Array] = []
+## Index of a chest among the map's points of interest -> its model.
+var chests: Dictionary = {}
 
 ## Tests keep this area (x, z) free of trees and rocks. Empty in the game.
 static var clear_area := Rect2()
@@ -101,8 +108,8 @@ func build(rng: RandomNumberGenerator, map: ForestMap) -> void:
 		walls.append(wall)
 		_wall(rng, wall[0], wall[1], bushes)
 	_many("Bush_Common", bushes)
-	for poi: Dictionary in map.pois:
-		_poi(poi)
+	for index in map.pois.size():
+		_poi(map.pois[index], index, map)
 	if map.cave_spot.is_finite():
 		_cave(rng, map.cave_spot)
 	for point: Dictionary in map.waypoints():
@@ -201,7 +208,7 @@ func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i) -> v
 
 
 ## A cabin, an abandoned wagon or a chest worth opening.
-func _poi(poi: Dictionary) -> void:
+func _poi(poi: Dictionary, index: int, map: ForestMap) -> void:
 	match poi.kind:
 		"cabin":
 			var village := Village.new()
@@ -212,7 +219,7 @@ func _poi(poi: Dictionary) -> void:
 			_prop(PROPS, "Barrel", poi.pos + Vector3(-1.6, 0, 2.2), 0.0)
 			_prop(PROPS, "Bag", poi.pos + Vector3(1.2, 0, 2.6), 40.0, false)
 		"chest":
-			_prop(PROPS, "Chest_Wood", poi.pos, poi.turn)
+			_forest_chest(poi.pos, poi.turn, index, map.level_at(poi.pos) >= HEAVY_CHEST_LEVEL)
 			_rock(poi.pos + Vector3(-1.8, 0, -1.4), 1, 0.55, 0.4)
 			var glow := OmniLight3D.new()
 			glow.position = poi.pos + Vector3(0, 1.2, 0)
@@ -220,6 +227,30 @@ func _poi(poi: Dictionary) -> void:
 			glow.light_energy = 0.7
 			glow.omni_range = 4.0
 			add_child(glow)
+
+
+## Own chests of the forest (Kimi): mossy and rotting near the village, bound
+## in iron deeper in. The lid opens with the model's own animation.
+func _forest_chest(pos: Vector3, turn: float, index: int, heavy: bool) -> void:
+	var chest: Node3D = (load(CHESTS + ("ForestChest_Heavy" if heavy else "ForestChest_Mossy") + ".glb") as PackedScene).instantiate()
+	chest.position = pos
+	chest.rotation_degrees.y = turn
+	add_child(chest)
+	chests[index] = chest
+	var bounds := _bounds(chest)
+	var body := _solid_box(Vector3(bounds.size.x, 2.0, bounds.size.z), Vector3.ZERO)
+	body.transform = chest.transform * Transform3D(Basis.IDENTITY,
+			Vector3(bounds.get_center().x, 1.0, bounds.get_center().z))
+
+
+## Lifts the lid of an opened chest.
+func open_chest(index: int) -> void:
+	var chest: Node3D = chests.get(index)
+	if chest == null:
+		return
+	var player := chest.find_children("*", "AnimationPlayer", true, false)
+	if not player.is_empty():
+		(player[0] as AnimationPlayer).play("Open")
 
 
 ## The bear's den: a ring of large rocks open to the south-east (towards the
@@ -556,6 +587,9 @@ func _plants(rng: RandomNumberGenerator, area: Rect2, share: float) -> void:
 			var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(plant[2][0], plant[2][1]))
 			if share < 1.0 and (spot.length() < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
 					or houses.any(func(house: Rect2) -> bool: return house.grow(0.3).has_point(Vector2(spot.x, spot.z)))):
+				continue
+			# Nothing grows through a chest.
+			if chests.values().any(func(chest: Node3D) -> bool: return chest.position.distance_to(spot) < CHEST_CLEAR):
 				continue
 			places.append(Transform3D(place, spot))
 		_many(plant[0], places)

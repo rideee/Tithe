@@ -133,6 +133,7 @@ func open_chest(index: int) -> void:
 	for i in range(interactables.size() - 1, -1, -1):
 		if interactables[i].kind == "chest" and interactables[i].index == index:
 			interactables.remove_at(i)
+	scenery.open_chest(index)
 	Sound.play_at("equip", map.pois[index].pos + Vector3.UP, -2.0)
 
 
