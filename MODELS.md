@@ -2,7 +2,7 @@
 
 Reusable model catalogue for Tithe. **Whenever Kimi creates or changes a model, add/update its entry here immediately:** what it represents, where the files are, its pivot/scale/rig conventions, and how the game uses it. Licences belong in [ASSETS.md](ASSETS.md); session history belongs in [KIMI.md](KIMI.md).
 
-All models below are original CC0 1.0 assets generated locally in Blender. Paths are repository-relative; in GDScript prefix them with `res://`. Preview PNGs sit next to the models unless noted otherwise.
+All models below are original assets generated locally in Blender. Current releases use CC BY-SA 4.0 as specified in [ASSETS.md](ASSETS.md); versions previously published under CC0 1.0 remain CC0. Paths are repository-relative; in GDScript prefix them with `res://`. Preview PNGs sit next to the models unless noted otherwise.
 
 ## Legendary weapons and shield
 
@@ -10,13 +10,13 @@ Convention: grip at the origin, blade/main axis along **+Y in Godot** (+Z in Ble
 
 | Unique key / item | What the model is | Model and preview | Generator |
 |---|---|---|---|
-| `tithe_taker` — Tithe Taker | Broad blued-steel sword with a coin-slot fuller, five riveted gold coins, claw guard, oxblood grip and tithe-coin pommel. | `assets/props/TitheTaker.glb`, `TitheTaker_preview.png` | `tools/make_tithe_taker.py` |
-| `widowmaker` — Widowmaker | Crescent executioner's axe with a widow's gold ring. | `assets/props/Widowmaker.glb`, `Widowmaker_preview.png` | `tools/make_legendaries.py` |
-| `dead_bell` — Dead Bell | Great sword with bell-shaped guard and pommel. | `assets/props/DeadBell.glb`, `DeadBell_preview.png` | `tools/make_legendaries.py` |
-| `last_confession` — Last Confession | Needle stiletto with a cross guard and rosary. | `assets/props/LastConfession.glb`, `LastConfession_preview.png` | `tools/make_legendaries.py` |
-| `plague_sisters` — Plague Sisters | Curved sickle-daggers with patina, a green vein and gem. The game holds one in each hand. | `assets/props/PlagueSisters.glb`, `PlagueSisters_preview.png` | `tools/make_legendaries.py` |
-| `poachers_pride` — Poacher's Pride | Antler bow decorated with trophy teeth. | `assets/props/PoachersPride.glb`, `PoachersPride_preview.png` | `tools/make_legendaries.py` |
-| `martyrs_shield` — Martyr's Shield | Heater shield with an iron cross and glowing halo; mounted on `lowerarm_l`. | `assets/props/MartyrsShield.glb`, `MartyrsShield_preview.png` | `tools/make_legendaries.py` |
+| `tithe_taker` — Tithe Taker | Refined broad blued-steel sword with a dense tapered blade, honed edges, recessed ember inlay and five minted gold coins with raised rims/crosses. Rounded layered claw guard, oxblood leather grip with a dark spiral seam and embossed coin pommel. Separate glTF-safe PBR maps; six batched material groups. | `assets/props/TitheTaker.glb`, `TitheTaker_preview.png`, `TitheTaker_detail.png` | `tools/refine_tithe_taker.py` |
+| `widowmaker` — Widowmaker | Reference-traced crescent executioner's axe with reinforced solid blade roots, three smaller constrained-Delaunay apertures per side and continuous double-sided honed bevels. Layered socket, tapered ash haft and mourning-cloth grip. PBR maps embedded. | `assets/props/Widowmaker.glb`, `Widowmaker_preview.png`, `Widowmaker_detail.png` | `tools/refine_widowmaker.py` |
+| `dead_bell` — Dead Bell | Refined great sword with a dense fullered blade, continuous honed facets and incised toll marks. Swept forged guard suspends two genuinely hollow cast-bronze bells with inner walls, raised bands, crown loops and iron clappers; a third bell forms the pommel. Aged bronze/verdigris, funerary steel and black leather use embedded PBR maps. | `assets/props/DeadBell.glb`, `DeadBell_preview.png`, `DeadBell_detail.png` | `tools/refine_dead_bell.py` |
+| `last_confession` — Last Confession | Refined trihedral, hollow-ground needle stiletto with polished edges. One-piece bevelled silver cross guard with recessed inlay and an ebony relic centre; tapered black-leather grip with fine bronze wire. Connected seven-bead ebony/bone rosary with metal links and a bronze cross pendant. Embedded PBR maps. | `assets/props/LastConfession.glb`, `LastConfession_preview.png`, `LastConfession_detail.png` | `tools/refine_last_confession.py` |
+| `plague_sisters` — Plague Sisters | Refined asymmetric sickle-dagger with a smooth curved profile, honed inner edge, multiscale steel patina and fine branching poison veins on both faces. Curved thorn guard, faceted green gem with bezel/retaining claws, fitted leather grip and drop pommel. Embedded PBR maps. The game holds one in each hand. | `assets/props/PlagueSisters.glb`, `PlagueSisters_preview.png`, `PlagueSisters_detail.png` | `tools/refine_plague_sisters.py` |
+| `poachers_pride` — Poacher's Pride | Refined antler bow with continuous tapered limbs, organic curved tines and separate dark horn tips. Taut string with central serving and nocking markers; fitted leather grip and three curved ivory fangs on a draped, lashed trophy cord. Embedded PBR maps; original grip pivot and limb orientation preserved. | `assets/props/PoachersPride.glb`, `PoachersPride_preview.png`, `PoachersPride_detail.png` | `tools/refine_poachers_pride.py` |
+| `martyrs_shield` — Martyr's Shield | Refined convex oak heater shield with plank seams, a continuous forged rim and peened rivets around the full outline. One-piece bevelled iron cross, warm halo and luminous heart relic; rear leather enarmes, buckles and handhold complete the model. Embedded PBR maps; original pivot and `lowerarm_l` mounting preserved. | `assets/props/MartyrsShield.glb`, `MartyrsShield_preview.png`, `MartyrsShield_detail.png` | `tools/refine_martyrs_shield.py` |
 
 ## Legendary wearable parts
 
@@ -24,11 +24,11 @@ These are modified, fully skinned Quaternius character parts, not static props. 
 
 | Unique key / item | What the model is | Files (`assets/characters/`) | Preview (`assets/props/`) |
 |---|---|---|---|
-| `penitent_hood` — Penitent Hood | Black penitent hood with a hemp cord. | `PenitentHood_Male.gltf/.bin`, `PenitentHood_Female.gltf/.bin` | `PenitentHood_Male_preview.png`, `PenitentHood_Female_preview.png` |
+| `penitent_hood` — Penitent Hood | Refined, subdivided charcoal-cloth hood with woven PBR texture, sewn opening/hem and running stitches. Michał explicitly rejected all neck ropes, knots and dangling cords; the final model contains only the hood and its sewn details. Both gender rigs and original skinning preserved; batched into two material meshes per gender. | `PenitentHood_Male.gltf/.bin`, `PenitentHood_Female.gltf/.bin`; sources `tools/model_sources/PenitentHood_*.blend` | `PenitentHood_Male_preview.png`, `PenitentHood_Male_detail.png`, `PenitentHood_Female_preview.png` |
 | `thiefs_hands` — Thief's Hands | Dark gloves with brass studs and buckles. | `ThiefsHands_Male.gltf/.bin`, `ThiefsHands_Female.gltf/.bin` | `ThiefsHands_Male_preview.png`, `ThiefsHands_Female_preview.png` |
-| `gravediggers_boots` — Gravedigger's Boots | Heavy boots with iron toes and shin straps. | `GravediggersBoots_Male.gltf/.bin`, `GravediggersBoots_Female.gltf/.bin` | `GravediggersBoots_Male_preview.png`, `GravediggersBoots_Female_preview.png` |
+| `gravediggers_boots` — Gravedigger's Boots | Refined, subdivided dark-brown leather boots with matte-black original cuffs, ankle bands, toe trims and fittings; added fitted straps, blackened buckles, restrained stitching and small black tokens. No spherical toe caps. Separate leather/black-leather/blackened-iron materials with PBR maps. | `GravediggersBoots_Male.gltf/.bin`, `GravediggersBoots_Female.gltf/.bin` | `GravediggersBoots_Male_preview.png`, `GravediggersBoots_Female_preview.png` |
 
-Generator for all three: `tools/make_wearables.py`. The original Quaternius base assets are CC0; the modified variants are also CC0.
+Original generator for all three: `tools/make_wearables.py`. Refined Gravedigger's Boots generator: `tools/refine_gravediggers_boots.py`; editable sources are in `tools/model_sources/GravediggersBoots_<Male|Female>.blend`, and generated PBR maps are in `assets/characters/textures/Gravediggers_*`. The original Quaternius base assets are CC0; current modified variants use CC BY-SA 4.0 according to ASSETS.md.
 
 ## Legendary jewellery
 
