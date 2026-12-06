@@ -1,29 +1,35 @@
 class_name ForestMap
 extends RefCounted
 ## Layout of the world: the village in the south and the forest north of its
-## gate. The forest is a winding main path of square cells leading north to its
-## end, with a few short side branches; one of them hides the bear's cave.
-## Joined cells have a wide opening in the wall between them; deeper cells hold
-## stronger enemies. Walls wander a little, so the forest has no straight edges.
-## Everything comes from the given random generator, so all players get the
-## same forest.
+## gate. The forest is one wide area as in Diablo 2: a block of square cells
+## with a few corners cut off, so its edge is uneven. Most cells are open to
+## their neighbours; some borders are lines of trees with a gap and a few are
+## closed, so the area has parts without being a maze. A random tree of ways
+## keeps every cell reachable. The way on (the end, later the road to the
+## fields) lies somewhere on the northern edge and the bear's cave in a far
+## corner, so both have to be found. Deeper cells hold stronger enemies. Walls
+## wander a little, so the forest has no straight edges. Everything comes from
+## the given random generator, so all players get the same forest.
 
 const CELL := 48.0
 ## The village (x, z); its gate is in the middle of the northern fence.
 const VILLAGE := Rect2(-28, -14, 56, 44)
 const GATE := Vector3(0, 0, -14)
-## Cells of the main path, counted from the gate, and how far it may wander sideways.
-const PATH_LENGTH := 6
+## The area: cells from -MAX_SIDE to MAX_SIDE across and ROWS rows north of the gate.
 const MAX_SIDE := 2
-## The end lies at least this many rows north of the gate.
-const MIN_ROWS := 4
-## Side branches: how many and how long.
-const BRANCHES := 3
-const BRANCH_LENGTH := [1, 2]
-## Chance that two neighbouring cells that are not joined get a way anyway.
-const LOOP_CHANCE := 0.25
-## Width of the opening between two joined cells.
-const GAP := 14.0
+const ROWS := 5
+## The end lies in the last row, this many rows north of the gate.
+const MIN_ROWS := ROWS - 1
+## How many cells of the edge are cut off, so the area is not a square.
+const CUT_CELLS := [3, 6]
+## Borders between neighbours: open, a line of trees with a gap, or closed.
+## Borders on the tree of ways are never closed.
+const BORDERS_ON_WAY := {"open": 0.7, "partial": 0.3}
+const BORDERS := {"open": 0.55, "partial": 0.27, "closed": 0.18}
+## Width of the gap in a line of trees.
+const GAP := 16.0
+## The highest level of enemies in the forest.
+const MAX_LEVEL := 3
 ## How far the walls wander from a straight line, and the length of their pieces.
 const WALL_WOBBLE := 2.6
 const WALL_PIECE := 6.0
@@ -66,7 +72,11 @@ var kinds: Dictionary = {}
 var depth: Dictionary = {}
 ## "x,y|x,y" of joined neighbours (smaller cell first) -> centre of the gap along the wall.
 var gaps: Dictionary = {}
-## Cells of the main path in order, from the gate to the end.
+## Same keys -> "open", "partial" or "closed" for every pair of neighbours.
+var borders: Dictionary = {}
+## Keys of the borders on the tree of ways; the way through them stays free.
+var ways: Dictionary = {}
+## Cells of the way from the gate to the end, in order.
 var path: Array[Vector2i] = []
 ## The cell of the bear's cave and the middle of the cave (the ring lies there).
 var cave := Vector2i(0, -99)
@@ -79,9 +89,7 @@ var packs: Array[Dictionary] = []
 
 
 func _init(rng: RandomNumberGenerator) -> void:
-	_lay_path(rng)
-	_add_branches(rng)
-	_add_loops(rng)
+	_lay_area(rng)
 	_measure_depth()
 	for cell: Vector2i in kinds:
 		kinds[cell] = "end" if cell == path.back() else _roll_kind(rng)
@@ -105,15 +113,16 @@ func waypoints() -> Array[Dictionary]:
 	return result
 
 
-## A dead end of a side branch, as far from the gate as possible.
+## A far corner off the way to the end: deep, with few neighbours.
 func _place_cave(rng: RandomNumberGenerator) -> void:
 	var best := -1
 	var cells := all_cells()
 	cells.sort()
 	for cell: Vector2i in cells:
-		if cell in path or openings(cell).size() != 1:
+		if cell in path:
 			continue
-		var score: int = depth[cell] * 10 + rng.randi_range(0, 5)
+		var neighbours := STEPS.filter(func(step: Vector2i) -> bool: return has_cell(cell + step)).size()
+		var score: int = depth[cell] * 10 + (4 - neighbours) * 6 + rng.randi_range(0, 5)
 		if score > best:
 			best = score
 			cave = cell
@@ -220,7 +229,7 @@ func level_at(pos: Vector3) -> int:
 	var cell := cell_at(pos)
 	if not has_cell(cell) or not cell_rect(cell).grow(0.01).has_point(Vector2(pos.x, pos.z)):
 		return 1
-	return 1 + depth[cell] * 2 / 3
+	return mini(1 + depth[cell] / 2, MAX_LEVEL)
 
 
 static func key(a: Vector2i, b: Vector2i) -> String:
@@ -232,7 +241,7 @@ static func key(a: Vector2i, b: Vector2i) -> String:
 
 
 func joined(a: Vector2i, b: Vector2i) -> bool:
-	return gaps.has(key(a, b))
+	return borders.get(key(a, b), "closed") != "closed"
 
 
 ## Walls of the forest: [from, to] on the ground, with the gaps of joined cells
@@ -253,16 +262,19 @@ func walls() -> Array[Array]:
 				# Shared sides are drawn once, by the cell further north or east.
 				if i < 2:
 					continue
-				if joined(cell, other):
-					var along := (to - from).normalized()
-					var gap: Vector3 = gaps[key(cell, other)]
-					result.append_array(_wobbly(from, gap - along * GAP / 2.0))
-					result.append_array(_wobbly(gap + along * GAP / 2.0, to))
-				else:
-					result.append_array(_wobbly(from, to))
+				match borders[key(cell, other)]:
+					"partial":
+						var along := (to - from).normalized()
+						var gap: Vector3 = gaps[key(cell, other)]
+						result.append_array(_wobbly(from, gap - along * GAP / 2.0))
+						result.append_array(_wobbly(gap + along * GAP / 2.0, to))
+					"closed":
+						result.append_array(_wobbly(from, to))
 			elif i == 0 and cell.y == 0:
 				# Along the village fence only the part beyond it needs trees.
-				for piece: Array in [[minf(from.x, to.x), VILLAGE.position.x], [VILLAGE.end.x, maxf(from.x, to.x)]]:
+				var low := minf(from.x, to.x)
+				var high := maxf(from.x, to.x)
+				for piece: Array in [[low, minf(VILLAGE.position.x, high)], [maxf(VILLAGE.end.x, low), high]]:
 					if piece[1] - piece[0] > 0.5:
 						result.append([Vector3(piece[0], 0, from.z), Vector3(piece[1], 0, from.z)])
 			else:
@@ -290,14 +302,16 @@ static func _wobbly(from: Vector3, to: Vector3) -> Array[Array]:
 	return result
 
 
-## Middle of each opening of a cell, for keeping the way through it free.
+## Middle of each opening of a cell that must stay free: the gate, gaps in
+## lines of trees and the borders on the tree of ways.
 func openings(cell: Vector2i) -> Array[Vector3]:
 	var result: Array[Vector3] = []
 	if cell == Vector2i.ZERO:
 		result.append(GATE)
 	for step: Vector2i in STEPS:
-		if has_cell(cell + step) and joined(cell, cell + step):
-			result.append(gaps[key(cell, cell + step)])
+		var joint := key(cell, cell + step)
+		if has_cell(cell + step) and (ways.has(joint) or borders[joint] == "partial"):
+			result.append(gaps[joint])
 	return result
 
 
@@ -305,6 +319,8 @@ func openings(cell: Vector2i) -> Array[Vector3]:
 func passages() -> Array[Array]:
 	var result: Array[Array] = [[GATE, Vector3.RIGHT]]
 	for joint: String in gaps:
+		if borders[joint] != "partial":
+			continue
 		var cells := joint.split("|")
 		var a := cells[0].split(",")
 		var b := cells[1].split(",")
@@ -312,68 +328,89 @@ func passages() -> Array[Array]:
 	return result
 
 
-## A winding way north: mostly straight on, sometimes to the side, never back.
-func _lay_path(rng: RandomNumberGenerator) -> void:
-	var cell := Vector2i.ZERO
-	path = [cell]
-	kinds[cell] = ""
-	while path.size() < PATH_LENGTH:
-		var options: Array[Vector2i] = [Vector2i(0, 1)]
-		# Sideways only while there are still enough steps left to go north.
-		if PATH_LENGTH - path.size() > MIN_ROWS - cell.y:
-			for side: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
-				var next := cell + side
-				if absi(next.x) <= MAX_SIDE and not kinds.has(next):
-					options.append(side)
-		var next: Vector2i = cell + options[rng.randi() % options.size()]
-		_open(cell, next, rng)
-		kinds[next] = ""
-		path.append(next)
-		cell = next
-
-
-## Short dead ends to the sides of the main path, with groups of their own.
-func _add_branches(rng: RandomNumberGenerator) -> void:
-	var added := 0
-	for attempt in 30:
-		if added >= BRANCHES:
-			return
-		var cell: Vector2i = path[rng.randi_range(1, path.size() - 2)]
-		var length := rng.randi_range(BRANCH_LENGTH[0], BRANCH_LENGTH[1])
-		var made := 0
-		for i in length:
-			var options: Array[Vector2i] = []
-			for step: Vector2i in STEPS:
-				var next := cell + step
-				if next.y >= 0 and absi(next.x) <= MAX_SIDE + 1 and not kinds.has(next):
-					options.append(next)
-			if options.is_empty():
-				break
-			var next: Vector2i = options[rng.randi() % options.size()]
-			_open(cell, next, rng)
-			kinds[next] = ""
-			cell = next
-			made += 1
-		if made > 0:
-			added += 1
-
-
-func _add_loops(rng: RandomNumberGenerator) -> void:
+## The block of cells with some of its edge cut off, a random tree of ways
+## through it, the kind of every border, and the way from the gate to the end.
+func _lay_area(rng: RandomNumberGenerator) -> void:
+	for y in ROWS:
+		for x in range(-MAX_SIDE, MAX_SIDE + 1):
+			kinds[Vector2i(x, y)] = ""
+	var to_cut := rng.randi_range(CUT_CELLS[0], CUT_CELLS[1])
+	for attempt in 60:
+		if to_cut == 0:
+			break
+		var cells := all_cells()
+		cells.sort()
+		var cell: Vector2i = cells[rng.randi() % cells.size()]
+		# Only the edge, never next to the gate, and the last row keeps two cells.
+		var edge := STEPS.any(func(step: Vector2i) -> bool: return not has_cell(cell + step))
+		var last_row := cells.filter(func(other: Vector2i) -> bool: return other.y == ROWS - 1).size()
+		if not edge or cell.y == 0 or (cell.y == 1 and cell.x == 0) or (cell.y == ROWS - 1 and last_row <= 2):
+			continue
+		kinds.erase(cell)
+		if _connected():
+			to_cut -= 1
+		else:
+			kinds[cell] = ""
+	# A random tree of ways from the gate, growing from cells already reached.
+	var reached: Array[Vector2i] = [Vector2i.ZERO]
+	var reach_set := {Vector2i.ZERO: true}
+	while reach_set.size() < kinds.size():
+		var from: Vector2i = reached[rng.randi() % reached.size()]
+		var options: Array[Vector2i] = []
+		for step: Vector2i in STEPS:
+			if has_cell(from + step) and not reach_set.has(from + step):
+				options.append(from + step)
+		if options.is_empty():
+			continue
+		var next: Vector2i = options[rng.randi() % options.size()]
+		ways[key(from, next)] = true
+		reached.append(next)
+		reach_set[next] = true
 	var cells := all_cells()
 	cells.sort()
 	for cell: Vector2i in cells:
 		for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
 			var next := cell + step
-			# The end stays a dead end, so the way to it is the path.
-			if has_cell(next) and not joined(cell, next) and next != path.back() and cell != path.back() \
-					and rng.randf() < LOOP_CHANCE:
-				_open(cell, next, rng)
+			if not has_cell(next):
+				continue
+			var joint := key(cell, next)
+			borders[joint] = _roll(rng, BORDERS_ON_WAY if ways.has(joint) else BORDERS)
+			var middle := (center(cell) + center(next)) / 2.0
+			var along := Vector3(0, 0, 1) if cell.y == next.y else Vector3(1, 0, 0)
+			gaps[joint] = middle + along * rng.randf_range(-(CELL - GAP) / 2.0 + 4.0, (CELL - GAP) / 2.0 - 4.0)
+	# The end: a cell of the last row, then the way to it along the tree.
+	var last := cells.filter(func(cell: Vector2i) -> bool: return cell.y == ROWS - 1)
+	var end: Vector2i = last[rng.randi() % last.size()]
+	path = _way_to(end)
 
 
-func _open(a: Vector2i, b: Vector2i, rng: RandomNumberGenerator) -> void:
-	var middle := (center(a) + center(b)) / 2.0
-	var along := Vector3(0, 0, 1) if a.y == b.y else Vector3(1, 0, 0)
-	gaps[key(a, b)] = middle + along * rng.randf_range(-5.0, 5.0)
+func _connected() -> bool:
+	var seen := {Vector2i.ZERO: true}
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for step: Vector2i in STEPS:
+			if has_cell(cell + step) and not seen.has(cell + step):
+				seen[cell + step] = true
+				queue.append(cell + step)
+	return seen.size() == kinds.size()
+
+
+## Cells from the gate to a cell along the tree of ways.
+func _way_to(goal: Vector2i) -> Array[Vector2i]:
+	var came := {Vector2i.ZERO: Vector2i.ZERO}
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for step: Vector2i in STEPS:
+			var next := cell + step
+			if has_cell(next) and ways.has(key(cell, next)) and not came.has(next):
+				came[next] = cell
+				queue.append(next)
+	var result: Array[Vector2i] = [goal]
+	while result[0] != Vector2i.ZERO:
+		result.insert(0, came[result[0]])
+	return result
 
 
 func _measure_depth() -> void:
