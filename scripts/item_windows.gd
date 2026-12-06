@@ -134,8 +134,8 @@ var _capturing: Array = []
 var _capture_pause := 0.0
 var _page := "start"
 var _page_values: Dictionary = {}
-## "person/page" shown last, and the pages already said aloud in this talk:
-## going back to the greeting does not repeat it. "with" holds the person.
+## "person/page" shown last, and the pages already said aloud in this game:
+## each is said once, so coming back to a greeting stays silent.
 var _voiced := ""
 var _said: Dictionary = {}
 var _dragged := ""
@@ -585,8 +585,6 @@ func _process(delta: float) -> void:
 	if voiced != _voiced:
 		_voiced = voiced
 		Sound.stop_voice()
-		if partner.is_empty() or _said.get("with", "") != partner.kind:
-			_said = {"with": partner.get("kind", "")}
 		if not voiced.is_empty() and not _said.has(voiced):
 			_said[voiced] = true
 			Sound.say(Dialogs.PEOPLE[partner.kind][_page].text)

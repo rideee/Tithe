@@ -42,6 +42,8 @@ func _ready() -> void:
 	Save.folder = "user://test_save_%d" % OS.get_process_id()
 	super()
 	Combat.packs_enabled = false
+	Data.enemy_life_scale = 1.0
+	Data.enemy_damage_scale = 1.0
 	Net.session_ended.connect(func(reason: String) -> void: _reason = reason)
 	var args := OS.get_cmdline_user_args()
 	var role: String = args[0]
@@ -1521,9 +1523,10 @@ func _items() -> void:
 	world.combat.damage_player(1, 99999.0)
 	_check(Save.character.gold == 90, "death costs a tenth of the gold")
 	Net.send_request("respawn", [])
-	for i in 200:
+	# About 24 of 400 (6%); wide bounds, the rolls are random.
+	for i in 400:
 		world.loot.drop_from_enemy(Vector3(10, 0, 10), 3)
-	_check(world.loot.visible_items.size() > 8 and world.loot.visible_items.size() < 40, "enemies drop some items: %d" % world.loot.visible_items.size())
+	_check(world.loot.visible_items.size() > 10 and world.loot.visible_items.size() < 60, "enemies drop some items: %d" % world.loot.visible_items.size())
 	for junk: Array in [[], [1, 2], [{}, "x"], [{"head": {"base": "hood", "rarity": 0, "level": 1, "known": 3}}, true], ["x"], [NAN], [-5], [{}]]:
 		for request: String in ["take", "drop", "gear", "portal_use"]:
 			if request != "gear" or not junk.is_empty():
@@ -2456,6 +2459,11 @@ func _welcome() -> void:
 	hud.windows._choose({"text": "dialog.back", "goto": "start"})
 	await _wait(0.1)
 	_check(hud.windows._page == "start" and not Sound.is_speaking(), "going back does not repeat the greeting")
+	hud.windows._choose({"text": "dialog.bye"})
+	await _wait(0.1)
+	hud.windows.talk_to(world._elder)
+	await _wait(0.1)
+	_check(not Sound.is_speaking(), "a second talk does not repeat the greeting either")
 	hud.windows._choose({"text": "dialog.bye"})
 	await _wait(0.5)
 	_check(world._elder_model.position.distance_to(spot.pos) < 0.01, "the elder stays by the fire while the hero is in the village")

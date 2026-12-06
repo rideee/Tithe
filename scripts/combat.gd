@@ -914,7 +914,8 @@ func _show_enemy_hit(id: int, life: float, amount: float, direction: Vector3, kn
 	enemy.take_hit(life, direction, knockback, attacker)
 	Fx.number(self, chest + Vector3.UP, amount, Color("ff9a3c") if critical else Color("ffe9b0"))
 	Fx.blood(self, chest, direction, 14 if life > 0.0 else 40)
-	Sound.play_at("hit_heavy" if critical or life <= 0.0 else "hit", chest)
+	# No impact sound: the recorded one sounded wrong (author); the hurt and
+	# death voices of the enemy carry the hit.
 	if life <= 0.0:
 		enemies.erase(id)
 		Fx.blood_pool(self, enemy.global_position)

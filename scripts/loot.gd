@@ -4,10 +4,10 @@ extends Node3D
 ## private to one player; items thrown away by players are visible to everyone.
 
 const ITEM_CHANCE := 0.06
-const GOLD_CHANCE := 0.22
-const POTION_CHANCE := 0.08
+const GOLD_CHANCE := 0.15
+const POTION_CHANCE := 0.15
 const TONIC_CHANCE := 0.06
-const SCROLL_CHANCE := 0.02
+const SCROLL_CHANCE := 0.05
 const PICKUP_RANGE := 1.6
 const MAX_PICKUPS := 60
 const TAKE_RANGE := 4.0

@@ -85,6 +85,11 @@ const PEOPLE_LOOKS := {
 		"parts": ["Female_Ranger_Body", "Female_Ranger_Legs", "Female_Ranger_Arms", "Female_Ranger_Feet", "Hair_Long"]},
 }
 
+## Chosen by the author with the testing sliders (2026-12-06): enemies have
+## four times the life and three times the damage of the values below.
+## Tests set both to 1: they check the rules, not the balance.
+static var enemy_life_scale := 4.0
+static var enemy_damage_scale := 3.0
 ## Growth of enemies with every level of the area.
 const ENEMY_LIFE_GROWTH := 0.13
 const ENEMY_DAMAGE_GROWTH := 0.09
@@ -110,11 +115,11 @@ const POTION_TIME := 2.0
 
 
 static func enemy_life(kind: String, player_count: int, ng: int, level := 1) -> float:
-	return ENEMIES[kind].life * (1.0 + 0.5 * (player_count - 1)) * (1.0 + 0.5 * ng) * (1.0 + ENEMY_LIFE_GROWTH * (level - 1))
+	return ENEMIES[kind].life * enemy_life_scale * (1.0 + 0.5 * (player_count - 1)) * (1.0 + 0.5 * ng) * (1.0 + ENEMY_LIFE_GROWTH * (level - 1))
 
 
 static func enemy_damage(kind: String, ng: int, level := 1) -> float:
-	return ENEMIES[kind].damage * (1.0 + 0.25 * ng) * (1.0 + ENEMY_DAMAGE_GROWTH * (level - 1))
+	return ENEMIES[kind].damage * enemy_damage_scale * (1.0 + 0.25 * ng) * (1.0 + ENEMY_DAMAGE_GROWTH * (level - 1))
 
 
 ## Everyone in the session receives this; larger groups fight stronger enemies.
