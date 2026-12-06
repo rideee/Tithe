@@ -38,13 +38,8 @@ static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := 
 		var entry: Array = UNIQUE_MODELS[unique]
 		var model: Node3D = (load("res://assets/props/%s.glb" % entry[0]) as PackedScene).instantiate()
 		model.scale = Vector3.ONE * size / float(entry[1])
-		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			for surface in mesh.mesh.get_surface_count():
-				var original: BaseMaterial3D = mesh.mesh.surface_get_material(surface)
-				if original.emission_enabled:
-					continue  # The model's own glow (slot line, gems, halo) stays.
-				# Keep the model's own albedo; WHITE would erase steel, wood, leather and brass.
-				mesh.set_surface_override_material(surface, _material(original, original.albedo_color, true))
+		# Own colours, drawn as worn metal, wood and leather; glowing parts stay.
+		WornLook.apply(model)
 		root.add_child(model)
 		_add_embers(root, kind, size)
 		return root

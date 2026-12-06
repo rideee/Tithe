@@ -101,6 +101,7 @@ func _ready() -> void:
 		"look": await _look(args[1])
 		"models": await _models(args[1])
 		"beasts": await _beasts(args[1])
+		"legend_look": await _legend_look(args[1])
 		"crowd": await _crowd(args[1])
 		"details": await _details(args[1])
 		"shimmer": await _shimmer(args[1])
@@ -1417,7 +1418,8 @@ func _legend(folder: String) -> void:
 	world.combat._use_dev_tool("legendary")
 	await _wait(1.5)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("l_ground.png"))
-	_check(world.loot.visible_items.size() == 7, "rogue gets all legendary items she can use")
+	var usable := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", "rogue") == "rogue")
+	_check(world.loot.visible_items.size() == usable.size(), "rogue gets all %d legendary items she can use (%d)" % [usable.size(), world.loot.visible_items.size()])
 	var bow := Items.create_unique("poachers_pride", 4)
 	Save.inventory.bag.clear()
 	Save.inventory.add(bow)
@@ -2375,3 +2377,111 @@ func _mouse_motion(pos: Vector2) -> InputEventMouseMotion:
 	var event := InputEventMouseMotion.new()
 	event.position = pos
 	return event
+
+
+## Own models of the legendary items: every one up close in warm light like
+## the game's, and every icon; checks that their own colours survive (a model
+## gone white or grey means its materials were overwritten).
+func _legend_look(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 35, 0)
+	sun.light_energy = 1.1
+	stage.add_child(sun)
+	var fire := OmniLight3D.new()
+	fire.light_color = Color(1.0, 0.7, 0.45)
+	fire.light_energy = 1.5
+	fire.omni_range = 8.0
+	fire.position = Vector3(2, 2, -3)
+	stage.add_child(fire)
+	var holder := WorldEnvironment.new()
+	holder.environment = Environment.new()
+	holder.environment.background_mode = Environment.BG_COLOR
+	holder.environment.background_color = Color("2a2722")
+	holder.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	holder.environment.ambient_light_color = Color("b8c0d0")
+	holder.environment.ambient_light_energy = 0.4
+	holder.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	stage.add_child(holder)
+	var camera := Camera3D.new()
+	camera.fov = 30.0
+	stage.add_child(camera)
+	camera.make_current()
+	var uniques: Array = Items.UNIQUES.keys()
+	# Each model on its own, filling the picture.
+	for unique: String in uniques:
+		var model := ItemModel.create(Items.UNIQUES[unique].base, unique)
+		stage.add_child(model)
+		# Own models: every surface that does not glow is drawn worn (WornLook) in a
+		# colour of its own, never plain white.
+		var own := WeaponMesh.UNIQUE_MODELS.has(unique) or Items.UNIQUE_PARTS.has(unique) or unique == "broken_vow"
+		var wrong := 0
+		var surfaces := 0
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				var material := mesh.get_active_material(surface)
+				surfaces += 1
+				if material is BaseMaterial3D:
+					if material.emission_enabled:
+						continue
+					if (material.albedo_texture == null and material.albedo_color.is_equal_approx(Color.WHITE)) or own:
+						wrong += 1
+				elif material is ShaderMaterial and material.shader == WornLook.SHADER:
+					if Color(material.get_shader_parameter("tint")).is_equal_approx(Color.WHITE):
+						wrong += 1
+		_check(surfaces > 0 and wrong == 0, "%s has its own worn materials (%d of %d surfaces wrong)" % [unique, wrong, surfaces])
+		var bounds := Scenery._bounds(model)
+		var reach := maxf(bounds.size.length(), 0.2)
+		camera.look_at_from_position(bounds.get_center() + Vector3(0.35, 0.25, 1.0).normalized() * reach * 2.1, bounds.get_center())
+		await _wait(0.2)
+		await RenderingServer.frame_post_draw
+		var picture := get_viewport().get_texture().get_image()
+		picture.save_png(folder.path_join("legend_%s.png" % unique))
+		_check(_colourful(picture), "%s shows colour, not a grey or white shape" % unique)
+		model.queue_free()
+		await get_tree().process_frame
+	# Icons, all on one sheet.
+	var icons := ItemIcons.new()
+	add_child(icons)
+	var waited := 0.0
+	while uniques.any(func(unique: String) -> bool: return ItemIcons.get_icon(unique) == null) and waited < 30.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	var cell := 192
+	var sheet := Image.create_empty(cell * 4, cell * ceili(uniques.size() / 4.0), false, Image.FORMAT_RGBA8)
+	sheet.fill(Color("2a2722"))
+	for i in uniques.size():
+		var icon := ItemIcons.get_icon(uniques[i])
+		_check(icon != null, "%s has an icon" % uniques[i])
+		if icon == null:
+			continue
+		var image := icon.get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		var fit := minf(float(cell - 8) / image.get_width(), float(cell - 8) / image.get_height())
+		image.resize(maxi(1, int(image.get_width() * fit)), maxi(1, int(image.get_height() * fit)))
+		_check(_colourful(image), "icon of %s shows colour" % uniques[i])
+		sheet.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(i % 4 * cell + 4, i / 4 * cell + 4))
+	sheet.save_png(folder.path_join("legend_icons.png"))
+	icons.queue_free()
+	stage.queue_free()
+
+
+## Visible pixels, a few with real colour (a silver ring is mostly grey) and
+## not washed out to white.
+func _colourful(image: Image) -> bool:
+	var coloured := 0
+	var bright := 0
+	var seen := 0
+	for y in range(0, image.get_height(), 3):
+		for x in range(0, image.get_width(), 3):
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.5 or pixel.v < 0.2 or pixel.is_equal_approx(Color("2a2722")):
+				continue
+			seen += 1
+			if pixel.s > 0.15:
+				coloured += 1
+			if pixel.v > 0.92 and pixel.s < 0.08:
+				bright += 1
+	return seen > 0 and coloured > seen * 0.02 and bright < seen * 0.35

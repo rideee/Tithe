@@ -13,9 +13,13 @@ static func create(base_name: String, unique := "") -> Node3D:
 		return WeaponMesh.create(base.model[0], base.model[1], base.model[2], not unique.is_empty(), unique)
 	if Items.UNIQUE_PARTS.has(unique):
 		# Own wearable variant with its own materials; the male part is the icon model.
-		return (load(CharacterModel.FOLDER + Items.UNIQUE_PARTS[unique] + "_Male.gltf") as PackedScene).instantiate()
+		var part: Node3D = (load(CharacterModel.FOLDER + Items.UNIQUE_PARTS[unique] + "_Male.gltf") as PackedScene).instantiate()
+		WornLook.apply(part)
+		return part
 	if unique == "broken_vow":
-		return (load("res://assets/props/BrokenVow.glb") as PackedScene).instantiate()
+		var vow: Node3D = (load("res://assets/props/BrokenVow.glb") as PackedScene).instantiate()
+		WornLook.apply(vow)
+		return vow
 	if base.get("style", "") == "cap":
 		return cap(base.tint)
 	if base.has("style"):

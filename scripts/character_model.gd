@@ -335,7 +335,9 @@ func _add_part(part: String, tint: Color, head_only: bool, keep_own_materials :=
 		_skeleton.add_child(instance)
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
-		if not keep_own_materials:
+		if keep_own_materials:
+			WornLook.apply(instance)
+		else:
 			dress(instance, tint)
 	scene.free()
 

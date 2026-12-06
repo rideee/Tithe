@@ -27,7 +27,7 @@ Version 0.1 in progress. All stages: chapter 15 of the game design.
 | 4. Levels, stats, first skills | Works, waiting for the author's opinion and balance |
 | Fixes after the author's playtest (dev15–dev23) | Waiting for the author's opinion |
 | Basic sounds and music (dev24–dev28) | Waiting for the author's opinion |
-| **5. Random maps, camp, merchant** | **In progress:** forest from a seed with enemy groups (dev29); village with people, merchant and smith, forest as a path north (dev30); bigger forest with cave, animals, first quest, waypoints, region map, fog of war (dev31); fixes after feedback: characters can be deleted in the menu (moved to `save/deleted`), the monk greets from 16 m, no point reminders above the bar (dev32); animals with smooth normals and fur (dev33); the bear rears up to strike and drops the ring where it falls, dagger hits give focus, waypoints glow once found, draggable quest tracker under the windows, rounded clumps on the map, no white fringe on leaves (dev34); next a small monastery at the end of the path |
+| **5. Random maps, camp, merchant** | **In progress:** forest from a seed with enemy groups (dev29); village with people, merchant and smith, forest as a path north (dev30); bigger forest with cave, animals, first quest, waypoints, region map, fog of war (dev31); fixes after feedback: characters can be deleted in the menu (moved to `save/deleted`), the monk greets from 16 m, no point reminders above the bar (dev32); animals with smooth normals and fur (dev33); the bear rears up to strike and drops the ring where it falls, dagger hits give focus, waypoints glow once found, draggable quest tracker under the windows, rounded clumps on the map, no white fringe on leaves (dev34); music alternates two tracks (dev35); worn surfaces on own legendary models, test role `legend_look` (dev36); next a small monastery at the end of the path |
 
 Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only with a shield, second weapon, two-handed weapons held in both hands, war cry that gives fury) and rogue (2 attacks each), thug, knifer, crossbowman, a fenced village (houses from modules, monk, merchant, smith, elder, huntress; trade: buy, sell, buy back, potions and scrolls, unknown items as a gamble) with a gate to the forest from the host's seed: a winding main path north to its end with short side branches (walls of trees between parts, enemy groups that wake when a hero comes near and grow stronger deeper in; the corner shows the place and its level; the map shows the ground, passages and the village), saved characters, random loot, visible gear, shared stash, gold, potions and scrolls dropped by enemies, identification by scroll or monk, conversations, two-way player portals, life/resource potions, regeneration and leech (from items only), choosing the content of every slot by clicking it, legendary items with powers, attribute requirements, two views from behind (F9 over the shoulder, F10 hero in the middle; F11 resets), sounds of combat (hero voices: men's and women's hurt and death; real bow and crossbow shots), loot, portals and menu clicks (no window open/close sound, the author did not like it) with a campfire and forest in the background, quiet music with pauses, alternating Medieval: Exploration and Dark Forest Theme (`Sound.PLAYLIST`, author's choice) (Esc → Sound sets five volumes; no footsteps, the author did not want them), aim help near the crosshair, target frame, minimap and Tab map, Alt for item names, chat (Enter, draggable), Esc menu opening the general, camera, screen/graphics, map and key windows (checkboxes, sliders, side-by-side buttons), window/borderless/centred picture modes, solo pause in the Esc menu, camera turned with the middle button, death screen, level banner, options (key bindings with alternatives, hidden helmet, numbers on globes, FPS counter, save and quit), language files.
 
@@ -49,7 +49,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 - Only one quest (the monk's ring). Animals are low-poly Quaternius/CC-BY models made softer in code (better ones on Sketchfab need an account the author lacks).
 - Leaves only got a photo detail layer; real photo-scanned trees would need new assets.
 - No ground name filter or shared gold.
-- Later (author's notes): own models for legendary weapons, a new fire explosion animation.
+- Later (author's notes): a new fire explosion animation. Own legendary models (Kimi, Blender) have no textures; their surface is drawn by `WornLook`.
 - Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
 - Enemies avoid single obstacles with rays, no real pathfinding.
@@ -73,7 +73,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `player.gd`, `enemy.gd`, `combat.gd` | Hero, enemy AI, host combat |
 | `data.gd` | Balance and enemy looks |
 | `items.gd`, `inventory.gd`, `loot.gd` | Item data and maths; bag and worn gear; ground items and supplies |
-| `item_icons.gd`, `item_model.gd`, `weapon_mesh.gd` | Icons rendered from 3D models |
+| `item_icons.gd`, `item_model.gd`, `weapon_mesh.gd`, `worn_look.gd` | Icons rendered from 3D models; own legendary models (plain colours, no UVs) get `shaders/worn.gdshader` by material name: scratched metal, wood grain, leather/cloth, bone |
 | `portals.gd`, `portal_model.gd` | Player portals, kept by the host |
 | `progress.gd`, `skill_icons.gd` | Levels, attributes, skill data and maths; drawn skill icons |
 | `death_screen.gd`, `dev_tools.gd` | Death screen; testing tools |
@@ -125,6 +125,7 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `skill_look` | Skill window, sheet, every skill |
 | `thrust` | Dagger stabs up close, turned camera, level banner |
 | `legend` | Legendary items, requirements, both views from behind, target, trails |
+| `legend_look` | Own models of the legendary items (~20 s): each up close, all icons on one sheet; fails if a model lost its worn materials or turned white/grey |
 | `details` | Helmets and hoods, potions, blood |
 | `forest` | Forest parts, a wall opening, the cave, POIs, Tab map, region map, view from behind, frames per second |
 | `perf` | Frame time in the village and the forest with shadows, fog, SSAO, plants, trees or enemies switched off, plus draw calls |
@@ -132,4 +133,4 @@ The first runs all headless tests including a 4-player session. Roles that need 
 | `beasts` | Screenshots of the animals standing, walking, running, attacking, dead |
 | `look`, `shot`, `zoom`, `models`, `neck`, `trees` | Screenshots |
 
-Always look at screenshots after visual changes. Before changing the save format run role `check_saves` (headless) on a copy of real saves in `user://test_save_copy`. Maps are random: repeat combat tests after AI changes.
+**Run only what the change touches**: one role takes seconds, the whole suite about 10 minutes. A new or changed item model → `legend_look` (plus `legend` if it is held or worn); the suite before a commit that touches game logic. Always look at screenshots after visual changes. Before changing the save format run role `check_saves` (headless) on a copy of real saves in `user://test_save_copy`. Maps are random: repeat combat tests after AI changes.
