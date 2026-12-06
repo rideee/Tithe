@@ -5,7 +5,8 @@ extends Control
 ## drawn over the game or in a window. Like an old automap it only shows what the
 ## hero has seen (World.revealed): the uneven edges of the forest, a faint trail,
 ## the village, portals, waypoints, the cave, people with their names, enemies
-## and allies. Single trees and rocks are left out; openings are simply gaps.
+## the hero can see and allies. Single trees and rocks are left out; openings
+## are simply gaps.
 
 const SMALL_SIZE := 220.0
 const SMALL_MIN := 120.0
@@ -23,6 +24,11 @@ const WALL := Color("b7a27a")
 const WAYPOINT := Color("7fb2ff")
 const HOUSE := Color("7a5a3c")
 const TRAIL := Color("a8875a")
+## Enemies show only near the hero and in sight, so groups and ambushes are not
+## given away before they are met.
+const ENEMY_SIGHT := 24.0
+## Seconds an enemy stays on the map after a tree hid it.
+const ENEMY_MEMORY := 1.5
 
 var world: World
 var windows: ItemWindows
@@ -30,6 +36,8 @@ var windows: ItemWindows
 var large := false
 
 var _dragging := false
+## Enemy id -> when the hero last saw it (seconds).
+var _enemy_seen: Dictionary = {}
 var _grab := Vector2.ZERO
 
 
@@ -39,6 +47,17 @@ func _process(_delta: float) -> void:
 	visible = _wanted()
 	if visible:
 		queue_redraw()
+
+
+func _sees(enemy: Enemy) -> bool:
+	var hero: Vector3 = world.local_player().global_position
+	var spot := enemy.visual_position()
+	if Vector2(spot.x - hero.x, spot.z - hero.z).length() > ENEMY_SIGHT:
+		return false
+	var now := Time.get_ticks_msec() / 1000.0
+	if world.combat.has_line_of_sight(hero, spot):
+		_enemy_seen[enemy.id] = now
+	return now - float(_enemy_seen.get(enemy.id, -INF)) < ENEMY_MEMORY
 
 
 func _wanted() -> bool:
@@ -171,7 +190,7 @@ func _draw() -> void:
 				draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 4, fade.call(Color.BLACK, 0.85))
 				draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, fade.call(PLACE))
 	for enemy: Enemy in world.combat.enemies.values():
-		if enemy.life <= 0.0:
+		if enemy.life <= 0.0 or not _sees(enemy):
 			continue
 		var point: Vector2 = to_screen.call(enemy.visual_position())
 		if inside.call(point):

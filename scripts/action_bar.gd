@@ -11,7 +11,7 @@ const REDRAW_INTERVAL := 0.05
 ## Slots before the skills.
 const FIRST_SKILL := 3
 const SKILLS := ["attack_primary", "attack_secondary", "skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6"]
-const BUTTONS := ["town", "inventory", "character", "options", "skills", "quests"]
+const BUTTONS := ["town", "inventory", "character", "options", "quests", "skills"]
 const PICKER_WIDTH := 250.0
 const PICKER_ROW := 42.0
 const LIFE_COLOR := Color("9c1512")

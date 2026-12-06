@@ -106,6 +106,7 @@ func _ready() -> void:
 		"beasts": await _beasts(args[1])
 		"legend_look": await _legend_look(args[1])
 		"daggers": await _daggers(args[1] if args.size() > 1 else "")
+		"grips": await _grips(args[1] if args.size() > 1 else "")
 		"crowd": await _crowd(args[1])
 		"details": await _details(args[1])
 		"shimmer": await _shimmer(args[1])
@@ -427,17 +428,21 @@ func _packs() -> void:
 		_check(pos.y > -0.2 and pos.y < 0.6, "enemy stands on the ground %s" % pos)
 	# Enemies far from every hero sleep and wake when one comes back.
 	await _wait(1.2)
-	var by_camp := combat.enemies.values().filter(func(enemy: Enemy) -> bool:
-			return enemy.global_position.length() < 40.0)
+	var behind := combat.enemies.values().filter(func(enemy: Enemy) -> bool:
+			return enemy.global_position.distance_to(player.global_position) > Enemy.SLEEP_DISTANCE + 5.0)
 	var by_hero := combat.enemies.values().filter(func(enemy: Enemy) -> bool:
 			return enemy.global_position.distance_to(player.global_position) < 30.0)
-	_check(not by_camp.is_empty() and by_camp.all(func(enemy: Enemy) -> bool: return enemy.asleep and not enemy._model.visible),
-			"enemies left far behind sleep")
+	_check(not behind.is_empty() and behind.all(func(enemy: Enemy) -> bool: return enemy.asleep and not enemy._model.visible),
+			"enemies left far behind sleep: %s" % [behind.map(func(enemy: Enemy) -> String:
+				return "%s asleep %s shown %s" % [enemy.kind, enemy.asleep, enemy._model.visible])])
 	_check(not by_hero.is_empty() and by_hero.all(func(enemy: Enemy) -> bool: return not enemy.asleep), "enemies by the hero are awake")
-	player.global_position = Vector3(0, 0.1, -16)
-	await _wait(1.2)
-	_check(by_camp.all(func(enemy: Enemy) -> bool: return not is_instance_valid(enemy) or (not enemy.asleep and enemy._model.visible)),
-			"they wake when the hero comes back")
+	_check(not behind.is_empty() and not hud.minimap._sees(behind[0]), "the map does not show enemies far away")
+	if not behind.is_empty():
+		var sleeper: Enemy = behind[0]
+		player.global_position = sleeper.global_position + Vector3(0, 0.1, 8)
+		await _wait(1.2)
+		_check(not is_instance_valid(sleeper) or (not sleeper.asleep and sleeper._model.visible), "a sleeper wakes when the hero comes back")
+		_check(not is_instance_valid(sleeper) or hud.minimap._sees(sleeper), "the map shows an enemy in sight near the hero")
 
 
 ## Forest chests: Kimi's models (mossy near the village, bound in iron deeper
@@ -726,6 +731,65 @@ func _neck(folder: String) -> void:
 
 ## The rogue's daggers seen from above: the edge, not the flat, faces up, and
 ## while running the tips lean a little away from the body, never into it.
+## Warriors holding a plain sword and the legendary one-handed sword: the
+## middle of its leather handle must sit in the fist. With a folder, close-ups
+## of the right fist from the front and from outside.
+func _grips(folder: String) -> void:
+	const WEAPONS := [["sword", "broad_sword", ""], ["tithe_taker", "", "tithe_taker"]]
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 205, 0)
+	stage.add_child(sun)
+	var camera := Camera3D.new()
+	camera.fov = 22.0
+	stage.add_child(camera)
+	camera.make_current()
+	var warriors: Array[CharacterModel] = []
+	for i in WEAPONS.size():
+		var gear := Items.starting_equipment("warrior")
+		gear.weapon = Items.create_unique(WEAPONS[i][2], 8) if WEAPONS[i][2] != "" else Items.create(WEAPONS[i][1], 8)
+		if Items.BASES[gear.weapon.base].get("two_handed", false):
+			gear.erase("offhand")
+		var warrior := CharacterModel.new()
+		warrior.position = Vector3(i * 2.5, 0, 0)
+		stage.add_child(warrior)
+		warrior.build(Items.look("warrior", gear))
+		warriors.append(warrior)
+	for frame in 40:
+		for warrior in warriors:
+			warrior.animate(Vector3.ZERO, get_process_delta_time(), false)
+		await get_tree().process_frame
+	for i in warriors.size():
+		var weapon: Node3D = warriors[i]._melee_weapons[0]
+		var handle := _handle_center(weapon)
+		var fist: Vector3 = weapon.global_position
+		if handle.is_finite():
+			_check(handle.distance_to(fist) < 0.03, "%s: the handle sits in the fist (%.3f m off)" % [WEAPONS[i][0], handle.distance_to(fist)])
+		if folder.is_empty():
+			continue
+		for view: Array in [["front", Vector3(0, 0.1, -0.8)], ["out", Vector3(-0.8, 0.1, -0.2)]]:
+			camera.look_at_from_position(fist + view[1], fist)
+			await _wait(0.1)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(folder.path_join("grip_%s_%s.png" % [WEAPONS[i][0], view[0]]))
+
+
+## Middle of the leather handle of an own model, INF without one.
+func _handle_center(weapon: Node3D) -> Vector3:
+	var box := AABB()
+	var found := false
+	for mesh: MeshInstance3D in weapon.find_children("*", "MeshInstance3D", true, false):
+		for surface in mesh.mesh.get_surface_count():
+			var material := mesh.mesh.surface_get_material(surface)
+			if material and material.resource_name.contains("Leather") and not material.resource_name.contains("Seam"):
+				var part := mesh.global_transform * mesh.get_aabb()
+				box = part if not found else box.merge(part)
+				found = true
+	return box.get_center() if found else Vector3.INF
+
+
 func _daggers(folder: String) -> void:
 	menu.hide()
 	var stage := Node3D.new()

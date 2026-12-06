@@ -14,10 +14,12 @@ const MODELS := {
 	"shield": ["Shield_Wooden", 1.0, Vector3.ZERO],
 }
 ## Own legendary models (tools/make_tithe_taker.py, tools/make_legendaries.py):
-## unique -> [file in assets/props, the base size they were modelled for].
+## unique -> [file in assets/props, the base size they were modelled for,
+## optionally the height of the middle of the handle in the model, which is
+## moved into the fist (tests: role grips)].
 ## They keep their own colours and glow; only the faint legendary rim is added.
 const UNIQUE_MODELS := {
-	"tithe_taker": ["TitheTaker", 1.05],
+	"tithe_taker": ["TitheTaker", 1.05, -0.085],
 	"widowmaker": ["Widowmaker", 1.25],
 	"dead_bell": ["DeadBell", 1.3],
 	"last_confession": ["LastConfession", 1.15],
@@ -38,6 +40,8 @@ static func create(kind: String, size := 1.0, tint := Color.WHITE, legendary := 
 		var entry: Array = UNIQUE_MODELS[unique]
 		var model: Node3D = (load("res://assets/props/%s.glb" % entry[0]) as PackedScene).instantiate()
 		model.scale = Vector3.ONE * size / float(entry[1])
+		if entry.size() > 2:
+			model.position.y = -float(entry[2]) * model.scale.y
 		# Own colours, drawn as worn metal, wood and leather; glowing parts stay.
 		WornLook.apply(model)
 		root.add_child(model)
