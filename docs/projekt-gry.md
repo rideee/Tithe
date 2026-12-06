@@ -1,6 +1,6 @@
 # Tithe: dokument projektowy
 
-Stan na 2026-12-06. Etap: wersja 0.1 w budowie, kroki 1–4 działają (przebudowa interfejsu, poziomy i umiejętności oraz dźwięki i muzyka (dev24–dev28) zatwierdzone przez autora 2026-12-06, balans jeszcze się zmieni), poprawki po testach autora (dev15–dev23) czekają na sprawdzenie; trwa krok 5: las z losowych części z grupami wrogów (dev29), wioska z ludźmi, handlarzem i kowalem oraz las jako ścieżka na północ z odnogami (dev30); większy las z grotą, wilkami i niedźwiedziami, zadanie mnicha z pierścieniem, punkty podróży, mapa regionu i mgła wojny na minimapie (dev31); poprawki po uwagach: usuwanie postaci w menu, mnich zagaduje przy wyjściu z wioski, bez przypomnień o punktach nad paskiem (dev32); zwierzęta z gładkimi bryłami i sierścią, krowy w łaty (dev33); niedźwiedzica atakuje i gubi pierścień tam, gdzie padnie, trafienia sztyletem dają skupienie, kamienie podróży świecą dopiero po odnalezieniu, przesuwany cel zadania, gładsze kępy na mapie (dev34); muzyka na zmianę: Medieval: Exploration i Dark Forest Theme (dev35); faktura na własnych modelach przedmiotów legendarnych (rysy na metalu, słoje drewna, skóra, kość) (dev36); w narzędziach testowych przedmioty legendarne wybiera się pojedynczo z listy (dev37); legendarne części stroju na postaci bez pomarańczowej poświaty i z widoczną fakturą skóry (dev38); prawdziwe tekstury skóry, stali, drewna i płótna na przedmiotach legendarnych i biżuterii (dev39); skrzynie w lesie to modele Kimiego: omszałe bliżej wioski, okute żelazem głębiej, z otwieranym wiekiem (dev40); przycisk dziennika zadań na pasku, wrogowie pojawiają się dalej od bohatera, okrzyki o bohaterce w rodzaju żeńskim, przesuwane ikony efektów z opisem, w grocie skrzynia z pierścieniem otwierana po śmierci niedźwiedzicy, która nie odchodzi od groty, i kamień podróży przy grocie (dev41); sztylety jak w dev40, dialogi zwracają się do bohaterki w rodzaju żeńskim, legendarne modele z własnymi teksturami (buty Grabarza) nie są już białe (dev42); sztylety widziane z góry pokazują krawędź ostrza, (dev44); sztylety w chwycie jak wcześniej, legendarne też krawędzią do góry, a w biegu całe odchylają się na boki od ciała (dev45); Siostry Zarazy obrócone świecącą cięciwą do góry (dev46); klawisz F12 przywraca domyślne położenie okien i elementów interfejsu (dev47); na monitorach szerszych niż 16:9 domyślne miejsca interfejsu liczą się względem środkowego pasa 16:9 (dev48); ławki przy ognisku zwrócone do ognia, domy we wsi ustawione mniej równo, myśliwa grzeje się przy ognisku (dev49); myśliwa siedzi na ławce przy ognisku (animacja siedzenia z paczki Quaternius) (dev50); układ wioski (domy, mieszkańcy, przedmioty, zagrody, światła) to scena `scenes/village.tscn` do przesuwania w edytorze Godota (dev51); ognisko też jest w scenie i można je przesuwać, bohaterowie i portale pojawiają się przy nim, myśliwa siedzi na środku ławki (dev52); następny jest mały klasztor na końcu ścieżki. Szczegóły: [CLAUDE.md](../CLAUDE.md).
+Stan na 2026-12-06. Etap: wersja 0.1 w budowie, kroki 1–4 działają (przebudowa interfejsu, poziomy i umiejętności oraz dźwięki i muzyka (dev24–dev28) zatwierdzone przez autora 2026-12-06, balans jeszcze się zmieni, tak samo poprawki po testach autora dev15–dev23); trwa krok 5: las z losowych części z grupami wrogów (dev29), wioska z ludźmi, handlarzem i kowalem oraz las jako ścieżka na północ z odnogami (dev30); większy las z grotą, wilkami i niedźwiedziami, zadanie mnicha z pierścieniem, punkty podróży, mapa regionu i mgła wojny na minimapie (dev31); poprawki po uwagach: usuwanie postaci w menu, mnich zagaduje przy wyjściu z wioski, bez przypomnień o punktach nad paskiem (dev32); zwierzęta z gładkimi bryłami i sierścią, krowy w łaty (dev33); niedźwiedzica atakuje i gubi pierścień tam, gdzie padnie, trafienia sztyletem dają skupienie, kamienie podróży świecą dopiero po odnalezieniu, przesuwany cel zadania, gładsze kępy na mapie (dev34); muzyka na zmianę: Medieval: Exploration i Dark Forest Theme (dev35); faktura na własnych modelach przedmiotów legendarnych (rysy na metalu, słoje drewna, skóra, kość) (dev36); w narzędziach testowych przedmioty legendarne wybiera się pojedynczo z listy (dev37); legendarne części stroju na postaci bez pomarańczowej poświaty i z widoczną fakturą skóry (dev38); prawdziwe tekstury skóry, stali, drewna i płótna na przedmiotach legendarnych i biżuterii (dev39); skrzynie w lesie to modele Kimiego: omszałe bliżej wioski, okute żelazem głębiej, z otwieranym wiekiem (dev40); przycisk dziennika zadań na pasku, wrogowie pojawiają się dalej od bohatera, okrzyki o bohaterce w rodzaju żeńskim, przesuwane ikony efektów z opisem, w grocie skrzynia z pierścieniem otwierana po śmierci niedźwiedzicy, która nie odchodzi od groty, i kamień podróży przy grocie (dev41); sztylety jak w dev40, dialogi zwracają się do bohaterki w rodzaju żeńskim, legendarne modele z własnymi teksturami (buty Grabarza) nie są już białe (dev42); sztylety widziane z góry pokazują krawędź ostrza, (dev44); sztylety w chwycie jak wcześniej, legendarne też krawędzią do góry, a w biegu całe odchylają się na boki od ciała (dev45); Siostry Zarazy obrócone świecącą cięciwą do góry (dev46); klawisz F12 przywraca domyślne położenie okien i elementów interfejsu (dev47); na monitorach szerszych niż 16:9 domyślne miejsca interfejsu liczą się względem środkowego pasa 16:9 (dev48); ławki przy ognisku zwrócone do ognia, domy we wsi ustawione mniej równo, myśliwa grzeje się przy ognisku (dev49); myśliwa siedzi na ławce przy ognisku (animacja siedzenia z paczki Quaternius) (dev50); układ wioski (domy, mieszkańcy, przedmioty, zagrody, światła) to scena `scenes/village.tscn` do przesuwania w edytorze Godota (dev51); ognisko też jest w scenie i można je przesuwać, bohaterowie i portale pojawiają się przy nim, myśliwa siedzi na środku ławki (dev52); zamiast małego klasztoru akt zostaje rozbudowany według planu w rozdziale 7, najpierw generator szerokich obszarów i nowy las. Szczegóły: [CLAUDE.md](../CLAUDE.md).
 
 **Jak czytać:** punkty bez oznaczenia są ustalone. **(P)** oznacza propozycję, której nie zatwierdzono osobno i którą można swobodnie zmienić. Wszystkie liczby oznaczone (P) są punktem wyjścia do testów.
 
@@ -164,7 +164,7 @@ W obozie pomaga skromny mnich, rzekomy uciekinier z zakonu. Naprawdę jest opate
 
 ### Zadania (P)
 
-1. **Las:** zabij poborcę danin. Naprawdę okradał opata.
+1. **Pola:** zabij poborcę danin. Naprawdę okradał opata.
 2. **Klasztor:** zabij dowódcę straży. Naprawdę chciał zerwać pakt.
 3. **Kopalnia:** uwolnij porwanych i znajdź „opata”. Na miejscu czeka mnich.
 
@@ -183,6 +183,64 @@ W każdym zadaniu jest ukryta poszlaka. Komplet trzech odblokowuje możliwość 
 - Opisy gry, zrzuty ekranu i nazwy widoczne dla gracza nie zdradzają finału (P).
 - Akt drugi przejmie wybór z bieżącego przejścia (P).
 
+### Plan aktu pierwszego (decyzje autora 2026-12-06)
+
+Akt ma być długi i bogaty jak pierwszy akt Diablo 2: kilka dużych obszarów, podziemia, zadania wymagające szukania i drobne sprawy ludzi ze wsi. Pierwsze przejście ok. 2–3 godzin (P), kolejne krócej. Poborca nie jest bossem aktu, tylko mini-bossem pól.
+
+**Obszary po kolei.** W każdym jest kamień podróży.
+
+| # | Obszar | Charakter | Wrogowie (P) | Podziemie | Poziom wrogów (P) |
+|---|---|---|---|---|---|
+| 1 | Wioska | Stała scena (obóz) | – | – | – |
+| 2 | Las | Szeroki, gęste kępy, polany, chata, wóz | Zbóje, nożownicy, wilki, niedźwiedzie | Grota niedźwiedzicy | 1–3 |
+| 3 | Pola i spalone zagrody | Otwarte pola, płoty, zgliszcza gospodarstw, które nie zapłaciły danin, stodoła dziesięcinna | Zbóje, poborcy z eskortą, psy | Piwnica pod stodołą dziesięcinną | 3–5 |
+| 4 | Bagna | Mgła, kładki, wąskie groble, grząskie miejsca | Przemytnicy, kłusownicy, bagienni sekciarze, dziki | Zatopiona jaskinia przemytników | 5–7 |
+| 5 | Obóz najemników | Palisada, wieże, namioty, plac; sam obóz to stała scena wewnątrz losowego terenu | Najemnicy, tarczownicy, kusznicy | Loch obozu z więźniami | 7–9 |
+| 6 | Cmentarz przyklasztorny | Groby, kaplice, mur, drzewa | Rabusie grobów, kaznodzieje | Krypty (2 poziomy) | 9–11 |
+| 7 | Klasztor | Mury i dziedziniec (stała scena), potem wnętrze: korytarze, cele, kapitularz (2 poziomy) | Straż zakonna, tarczownicy, kaznodzieje | Wnętrze klasztoru | 11–13 |
+| 8 | Kopalnia | Chodniki, szyby, pomosty (3 poziomy) | Nadzorcy, straż, najemnicy | Kopalnia | 13–15 |
+| 9 | Arena finału | Stała scena | Opat, potem Wierzyciel | – | 15 |
+
+- **Kształt jak w D2:** obszary są szerokie i otwarte (ok. 150–250 m), z nieregularną granicą z gęstego lasu, skał lub wody. Wyjście do następnego obszaru i wejście do podziemia leżą w losowym miejscu, trzeba ich szukać. Las też przechodzi na ten układ.
+- **Podziemia** (4–6 krótkich) i wnętrza klasztoru i kopalni to lochy z pokojów i korytarzy z modułów, losowane z ziarna.
+- **Stałe miejsca** (wioska, obóz najemników, dziedziniec klasztoru, arena) to sceny edytowane w Godocie jak `scenes/village.tscn`. Losowy teren rośnie wokół nich.
+- **Wrogowie:** do finału ludzie i zwierzęta. Sekciarze na bagnach i w kryptach mają dziwną, mroczną moc (czarny dym, szepty, bladoniebieski ogień), której gra nie tłumaczy. To zapowiedź piekła.
+- **Mini-bossowie i nazwani wrogowie** (jak „superunikaty” w D2): poborca (pola), herszt przemytników (bagna), herszt najemników (obóz), opiekun krypt (cmentarz), dowódca straży (klasztor). Do tego w każdym obszarze 1–2 nazwane elity z imieniem i stałymi cechami (P).
+
+**Zadania.** Każde ma kilka kroków i wymaga szukania (dłuższe niż pierwsza wersja pierścienia). Nagrody są stałe i znane z góry, nigdy losowe: gracz ma chcieć je zdobyć.
+
+| Zadanie | Kto daje | Przebieg (P) | Nagroda (P) |
+|---|---|---|---|
+| Pierścień Jutrzni (główne) | Mnich | Mnich odsyła do myśliwej. Ślady niedźwiedzicy w trzech miejscach lasu prowadzą do groty. Test lojalności jak dotąd | Pierścień albo nagroda mnicha |
+| Poborca danin (główne) | Sołtys | Ocaleli ze spalonych zagród wskazują stodołę dziesięcinną, w piwnicy jest księga danin (poszlaka 1), potem poborca | Rodowy miecz sołtysa (stały przedmiot) |
+| Dowódca straży (główne) | Mnich | Klasztor: wejście przez mury, klucze do wnętrza, dowódca (poszlaka 2) | Stały bonus (P) |
+| Porwani i opat (główne) | Mnich | Kopalnia: uwolnienie porwanych na trzech poziomach, „opat” (poszlaka 3), finał | Finał |
+| Zaginieni (poboczne) | Myśliwa | Ślady ludzi na bagnach w kilku miejscach, przemytnicy trzymają ich w zatopionej jaskini | +1 punkt umiejętności |
+| Napadnięta karawana (poboczne) | Kupiec | Rozbity wóz na polach, skradzione skrzynie w trzech obozowiskach | Stała zniżka u kupca i lepszy hazard |
+| Obóz najemników (poboczne) | Sołtys | Odbić więźniów z lochu, zabić herszta, spalić kontrakt z zakonem | +5 punktów atrybutów |
+| Zbezczeszczone groby (poboczne) | Grabarz (nowy we wsi) | Rabusie i sekciarze w kryptach, odzyskać relikwię | Stała odporność lub życie (P) |
+| Ruda dla kowala (poboczne) | Kowal | Rzadka ruda w kopalni | Kowal raz dodaje wybraną cechę magiczną do przedmiotu |
+
+**Przyziemne sprawy ludzi** (krótsze, część zupełnie opcjonalna, też ze stałymi nagrodami):
+
+- **Krzywda:** w lesie leży pobita i skrzywdzona kobieta, napadnięta przez ludzi poborcy. Bohater może ją odprowadzić lub zostawić. Później jest w wiosce i żąda zemsty na trzech sprawcach z imionami (pola i obóz najemników). Bez dosłownych scen, tylko rozmowy i skutki.
+- **Zaginiony syn:** matka we wsi szuka syna, który poszedł do lasu po drewno. Ślady prowadzą do piwnicy na polach. Można go uratować albo przynieść tylko jego rzecz, jeśli bohater zwleka (P).
+- **Dezerter:** młody najemnik ukrywa się na bagnach i prosi o schronienie we wsi. Można go wydać sołtysowi albo ukryć. Każdy wybór ma inną nagrodę i inne rozmowy.
+- **Krowa za daninę:** rodzina oddała ostatnią krowę poborcy. Bohater może ją odzyskać ze stodoły dziesięcinnej, wtedy krowa wraca do zagrody we wsi.
+
+**Kolejność budowy (P):**
+
+1. Generator szerokich obszarów i przebudowa lasu (z grotą).
+2. Przejścia między obszarami, kamień podróży w każdym, mapa regionu z wieloma obszarami.
+3. Pola i spalone zagrody: poborca, karawana, krzywda, krowa.
+4. Generator lochów z modułów: piwnica stodoły.
+5. Bagna: zaginieni, dezerter, zaginiony syn.
+6. Obóz najemników (stała scena) i jego loch.
+7. Cmentarz i krypty, grabarz.
+8. Klasztor: dziedziniec (scena) i wnętrze.
+9. Kopalnia, finał, opat i Wierzyciel, NG+.
+10. Wydanie 0.1 po ukończeniu całego aktu.
+
 ## 8. Wrogowie
 
 Do finału gracz walczy wyłącznie z ludźmi.
@@ -200,7 +258,7 @@ Do tego wersje elitarne, 2 minibossowie (poborca i dowódca straży) oraz 2 boss
 ## 9. Mapy
 
 - Obóz (wioska) stały.
-- **Las (P, dev30, dev31):** z bramy wioski prowadzi kręta ścieżka części 48 × 48 m na północ, do końca drogi (później brama klasztoru). Od niej odchodzą krótkie ślepe odnogi, czasem dwie sąsiednie części łączy dodatkowe szerokie przejście. Ściany lasu są nieregularne, w środku części stoją kępy drzew i skał, a między nimi otwarte polany. Wokół rośnie gęsty las, przez który nie da się przejść.
+- **Las (P, dev30, dev31; zostanie przebudowany na szeroki obszar według planu w rozdziale 7):** z bramy wioski prowadzi kręta ścieżka części 48 × 48 m na północ, do końca drogi (później brama klasztoru). Od niej odchodzą krótkie ślepe odnogi, czasem dwie sąsiednie części łączy dodatkowe szerokie przejście. Ściany lasu są nieregularne, w środku części stoją kępy drzew i skał, a między nimi otwarte polany. Wokół rośnie gęsty las, przez który nie da się przejść.
 - **Życie lasu (P, dev31):** grupy stoją w kilku miejscach każdej części. Bywają zwykłe bandy, wataha wilków, dwóch rozmawiających zbójów i zasadzka, która wyskakuje z krzaków dopiero z bliska. Wróg, który zobaczy bohatera, krzyczy i budzi wszystkich w pobliżu; czasem zza krawędzi ekranu nadbiegają posiłki. W lesie można znaleźć chatę, porzucony wóz i skrzynię z łupem.
 - **Pierwsze zadanie (P, dev31):** mnich czeka przy bramie. Gdy bohater pierwszy raz podejdzie, sam zagaduje, proponuje identyfikację i prosi o pierścień ukryty w grocie w odnodze lasu. Grotę pilnuje niedźwiedzica z dwójką młodych; pierścień wypada z niej tam, gdzie padnie. Pierścień Jutrzni można nosić: bohater jaśnieje, a aura światła powoli leczy jego i sojuszników do 10 m. Oddanie go mnichowi to test lojalności i kończy zadanie nagrodą; można go też zatrzymać. Dziennik zadań: J, cel śledzonego zadania widać po prawej (można go przesunąć).
 - **Punkty podróży i mapa regionu (P, dev31):** kamienie z runami w wiosce, w połowie ścieżki i na jej końcu. Odkrywa się je, podchodząc; z każdego można przenieść się do innego odkrytego. M pokazuje mapę regionu w stylu starej mapy, z tym, co bohater już widział. Minimapa jak w Diablo 2: tylko odkryte miejsca, ściany i kępy jako nieregularne linie, ludzie z imionami.
@@ -275,30 +333,30 @@ npc.mnich.powitanie = Pokój z tobą, {gracz}.
 
 | Element | Ilość |
 |---|---|
-| Lokacje | Obóz, las, klasztor, kopalnia, arena finału |
-| Moduły map | ok. 30–36 |
-| Zadania | 3 główne, 3 poszlaki, 2 finały |
-| Postacie w obozie | 4–5 |
+| Lokacje | Wioska, las, pola, bagna, obóz najemników, cmentarz, klasztor, kopalnia, arena finału (plan niżej w rozdziale 7) |
+| Moduły map | Szerokie obszary z generatora plus moduły lochów |
+| Zadania | 4 główne, 5 pobocznych, 4 sprawy ludzi, 3 poszlaki, 2 finały |
+| Postacie w obozie | ok. 8 (z grabarzem, skrzywdzoną kobietą, matką i ewentualnie dezerterem) |
 | Wrogowie | 5 typów i elity, 2 minibossowie, 2 bossowie |
 | Umiejętności | 18 |
 | Przedmioty | ok. 35–40 bazowych, 30 losowych cech, 12–14 unikatów |
 | Teksty | ok. 500–750 wpisów na język |
 | Poziom na koniec aktu | ok. 12–15 |
-| Pierwsze przejście | ok. 1,5–2,5 godziny |
+| Pierwsze przejście | jak pierwszy akt D2, ok. 2–3 godzin |
 | Kolejne przejścia | ok. 30–60 minut |
 
 ## 15. Etapy (P)
 
-### Wersja 0.1: sprawdzenie podstaw
+### Wersja 0.1: pełny akt pierwszy (decyzja autora 2026-12-06)
 
-Obie klasy po 3 umiejętności, obóz, las, mały klasztor i poborca jako tymczasowy boss. Łup, ekwipunek, wspólna skrzynka z prostym sortowaniem, zapis i co-op.
+Pierwsze wydanie dopiero po całym akcie pierwszym (plan i kolejność budowy w rozdziale 7), akt drugi to 0.2 i tak dalej. Kroki 1–5 poniżej to sprawdzenie podstaw, które już działa: Łup, ekwipunek, wspólna skrzynka z prostym sortowaniem, zapis i co-op.
 
 1. Ruch, unik i dwóch graczy na jednej mapie (zrobione, sprawdzone lokalnie w 4 osoby)
 2. Walka obu klas i pierwsi wrogowie (działa, poprawione po uwagach autora, balans do oceny)
 3. Łup, ekwipunek, skrzynka i zapis (działa, czeka na ocenę autora)
 4. Poziomy, statystyki i pierwsze umiejętności (działa, czeka na ocenę autora)
 5. Losowe mapy, obóz i handlarz (w toku: wioska z ludźmi, handlarzem i kowalem; las jako ścieżka części 24 × 24 m na północ z odnogami i grupami wrogów silniejszymi w głębi)
-6. Poborca, dźwięk i testy w 4 osoby
+6. Dalej według planu aktu w rozdziale 7: szerokie obszary, pola z poborcą, lochy, bagna, obóz najemników, cmentarz, klasztor, kopalnia, finał
 
 Narzędzia testowe (poziomy, punkty, nieśmiertelność i inne) odblokowuje wpisanie /marvin na czacie, potem otwiera je klawisz Home. W gotowej grze ich nie będzie.
 
@@ -306,9 +364,9 @@ Interfejs (decyzje autora): czat dla wszystkich pod Enterem, wiadomości z imien
 
 Tłumaczenia z plików działają od pierwszego ekranu z tekstem.
 
-### Wersja 1.0: pełny akt pierwszy
+### Później w akcie pierwszym
 
-Pełne drzewka, kopalnia, zdrada, finał z opatem, potem Wierzyciel, NG+, pełne filtry skrzynki i hazard.
+Pełne drzewka, zdrada, finał z opatem, potem Wierzyciel, NG+, pełne filtry skrzynki i hazard należą do wydania 0.1.
 
 ### Później
 
