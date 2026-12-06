@@ -145,6 +145,11 @@ func _process(_delta: float) -> void:
 		var spot := here.visual_position()
 		lines.append(Lang.t("hud.camp") if World.in_camp(spot) else Lang.t("hud.forest", {"level": world.combat.place_level(spot)}))
 	_info.text = "\n".join(lines)
+	# Session info and frames per second stand in the corners of the 16:9 strip
+	# on wide screens.
+	var side := UiStyle.frame((_info.get_parent() as Control).size).position.x
+	_info.position.x = side + 20.0
+	_fps.offset_right = -side - 20.0
 	get_tree().paused = not Net.online and windows.menu_open()
 	var player := world.local_player()
 	# The chat frees the mouse so its messages can be moved.

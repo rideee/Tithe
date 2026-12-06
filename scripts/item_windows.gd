@@ -867,17 +867,17 @@ func inventory_area() -> Rect2:
 
 func _inventory_rect() -> Rect2:
 	var panel := Vector2(Inventory.COLUMNS * CELL + PAD * 2, (DOLL_ROWS + Inventory.ROWS) * CELL + 132)
-	return _placed("inventory", panel, Vector2(size.x - panel.x - 24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+	return _placed("inventory", panel, Vector2(UiStyle.frame(size).end.x - panel.x - 24, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
 func _stash_rect() -> Rect2:
 	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, STASH_ROWS * STASH_CELL + STASH_TOP + 34)
-	return _placed("stash", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+	return _placed("stash", panel, Vector2(UiStyle.frame(size).position.x + SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
 func _shop_rect() -> Rect2:
 	var panel := Vector2(STASH_COLUMNS * STASH_CELL + PAD * 2, SHOP_ROWS * STASH_CELL + SHOP_TOP + 34)
-	return _placed("shop", panel, Vector2(SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
+	return _placed("shop", panel, Vector2(UiStyle.frame(size).position.x + SHEET_SIZE.x + 40, maxf((size.y - panel.y) / 2.0 - 30, 8)))
 
 
 func _good_rect(index: int) -> Rect2:
@@ -892,7 +892,7 @@ func _supply_rect(index: int) -> Rect2:
 
 
 func _sheet_rect() -> Rect2:
-	return _placed("sheet", SHEET_SIZE, Vector2(24, maxf((size.y - SHEET_SIZE.y) / 2.0 - 60, 8)))
+	return _placed("sheet", SHEET_SIZE, Vector2(UiStyle.frame(size).position.x + 24, maxf((size.y - SHEET_SIZE.y) / 2.0 - 60, 8)))
 
 
 ## Beside the person, unless the player moved the window somewhere else.
@@ -969,7 +969,7 @@ func _dev_buttons_height() -> float:
 
 func _dev_area() -> Rect2:
 	var panel := Vector2(DEV_WIDTH, 62 + _dev_buttons_height() + DEV_GROUP_TITLE + DevTools.TUNING.size() * DEV_SLIDER_ROW + 36)
-	return _placed("dev", panel, Vector2(size.x - panel.x - 24, 60))
+	return _placed("dev", panel, Vector2(UiStyle.frame(size).end.x - panel.x - 24, 60))
 
 
 ## Top of a group's title.

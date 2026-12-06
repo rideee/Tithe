@@ -38,7 +38,7 @@ func effects() -> Array[String]:
 
 
 func corner() -> Vector2:
-	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(18, 90))
+	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(UiStyle.frame(size).position.x + 18, 90))
 	return spot.clamp(Vector2.ZERO, (size - Vector2(ICON, ICON)).max(Vector2.ZERO))
 
 

@@ -66,7 +66,7 @@ func frame() -> Rect2:
 		if room >= SMALL_MIN:
 			return Rect2(Vector2(bag.end.x - side, bag.end.y + 8), Vector2.ONE * side)
 		return Rect2(Vector2(bag.position.x - SMALL_SIZE - 10, bag.position.y), Vector2.ONE * SMALL_SIZE)
-	var corner: Vector2 = Settings.windows.get("minimap", Vector2(size.x - SMALL_SIZE - 20, 44))
+	var corner: Vector2 = Settings.windows.get("minimap", Vector2(UiStyle.frame(size).end.x - SMALL_SIZE - 20, 44))
 	corner = corner.clamp(Vector2.ZERO, size - Vector2.ONE * SMALL_SIZE)
 	return Rect2(corner, Vector2.ONE * SMALL_SIZE)
 

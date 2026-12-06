@@ -13,6 +13,13 @@ static var _boxes: Dictionary = {}
 
 
 ## Rounded box, created once for each combination.
+## Area for the default places of the interface: the whole screen up to 16:9,
+## on wider screens a 16:9 strip in the middle, so nothing sits far at the sides.
+static func frame(screen: Vector2) -> Rect2:
+	var width := minf(screen.x, screen.y * 16.0 / 9.0)
+	return Rect2((screen.x - width) / 2.0, 0.0, width, screen.y)
+
+
 static func box(fill: Color, border: Color, radius := 8, width := 1, shadow := 0) -> StyleBoxFlat:
 	var key := [fill, border, radius, width, shadow]
 	if not _boxes.has(key):

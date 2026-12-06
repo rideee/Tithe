@@ -50,7 +50,7 @@ func owns_mouse() -> bool:
 
 ## Left end of the newest line.
 func _anchor() -> Vector2:
-	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(20, size.y - BOTTOM))
+	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(UiStyle.frame(size).position.x + 20, size.y - BOTTOM))
 	var top := UiStyle.TEXT_FONT.get_height(FONT_SIZE) * 3.0
 	return spot.clamp(Vector2(0, top), (size - Vector2(WIDTH + 10, 50)).max(Vector2(0, top)))
 

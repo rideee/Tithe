@@ -37,7 +37,7 @@ func corner() -> Vector2:
 	var top := 290.0
 	if minimap and minimap.visible:
 		top = minimap.frame().end.y + 18.0
-	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(size.x - WIDTH - 20.0, top))
+	var spot: Vector2 = Settings.windows.get(PLACE_KEY, Vector2(UiStyle.frame(size).end.x - WIDTH - 20.0, top))
 	return spot.clamp(Vector2.ZERO, (size - Vector2(WIDTH, 70)).max(Vector2.ZERO))
 
 

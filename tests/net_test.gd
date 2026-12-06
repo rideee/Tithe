@@ -2314,6 +2314,17 @@ func _village(folder: String) -> void:
 	_check(f12.is_action_pressed("reset_layout"), "F12 resets the interface layout")
 	hud._unhandled_input(f12)
 	_check(Settings.windows.is_empty() and effects.corner().distance_to(start) < 1.0, "the moved interface goes back to its default places")
+	# Default places keep to a 16:9 strip in the middle of wider screens.
+	_check(UiStyle.frame(Vector2(1600, 900)) == Rect2(0, 0, 1600, 900) and UiStyle.frame(Vector2(1440, 900)) == Rect2(0, 0, 1440, 900),
+			"up to 16:9 the interface uses the whole screen")
+	_check(UiStyle.frame(Vector2(2100, 900)) == Rect2(250, 0, 1600, 900), "a wide screen keeps the interface in a 16:9 strip in the middle")
+	var screen := hud.minimap.size
+	for part: Control in [hud.minimap, effects, hud.tracker]:
+		part.size = Vector2(2100, 900)
+	_check(effects.corner().x == 268.0 and hud.minimap.frame().end.x == 1830.0 and hud.tracker.corner().x + QuestTracker.WIDTH == 1830.0,
+			"on a wide screen the effects, minimap and tracker stand by the 16:9 strip, not at the edges")
+	for part: Control in [hud.minimap, effects, hud.tracker]:
+		part.size = screen
 	Save.inventory.equipment.erase("ring")
 	Save.inventory._equipment_updated()
 	_check(not Dialogs.options("monk", "start").any(func(option: Dictionary) -> bool: return option.get("action", "") == "return_ring"), "no ring, nothing to give back")
