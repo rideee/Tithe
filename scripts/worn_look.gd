@@ -1,19 +1,34 @@
 class_name WornLook
 ## Surfaces for the own models of the legendary items, which come with plain
-## colours and no textures: shaders/worn.gdshader draws scratched metal, grained
-## wood, leather or cloth and old bone, chosen by the name of each material.
-## Glowing parts (slot lines, gems, halos) keep their own material.
+## colours and no textures: shaders/worn.gdshader lays photographed materials
+## (ambientCG, CC0) over them, chosen by the name of each material, and keeps
+## the colour of the part. Glowing parts (slot lines, halos) keep their own.
 
 const SHADER := preload("res://shaders/worn.gdshader")
 ## Words in material names -> kind of surface in the shader.
+## Anything else is leather.
 const KINDS := [
-	[0, ["steel", "silver", "gold", "gilding", "bronze", "brass", "iron", "patina", "metal"]],
+	[0, ["steel", "silver", "gold", "gilding", "bronze", "brass", "iron", "patina", "metal", "edge"]],
 	[1, ["wood"]],
 	[3, ["bone", "antler", "tooth", "teeth"]],
 	[4, ["gem", "ruby", "glass"]],
+	[5, ["cloth", "linen", "wool", "hemp", "rope", "ash", "mourning", "robe", "silk"]],
 ]
-## Metal would turn black where nothing is reflected, so it stays half metallic.
-const MAX_METALLIC := 0.55
+const TEXTURES := "res://assets/textures/"
+## Kind -> [photo, repeats per metre, detail, relief]; a photo without its own
+## roughness map gets none.
+const MAPS := {
+	0: ["Metal038", 3.0, 1.2, 0.8],
+	1: ["Wood035", 2.5, 1.0, 0.9],
+	2: ["Leather033A", 3.5, 1.0, 0.9],
+	3: ["Rock030", 5.0, 0.6, 0.6],
+	5: ["Fabric045", 2.5, 1.2, 1.0],
+}
+## Metal would turn black where nothing is reflected; the shader adds a made-up
+## sky for it to reflect, but it still keeps a little plain colour.
+const MAX_METALLIC := 0.8
+## Least brightness of metal (sRGB luminance).
+const METAL_LIGHT := 0.55
 
 ## [original material, legendary] -> material
 static var _made: Dictionary = {}
@@ -50,12 +65,28 @@ static func material(original: BaseMaterial3D, legendary := true) -> ShaderMater
 		# Pale bone and polished silver would wash out to white under the lamps.
 		if kind == 3 or color.get_luminance() > 0.8:
 			color = color.darkened(0.18)
+		# Real metal reflects at least about a third of the light; darker, it
+		# reads as painted plastic.
+		if kind == 0 and color.get_luminance() < METAL_LIGHT:
+			var lift := METAL_LIGHT / maxf(color.get_luminance(), 0.05)
+			color = Color(minf(color.r * lift, 1.0), minf(color.g * lift, 1.0), minf(color.b * lift, 1.0))
 		made.set_shader_parameter("tint", color)
 		made.set_shader_parameter("kind", kind)
+		if MAPS.has(kind):
+			var entry: Array = MAPS[kind]
+			made.set_shader_parameter("has_maps", true)
+			made.set_shader_parameter("color_map", load(TEXTURES + entry[0] + "_Color.jpg"))
+			made.set_shader_parameter("normal_map", load(TEXTURES + entry[0] + "_NormalGL.jpg"))
+			if ResourceLoader.exists(TEXTURES + entry[0] + "_Roughness.jpg"):
+				made.set_shader_parameter("rough_map", load(TEXTURES + entry[0] + "_Roughness.jpg"))
+			made.set_shader_parameter("tiles", entry[1])
+			made.set_shader_parameter("detail", entry[2])
+			made.set_shader_parameter("relief", entry[3])
 		made.set_shader_parameter("metallic", minf(original.metallic, MAX_METALLIC))
 		made.set_shader_parameter("roughness", clampf(original.roughness + 0.08, 0.2, 1.0))
 		if legendary:
-			made.set_shader_parameter("glow", Color(WeaponMesh.GLOW, 0.04))
-			made.set_shader_parameter("rim", 0.25)
+			# Faint: stronger, it paints the whole item orange like plastic.
+			made.set_shader_parameter("glow", Color(WeaponMesh.GLOW, 0.012))
+			made.set_shader_parameter("rim", 0.12)
 		_made[key] = made
 	return _made[key]

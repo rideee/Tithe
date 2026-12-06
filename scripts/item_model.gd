@@ -29,8 +29,10 @@ static func create(base_name: String, unique := "") -> Node3D:
 	metal.albedo_color = base.tint
 	metal.metallic = 0.4
 	metal.roughness = 0.35
+	# Rings and amulets get the worn metal of the legendary models.
+	metal.resource_name = "metal"
 	var is_ring: bool = base.slot == "ring"
-	_ring(root, metal, Vector3.ZERO, 0.1 if is_ring else 0.14, 0.022 if is_ring else 0.008)
+	_ring(root, WornLook.material(metal, not unique.is_empty()), Vector3.ZERO, 0.1 if is_ring else 0.14, 0.022 if is_ring else 0.008)
 	var stone := SphereMesh.new()
 	stone.radius = 0.035 if is_ring else 0.05
 	stone.height = stone.radius * 2.0

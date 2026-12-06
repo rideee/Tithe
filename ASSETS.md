@@ -11,7 +11,7 @@
 | Medieval Village MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.itch.io/medieval-village-megakit | `assets/village` |
 | Ultimate Animated Animal Pack (Wolf, Cow, Bull, Horse; via poly.pizza) | Quaternius | CC0 1.0 | https://quaternius.com/packs/ultimateanimatedanimals.html | `assets/animals` |
 | Running Brown Bear (from "3 Dreams of Black") | Google Data Arts Team | CC BY 3.0 | https://poly.pizza/m/Coppphok4P | `assets/animals/Bear.glb` |
-| Ground037, Ground106, Rock030, Bark012, Fabric045 (1K-JPG) | ambientCG | CC0 1.0 | https://ambientcg.com | `assets/textures` |
+| Ground037, Ground106, Rock030, Bark012, Fabric045, Leather033A, Metal038, Wood035 (1K-JPG; colour, normal, roughness) | ambientCG | CC0 1.0 | https://ambientcg.com | `assets/textures` |
 | Impact Sounds, RPG Audio, Interface Sounds | Kenney | CC0 1.0 | https://kenney.nl/assets | `assets/sounds` |
 | RPG Sound Pack | artisticdude | CC0 1.0 | https://opengameart.org/content/rpg-sound-pack | `assets/sounds` |
 | 150 Combat Sound Effects (zbiór, źródła w jego LICENSES.txt) | różni | CC0 1.0 | https://opengameart.org/content/150-combat-sound-effects | `assets/sounds` |
