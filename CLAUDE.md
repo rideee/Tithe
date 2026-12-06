@@ -55,6 +55,7 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 - Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
 - Enemies avoid single obstacles with rays, no real pathfinding.
+- Woken enemies keep their full AI however far the heroes are: about 0.13 ms of frame per enemy (`swarm`), so 87 left behind in the forest halve the fps in the camp.
 - Leaves, grass and wood are still stylised. No EXE export.
 - Client gear and supplies are not cheat-proof (accepted); the host only cuts absurd values.
 - Not tested between two computers or with high ping.
@@ -146,8 +147,9 @@ Roles that need a window:
 | `chests` | Forest chests (in the suite; with a folder also screenshots closed/open): picks a seed with both kinds, checks each model and that the lid lifts |
 | `legend_look` | Own models of the legendary items (~20 s): each up close, all icons on one sheet, both heroes wearing the legendary clothes; fails if a model lost its worn materials or turned white/grey |
 | `details` | Helmets and hoods, potions, blood |
-| `forest` | Forest parts, a wall opening, the cave, POIs, Tab map, region map, view from behind, frames per second |
+| `forest` | Forest parts, a wall opening, the cave, POIs, Tab map, region map, view from behind, averaged frame time among enemies and in the camp (with the enemies it woke, then without) |
 | `perf` | Frame time in the village and the forest with shadows, fog, SSAO, plants, trees or enemies switched off, plus draw calls |
+| `swarm` | Frame time with 0–80 awake enemies chasing the hero in the forest, physics and rendering apart; fails under 30 fps at 80. Headless it shows only physics (frames are capped). Close Blender and other heavy programs first |
 | `village` | Also headless (in the suite): people, texts, fence, layout vs camera, trade, monk quest, cave ring, aura, waypoints; with a folder screenshots of the village, trade, quest log and the map |
 | `village_look` | Screenshots of the village from above, the campfire, the huntress on her bench (front and side), the houses and the trail into the forest |
 | `beasts` | Screenshots of the animals standing, walking, running, attacking, dead |

@@ -118,6 +118,7 @@ func _ready() -> void:
 		"shot": await _shot(args[1])
 		"forest": await _forest(args[1])
 		"perf": await _perf(Vector3.INF)
+		"swarm": await _swarm()
 		_: _check(false, "unknown role")
 	print("%s: %s" % [role, "FAILED" if _failed else "OK"])
 	Save.close()
@@ -2551,7 +2552,11 @@ func _forest(folder: String) -> void:
 	world.combat.dev["god"] = true
 	await _wait(4.0)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_group.png"))
-	print("fps among enemies: ", Engine.get_frames_per_second(), ", enemies: ", world.combat.enemies.size())
+	# Averaged without vsync: a single reading right after a jump or a
+	# screenshot only shows that hitch.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _measure("among %d enemies" % world.combat.enemies.size())
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	var gap: Vector3 = map.openings(cell)[0]
 	world.combat.dev["god"] = true
 	player.global_position = gap.lerp(ForestMap.center(cell), 0.25) + Vector3.UP * 0.1
@@ -2588,8 +2593,12 @@ func _forest(folder: String) -> void:
 	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_behind.png"))
 	world.camera.toggle_view(false)
 	player.global_position = Vector3(0, 0.1, 3)
-	await _wait(2.0)
-	print("fps in the camp: ", Engine.get_frames_per_second())
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _measure("in the camp, %d enemies alive" % world.combat.enemies.size())
+	Combat.packs_enabled = false
+	for enemy: Enemy in world.combat.enemies.values():
+		world.combat._damage_enemy(enemy, 99999.0, Vector3.FORWARD, 0.0, 1)
+	await _measure("in the camp, none")
 
 
 func _join_and_fill() -> void:
@@ -2676,6 +2685,55 @@ func _perf(forest_spot: Vector3) -> void:
 			for enemy: Enemy in world.combat.enemies.values():
 				world.combat._damage_enemy(enemy, 99999.0, Vector3.FORWARD, 0.0, 1)
 			await _measure(place + " no enemies")
+
+
+## Frame time against the number of awake enemies in the forest, with the
+## physics step (enemy movement) and rendering (CPU and GPU time of the
+## viewport) apart; the rest of the frame is mostly enemy AI and combat.
+## Enemies come in steps and chase the hero, who cannot die. Headless runs
+## measure only the logic. Prints a table; fails if the step with most
+## enemies falls below MIN_FPS. Other heavy programs on the computer (Blender)
+## distort the numbers.
+func _swarm() -> void:
+	const STEPS := [0, 10, 20, 40, 60, 80]
+	const KINDS := ["thug", "knifer", "crossbowman", "wolf"]
+	const MIN_FPS := 30.0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Combat.packs_enabled = false
+	Net.start_solo()
+	await _wait(1.0)
+	var player := world.local_player()
+	world.combat.dev["god"] = true
+	var spot: Vector3 = world.map.trail[world.map.trail.size() / 2]
+	player.global_position = spot + Vector3(0, 0.1, 0)
+	await _wait(1.0)
+	var viewport := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var spawned := 0
+	print("enemies   frame ms    fps  physics ms  render cpu ms  gpu ms")
+	var frame_last := 0.0
+	for count: int in STEPS:
+		while spawned < count:
+			var at := spot + Vector3(rng.randf_range(14.0, 24.0), 0.1, 0).rotated(Vector3.UP, rng.randf() * TAU)
+			world.combat.spawn_enemy(KINDS[spawned % KINDS.size()], at)
+			spawned += 1
+		await _wait(1.5)
+		var frames := 0
+		var sums := [0.0, 0.0, 0.0]
+		var start := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - start < 2500000:
+			await get_tree().process_frame
+			frames += 1
+			sums[0] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			sums[1] += RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+			sums[2] += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		var ms := (Time.get_ticks_usec() - start) / 1000.0 / frames
+		print("%7d  %9.2f  %5.0f  %10.2f  %13.2f  %6.2f" % [world.combat.enemies.size(), ms, 1000.0 / ms,
+				sums[0] / frames, sums[1] / frames, sums[2] / frames])
+		frame_last = ms
+	_check(frame_last < 1000.0 / MIN_FPS, "%d enemies keep a frame under %.1f ms: %.2f ms" % [STEPS[-1], 1000.0 / MIN_FPS, frame_last])
 
 
 func _measure(label: String) -> void:
