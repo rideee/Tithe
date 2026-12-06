@@ -20,6 +20,14 @@ Host wybiera „Utwórz serwer”, a reszta wpisuje jego adres IP. Domyślny por
 
 Skopiuj `lang/en.txt`, zmień nazwę (np. `de.txt`) i przetłumacz prawą stronę. Język sam pojawi się w menu.
 
+## Licencja
+
+Tithe jest i ma pozostać otwarty.
+
+- **Kod** (skrypty, shadery, sceny, narzędzia): [GNU GPL 3.0 lub nowsza](LICENSE). Można go używać, zmieniać i rozpowszechniać, ale każda rozpowszechniana wersja, także przerobiona, musi udostępniać pełny kod źródłowy na tej samej licencji.
+- **Własne assety** zrobione dla Tithe (modele, tekstury, ikony, teksty fabuły): [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pl), chyba że [ASSETS.md](ASSETS.md) podaje inaczej. Trzeba podać autora i udostępniać przeróbki na tej samej licencji.
+- **Cudze assety** zostają na licencjach swoich autorów, opisanych w [ASSETS.md](ASSETS.md).
+
 ## Assety
 
 Źródła i licencje: [ASSETS.md](ASSETS.md).
