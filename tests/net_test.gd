@@ -377,17 +377,28 @@ func _packs() -> void:
 	_check(map.level_at(Vector3.ZERO) == 1, "the village is level 1")
 	var deepest: Vector2i = map.path.back()
 	_check(map.level_at(ForestMap.center(deepest)) > 2, "deep forest is stronger")
-	# Groups wait in the big parts of the forest; standing at the gate wakes the nearest.
-	world.local_player().global_position = ForestMap.GATE + Vector3(0, 0.1, 2.5)
-	await _wait(3.0)
+	# Groups wait in the big parts of the forest, none of them in the camp.
+	var gate := ForestMap.GATE + Vector3(0, 0.1, 2.5)
+	world.local_player().global_position = gate
+	await _wait(1.0)
+	_check(world.local_player().life == world.local_player().totals.max_life, "camp is safe")
+	# The map is random, so the nearest group may be farther than the gate's reach:
+	# walk towards it until it is just within reach.
+	var open := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") != "ambush")
+	open.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.distance_to(gate) < b.pos.distance_to(gate))
+	var nearest: Dictionary = open[0]
+	var reach := Combat.WAKE_RANGE - 4.0
+	if nearest.pos.distance_to(gate) > reach:
+		var toward: Vector3 = (gate - nearest.pos) * Vector3(1, 0, 1)
+		world.local_player().global_position = nearest.pos + toward.normalized() * reach + Vector3(0, 0.1, 0)
 	var combat := world.combat
-	_check(not combat.enemies.is_empty(), "groups next to the camp wake up")
+	await _until(func() -> bool: return not combat.enemies.is_empty(), 3.0, "groups next to the camp wake up")
+	_check(nearest.spawned, "the nearest group wakes up")
 	for enemy: Enemy in combat.enemies.values():
 		_check(enemy.global_position.distance_to(Vector3.ZERO) > 12.0, "groups stand outside the camp")
 	# Hidden groups only jump out at a hero who comes close.
 	var far := map.packs.filter(func(pack: Dictionary) -> bool: return pack.cell == deepest and pack.get("style", "") != "ambush")
 	_check(far.all(func(pack: Dictionary) -> bool: return not pack.spawned), "far groups sleep")
-	_check(world.local_player().life == world.local_player().totals.max_life, "camp is safe")
 	var player := world.local_player()
 	player.global_position = ForestMap.center(deepest) + Vector3(0, 0.1, 0)
 	await _wait(4.0)
@@ -2468,6 +2479,37 @@ func _legend_look(folder: String) -> void:
 		picture.save_png(folder.path_join("legend_%s.png" % unique))
 		_check(_colourful(picture), "%s shows colour, not a grey or white shape" % unique)
 		model.queue_free()
+		await get_tree().process_frame
+	# Worn on a hero: the clothes of the legendary items keep their worn surfaces.
+	for hero: String in ["rogue", "warrior"]:
+		var equipment := {}
+		for unique: String in Items.UNIQUE_PARTS:
+			var item := Items.create_unique(unique, 1)
+			equipment[Items.BASES[item.base].slot] = item
+		var hero_model := CharacterModel.new()
+		stage.add_child(hero_model)
+		hero_model.build(Items.look(hero, equipment))
+		# Every own surface is worn, and none glows: at night the faint glow of an
+		# item on the ground tinted the whole piece orange.
+		var worn := 0
+		var glowing := 0
+		for mesh: MeshInstance3D in hero_model.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				var material := mesh.get_active_material(surface)
+				if material is ShaderMaterial and material.shader == WornLook.SHADER:
+					worn += 1
+					var glow: Variant = material.get_shader_parameter("glow")
+					if glow is Color and glow.a > 0.0:
+						glowing += 1
+		_check(worn >= 3, "%s wears the legendary clothes with worn surfaces (%d)" % [hero, worn])
+		_check(glowing == 0, "worn clothes of the %s do not glow (%d)" % [hero, glowing])
+		camera.look_at_from_position(Vector3(0.6, 1.3, -3.6), Vector3(0, 0.95, 0))
+		await _wait(0.3)
+		await RenderingServer.frame_post_draw
+		var shot := get_viewport().get_texture().get_image()
+		shot.save_png(folder.path_join("legend_on_%s.png" % hero))
+		_check(_colourful(shot), "%s in legendary clothes shows colour, not white" % hero)
+		hero_model.queue_free()
 		await get_tree().process_frame
 	# Icons, all on one sheet.
 	var icons := ItemIcons.new()

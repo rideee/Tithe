@@ -14,7 +14,8 @@ uniform float rim = 0.0;
 
 varying vec3 body_pos;
 
-const float BUMP = 0.35;
+// Height of the relief in metres (patterns run from 0 to 1).
+const float BUMP = 0.0012;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -77,16 +78,20 @@ void fragment() {
 		rough = clamp(roughness + (0.5 - fibre) * 0.2, 0.4, 1.0);
 		bump = rings * 0.5 + fibre * 0.5;
 	} else if (kind == 2) {
-		// Grain of leather or weave of cloth, worn lighter where it rubs.
+		// Grain of leather or weave of cloth, worn lighter where it rubs. The
+		// grain is lost on a hero seen from the camera of the game, so darker
+		// oiled and paler dried patches carry the look from afar.
 		vec3 grain_p = p * 320.0;
 		float grain = fine(noise(grain_p) * 0.6 + noise(grain_p * 2.7) * 0.4, grain_p);
+		float mottle = soft(p * 18.0) * 0.6 + soft(p * 45.0) * 0.4;
 		float crease = soft(p * vec3(25.0, 70.0, 25.0));
 		float rub = soft(p * 11.0);
-		color *= mix(0.86, 1.07, grain);
-		color *= mix(0.92, 1.0, smoothstep(0.3, 0.6, crease));
-		color = mix(color, color * 1.2, smoothstep(0.65, 0.9, rub) * 0.35);
+		color *= mix(0.8, 1.08, grain);
+		color *= mix(0.7, 1.15, mottle);
+		color *= mix(0.78, 1.0, smoothstep(0.3, 0.6, crease));
+		color = mix(color, color * 1.25, smoothstep(0.65, 0.9, rub) * 0.35);
 		rough = clamp(roughness + (grain - 0.5) * 0.2, 0.5, 1.0);
-		bump = grain * 0.7 + crease * 0.3;
+		bump = grain * 0.6 + crease * 0.4;
 	} else if (kind == 3) {
 		// Old bone or antler: yellowed, mottled, with fine cracks.
 		float mottle = soft(p * 35.0) * 0.6 + soft(p * 110.0) * 0.4;

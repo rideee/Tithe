@@ -336,7 +336,9 @@ func _add_part(part: String, tint: Color, head_only: bool, keep_own_materials :=
 		instance.skeleton = NodePath("..")
 		_meshes.append(instance)
 		if keep_own_materials:
-			WornLook.apply(instance)
+			# Worn, without the glow of a legendary item lying on the ground: at
+			# night it would tint the whole piece orange.
+			WornLook.apply(instance, false)
 		else:
 			dress(instance, tint)
 	scene.free()
