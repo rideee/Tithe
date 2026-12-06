@@ -134,8 +134,10 @@ var _capturing: Array = []
 var _capture_pause := 0.0
 var _page := "start"
 var _page_values: Dictionary = {}
-## "person/page" said aloud last, so each page is said once when it opens.
+## "person/page" shown last, and the pages already said aloud in this talk:
+## going back to the greeting does not repeat it. "with" holds the person.
 var _voiced := ""
+var _said: Dictionary = {}
 var _dragged := ""
 var _drag_offset := Vector2.ZERO
 var _message := ""
@@ -582,9 +584,11 @@ func _process(delta: float) -> void:
 	var voiced := "" if partner.is_empty() else "%s/%s" % [partner.kind, _page]
 	if voiced != _voiced:
 		_voiced = voiced
-		if voiced.is_empty():
-			Sound.stop_voice()
-		else:
+		Sound.stop_voice()
+		if partner.is_empty() or _said.get("with", "") != partner.kind:
+			_said = {"with": partner.get("kind", "")}
+		if not voiced.is_empty() and not _said.has(voiced):
+			_said[voiced] = true
 			Sound.say(Dialogs.PEOPLE[partner.kind][_page].text)
 	if not shop.is_empty() and (player == null or player.downed or player.global_position.distance_to(_shop_pos) > DIALOG_REACH):
 		close()

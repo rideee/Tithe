@@ -64,6 +64,11 @@ static func pens() -> Array:
 	return _read().pens
 
 
+## Where the elder waits for a new hero by the campfire ({} when nowhere).
+static func welcome_spot() -> Dictionary:
+	return _read().welcome
+
+
 ## Where the campfire burns.
 static func campfire() -> Vector3:
 	return _read().campfire
@@ -96,11 +101,13 @@ static func _read() -> Dictionary:
 	if not _layout.is_empty():
 		return _layout
 	_layout = {"houses": [], "people": [], "things": [], "pens": [], "lights": [],
-			"campfire": Vector3.ZERO, "waypoint": ForestMap.VILLAGE_WAYPOINT, "spawns": {}, "portals": {}}
+			"campfire": Vector3.ZERO, "waypoint": ForestMap.VILLAGE_WAYPOINT, "spawns": {}, "portals": {}, "welcome": {}}
 	var root: Node3D = (load(SCENE) as PackedScene).instantiate()
 	for node: Node in root.find_children("*", "", true, false):
 		if node is VillageHouse:
 			_layout.houses.append(node.data())
+		elif node is VillagePerson and node.welcome:
+			_layout.welcome = node.data()
 		elif node is VillagePerson:
 			_layout.people.append(node.data())
 		elif node is VillageThing:

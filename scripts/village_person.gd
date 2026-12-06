@@ -17,12 +17,15 @@ extends Node3D
 		_refresh()
 ## How far they lean back, in radians (the monk rests against a gate post).
 @export_range(0.0, 0.5, 0.01) var lean := 0.0
+## Not a person of its own: where the elder waits by the campfire for a new
+## hero who has not heard his welcome yet (only for the elder).
+@export var welcome := false
 
 var _preview: Node3D
 
 
 func data() -> Dictionary:
-	var person := {"kind": kind, "pos": position, "turn": rotation.y, "lean": lean}
+	var person := {"kind": kind, "pos": position, "turn": rotation.y, "lean": lean, "welcome": welcome}
 	if idle != "Standing":
 		person.idle = idle
 	return person
@@ -58,7 +61,7 @@ func _refresh() -> void:
 	nose.material_override = cloth
 	_preview.add_child(nose)
 	var label := Label3D.new()
-	label.text = kind
+	label.text = kind + (" (welcome)" if welcome else "")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position.y = capsule.height + 0.7
 	label.font_size = 32

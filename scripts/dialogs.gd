@@ -16,7 +16,7 @@ const TALKS := {
 static var PEOPLE := _people()
 
 ## Said by the elder himself when he walks up to a hero new to the village
-## (World._walk_elder): who lives here, the stash, portals and where to start.
+## (World._elder_by_fire): who lives here, the stash, portals and where to start.
 const WELCOME := {
 	"welcome": {"text": "dialog.elder.welcome", "options": [{"text": "dialog.elder.welcome_go", "goto": "welcome_order"}]},
 	"welcome_order": {"text": "dialog.elder.welcome_order", "options": [{"text": "dialog.elder.welcome_people_ask", "goto": "welcome_people"}]},

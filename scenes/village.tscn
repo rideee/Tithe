@@ -76,6 +76,11 @@ kind = "smith"
 transform = Transform3D(-0.20810764, 0, -0.9781059, 0, 1, 0, 0.9781059, 0, -0.20810764, -19.4, 0, 14)
 script = ExtResource("3_agvku")
 
+[node name="ElderWelcome" type="Node3D" parent="People" unique_id=2049699923]
+transform = Transform3D(-0.922, 0, -0.385, 0, 1, 0, 0.385, 0, -0.922, 2, 0, 3.6)
+script = ExtResource("3_agvku")
+welcome = true
+
 [node name="Hunter" type="Node3D" parent="People" unique_id=179025646]
 transform = Transform3D(-0.70710677, 0, -0.70710677, 0, 1, 0, 0.70710677, 0, -0.70710677, -2.38, 0.05, 5.206914)
 script = ExtResource("3_agvku")
