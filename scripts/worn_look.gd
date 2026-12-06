@@ -42,7 +42,9 @@ static func apply(root: Node, legendary := true) -> void:
 	for mesh: MeshInstance3D in meshes:
 		for surface in mesh.mesh.get_surface_count():
 			var original := mesh.mesh.surface_get_material(surface) as BaseMaterial3D
-			if original and not original.emission_enabled:
+			# Models painted with their own texture maps already look real; the
+			# shader would keep only their plain (white) base colour.
+			if original and not original.emission_enabled and not original.albedo_texture:
 				mesh.set_surface_override_material(surface, material(original, legendary))
 
 

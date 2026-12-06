@@ -308,6 +308,12 @@ func _combat() -> void:
 		await get_tree().process_frame
 		var heard: String = combat.enemies[id]._speech.text
 		_check(heard != Lang.t("shout.alarm_4") and not heard.contains(" go!"), "a shout about the rogue does not call her him: " + heard)
+	# Polish dialogs speak to her as a woman.
+	var language := Lang.current
+	Lang.current = "pl"
+	_check(Lang.t("dialog.smith.hello").ends_with("trafiłaś."), "the smith greets the rogue as a woman")
+	_check(Lang.t("dialog.monk.returned", {"gold": 5}).begins_with("Wróciłaś."), "the monk thanks the rogue as a woman")
+	Lang.current = language
 	Input.action_press("attack_primary")
 	await _until(func() -> bool: return not combat.enemies.has(id), 4.0, "daggers kill an enemy in front")
 	Input.action_release("attack_primary")
@@ -715,18 +721,29 @@ func _daggers(folder: String) -> void:
 	var camera := Camera3D.new()
 	camera.fov = 30.0
 	stage.add_child(camera)
-	camera.look_at_from_position(Vector3(2.5, 1.6, -5.5), Vector3(0, 0.9, 0))
+	camera.look_at_from_position(Vector3(1.8, 1.6, -6.5), Vector3(-0.7, 0.9, 0))
 	camera.make_current()
+	# Kimi's curved legendary daggers, which have their own model, stand beside.
+	var legendary := CharacterModel.new()
+	legendary.position = Vector3(-1.4, 0, 0)
+	stage.add_child(legendary)
+	var gear := Items.starting_equipment("rogue")
+	gear.weapon = Items.create_unique("plague_sisters", 5)
+	legendary.build(Items.look("rogue", gear))
 	var model := CharacterModel.new()
 	stage.add_child(model)
 	model.build(Items.look("rogue", Items.starting_equipment("rogue")))
-	var blades: Array = model._melee_weapons
-	_check(blades.size() == 2, "the rogue holds two daggers")
+	var blades: Array = model._melee_weapons + legendary._melee_weapons
 	for frame in 40:
 		model.animate(Vector3.ZERO, get_process_delta_time(), false)
+		legendary.animate(Vector3.ZERO, get_process_delta_time(), false)
 		await get_tree().process_frame
+	_check(blades.size() == 4, "both rogues hold two daggers")
 	for blade: Node3D in blades:
-		_check(blade.global_basis.y.dot(Vector3.DOWN) > 0.6, "a dagger held standing points down (%.2f)" % blade.global_basis.y.dot(Vector3.DOWN))
+		_check(blade.global_basis.y.dot(Vector3.DOWN) > 0.75, "a dagger held standing points down (%.2f)" % blade.global_basis.y.dot(Vector3.DOWN))
+		# Held in the fist: the handle runs across the hand, not out of the fingers.
+		var hand: Basis = blade.get_parent().global_basis.orthonormalized()
+		_check(absf(blade.global_basis.y.normalized().dot(hand.y)) < 0.3, "a dagger lies across the fist, not along the fingers")
 	if not folder.is_empty():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_stand.png"))
@@ -738,6 +755,7 @@ func _daggers(folder: String) -> void:
 	for frame in 150:
 		var delta := get_process_delta_time()
 		model.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
+		legendary.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
 		await get_tree().process_frame
 		if frame > 30:
 			for side in 2:
@@ -2593,7 +2611,8 @@ func _legend_look(folder: String) -> void:
 		var model := ItemModel.create(Items.UNIQUES[unique].base, unique)
 		stage.add_child(model)
 		# Own models: every surface that does not glow is drawn worn (WornLook) in a
-		# colour of its own, never plain white.
+		# colour of its own, never plain white; surfaces painted with their own
+		# texture maps keep them.
 		var own := WeaponMesh.UNIQUE_MODELS.has(unique) or Items.UNIQUE_PARTS.has(unique) or unique == "broken_vow"
 		var wrong := 0
 		var surfaces := 0
@@ -2604,7 +2623,7 @@ func _legend_look(folder: String) -> void:
 				if material is BaseMaterial3D:
 					if material.emission_enabled:
 						continue
-					if (material.albedo_texture == null and material.albedo_color.is_equal_approx(Color.WHITE)) or own:
+					if material.albedo_texture == null and (material.albedo_color.is_equal_approx(Color.WHITE) or own):
 						wrong += 1
 				elif material is ShaderMaterial and material.shader == WornLook.SHADER:
 					if Color(material.get_shader_parameter("tint")).is_equal_approx(Color.WHITE):

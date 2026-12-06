@@ -41,11 +41,20 @@ func select(code: String) -> void:
 
 
 ## Text for a key; missing texts fall back to English, then to the key itself.
+## Texts that speak to the hero may have a "key.f" variant for heroines.
 func t(key: String, args: Dictionary = {}) -> String:
+	if hero_is_female() and has(key + ".f"):
+		key += ".f"
 	var text: String = languages.get(current, {}).get(key, "")
 	if text.is_empty():
 		text = languages.get(FALLBACK, {}).get(key, key)
 	return text.format(args)
+
+
+## Whether the hero of this player is a woman (Polish verbs follow it).
+func hero_is_female() -> bool:
+	var hero: String = Net.players.get(Net.my_id(), {}).get("hero", Settings.hero)
+	return Data.HEROES.get(hero, {}).get("look", {}).get("female", false)
 
 
 func has(key: String) -> bool:

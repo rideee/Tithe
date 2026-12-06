@@ -33,9 +33,11 @@ const BLADE_LEAN := 0.45
 ## One-handed swords and axes: angle of the blade in the fist while carried
 ## (standing, running); attacks use the angle of the animations (PI / 2).
 const CARRY_TURN := 0.8
-## Daggers are carried pointing down along the fist, like a stab, so the run
-## animation's wrist does not swing their tips across the body.
-const DAGGER_CARRY_TURN := 0.15
+## Daggers sit in reverse grip: the handle in the fist, the blade leaving it on
+## the side of the little finger. While carried the wrists bend by
+## DAGGER_WRISTS so the blades point down.
+const DAGGER_GRIP := -PI / 2
+const DAGGER_WRISTS := 1.0
 ## Swords and axes turn round their own axis so the edge, not the flat,
 ## leads a cut: the axe head faces the way the knuckles do.
 const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
@@ -161,7 +163,7 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
 		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
 		for weapon in _carried_blades:
-			weapon.rotation.x = lerpf(PI / 2, weapon.get_meta("carry_turn", CARRY_TURN), _pose.carry)
+			weapon.rotation.x = turn
 		_pose.weapon_turn = turn
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
@@ -239,14 +241,18 @@ func _sound_later(sound: String, delay: float, volume_db := -4.0) -> void:
 
 ## For a stab the blades point along the fists instead of across them.
 func _point_blades(windup: float) -> void:
+	# Daggers in reverse grip already stab with their points.
+	var turned := _melee_weapons.filter(func(weapon: Node3D) -> bool: return not weapon.has_meta("reverse"))
+	if turned.is_empty():
+		return
 	if _blade_tween:
 		_blade_tween.kill()
 	_blade_tween = create_tween().set_parallel(true)
-	for weapon in _melee_weapons:
+	for weapon in turned:
 		_blade_tween.tween_property(weapon, "rotation:x", 0.15, windup * 0.6)
 	_blade_tween.chain().tween_interval(0.22)
 	_blade_tween.chain()
-	for weapon in _melee_weapons:
+	for weapon in turned:
 		_blade_tween.tween_property(weapon, "rotation:x", PI / 2, 0.15)
 
 
@@ -496,6 +502,7 @@ func _add_weapons(weapon: String) -> void:
 
 func _add_worn_weapons(look: Dictionary) -> void:
 	_pose.dual = false
+	_pose.dagger_wrists = 0.0
 	_carried_blades = []
 	_pose.weapon_turn = PI / 2
 	if look.has("weapon_model"):
@@ -536,8 +543,9 @@ func _add_worn_weapons(look: Dictionary) -> void:
 
 func _carry_daggers() -> void:
 	for dagger in _melee_weapons:
-		dagger.set_meta("carry_turn", DAGGER_CARRY_TURN)
-		_carried_blades.append(dagger)
+		dagger.rotation.x = DAGGER_GRIP
+		dagger.set_meta("reverse", true)
+	_pose.dagger_wrists = DAGGER_WRISTS
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.
