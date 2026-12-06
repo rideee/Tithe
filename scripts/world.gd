@@ -44,6 +44,19 @@ static var camp_area := ForestMap.VILLAGE
 ## The monk greets heroes at the gate; tests switch it off.
 static var greetings := true
 
+## The elder walks up to a hero new to the village and tells them about it
+## (Dialogs "welcome" pages), then goes back to his place. Only this computer
+## sees him walk. The hud says while his talk is open (elder_listened).
+const ELDER_WAIT := 1.5
+const ELDER_STOP := 1.7
+const ELDER_GIVE_UP := 30.0
+var elder_listened := false
+var intro_playing := false
+var _elder := {}
+var _elder_model: CharacterModel
+var _elder_home := Transform3D.IDENTITY
+var _elder_state := ""
+var _elder_time := 0.0
 var _tree_timer := 0.0
 var _local_timer := 0.0
 var _ring_asked := 0.0
@@ -109,6 +122,10 @@ func _build_camp_people() -> void:
 		model.build(look)
 		scenery.block(person.pos, 0.4)
 		interactables.append({"kind": person.kind, "pos": person.pos, "reach": 2.8, "height": 2.3})
+		if person.kind == "elder":
+			_elder = interactables[-1]
+			_elder_model = model
+			_elder_home = model.transform
 	waypoints = map.waypoints()
 	for i in waypoints.size():
 		interactables.append({"kind": "waypoint", "index": i, "pos": waypoints[i].pos, "reach": 2.6, "height": 1.2})
@@ -142,6 +159,7 @@ func local_player() -> Player:
 
 
 func _process(delta: float) -> void:
+	_walk_elder(delta)
 	_local_timer -= delta
 	if _local_timer <= 0.0:
 		_local_timer = LOCAL_CHECK
@@ -206,7 +224,8 @@ func _local_checks() -> void:
 				notice.emit(Lang.t("waypoint.found"))
 	for target: Dictionary in interactables:
 		# The hud marks the greeting as done once the talk really opens.
-		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met"):
+		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met") \
+				and not Save.character.seen.has("elder/met"):
 			greeted.emit(target, "intro")
 	var cave := map.cave_spot
 	_ring_asked -= LOCAL_CHECK
@@ -214,6 +233,74 @@ func _local_checks() -> void:
 			and not Quests.has_item("monks_ring") and _ring_asked <= 0.0:
 		_ring_asked = 3.0
 		Net.send_request("cave_ring", [])
+
+
+## A hero who has met neither the elder nor the monk is new to the village.
+func _elder_welcomes(me: Player) -> bool:
+	return greetings and not intro_playing and not me.downed and in_camp(me.global_position) \
+			and not Save.character.seen.has("elder/met") and not Save.character.seen.has("monk/met")
+
+
+func _walk_elder(delta: float) -> void:
+	if _elder_model == null:
+		return
+	var me := local_player()
+	var goal := _elder_home.origin
+	match _elder_state:
+		"":
+			if me and Save.inventory and _elder_welcomes(me):
+				_elder_time += delta
+				if _elder_time > ELDER_WAIT:
+					_elder_state = "coming"
+					_elder_time = 0.0
+			else:
+				_elder_time = 0.0
+		"coming":
+			_elder_time += delta
+			if me == null or not _elder_welcomes(me) or _elder_time > ELDER_GIVE_UP:
+				_elder_state = "going"
+			else:
+				var hero := me.global_position
+				var away := Vector3(goal.x - hero.x, 0, goal.z - hero.z).normalized()
+				goal = hero + away * ELDER_STOP
+				if Vector2(_elder_model.position.x - goal.x, _elder_model.position.z - goal.z).length() < 0.15:
+					_elder_state = "talking"
+					_elder_time = 0.0
+					greeted.emit(_elder, "welcome")
+		"talking":
+			goal = _elder_model.position
+			_face(_elder_model, me.global_position if me else goal)
+			_elder_time += delta
+			if elder_listened:
+				pass
+			elif Save.character.seen.has("elder/met"):
+				_elder_state = "going"
+			elif me == null or _elder_model.position.distance_to(me.global_position) > ELDER_STOP * 3.0:
+				_elder_state = "coming"
+				_elder_time = 0.0
+			elif _elder_time > 1.0:
+				# Another window was open: he tries again.
+				_elder_time = 0.0
+				greeted.emit(_elder, "welcome")
+		"going":
+			if Vector2(_elder_model.position.x - goal.x, _elder_model.position.z - goal.z).length() < 0.05:
+				_elder_state = ""
+				_elder_model.transform = _elder_home
+				_elder_time = 0.0
+	var step := Vector3(goal.x - _elder_model.position.x, 0, goal.z - _elder_model.position.z)
+	step = step.limit_length(CharacterModel.WALK_SPEED * delta)
+	if step.length() > 0.001:
+		_elder_model.position += step
+		_face(_elder_model, _elder_model.position + step)
+	_elder_model.stroll(step, delta)
+	_elder.pos = _elder_model.position
+
+
+static func _face(model: Node3D, target: Vector3) -> void:
+	var way := Vector3(target.x - model.position.x, 0, target.z - model.position.z)
+	if way.length() > 0.01:
+		# A person model looks along -Z.
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-way.x, -way.z), 0.15)
 
 
 func _reveal(here: Vector3) -> void:

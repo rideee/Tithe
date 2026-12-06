@@ -130,6 +130,7 @@ func _process(_delta: float) -> void:
 	# The session may have ended earlier in this frame.
 	if not Net.active:
 		return
+	world.elder_listened = windows.partner.get("kind", "") == "elder"
 	_fps.visible = Settings.show_fps
 	if Settings.show_fps:
 		_fps.text = "FPS: %d" % Engine.get_frames_per_second()
@@ -165,7 +166,7 @@ func _process(_delta: float) -> void:
 			player.mouse_blocked = false
 		elif not pressed:
 			player.mouse_blocked = windows.owns_mouse() or loot_labels.owns_mouse() or bar.owns_mouse() or minimap.owns_mouse() or chat.owns_mouse() 					or quests.owns_mouse() or tracker.owns_mouse() or effects.owns_mouse() or region_map.owns_mouse()
-		player.input_enabled = not windows.is_typing()
+		player.input_enabled = not windows.is_typing() and not world.intro_playing
 
 
 ## Every moved window and interface element goes back to its default place.

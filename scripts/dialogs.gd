@@ -15,6 +15,16 @@ const TALKS := {
 
 static var PEOPLE := _people()
 
+## Said by the elder himself when he walks up to a hero new to the village
+## (World._walk_elder): who lives here, the stash, portals and where to start.
+const WELCOME := {
+	"welcome": {"text": "dialog.elder.welcome", "options": [{"text": "dialog.elder.welcome_go", "goto": "welcome_order"}]},
+	"welcome_order": {"text": "dialog.elder.welcome_order", "options": [{"text": "dialog.elder.welcome_people_ask", "goto": "welcome_people"}]},
+	"welcome_people": {"text": "dialog.elder.welcome_people", "options": [{"text": "dialog.elder.welcome_stash_ask", "goto": "welcome_stash"}]},
+	"welcome_stash": {"text": "dialog.elder.welcome_stash", "options": [{"text": "dialog.elder.welcome_task_ask", "goto": "welcome_task"}]},
+	"welcome_task": {"text": "dialog.elder.welcome_task", "options": [{"text": "dialog.elder.welcome_bye"}]},
+}
+
 const MONK := {
 	"monk": {
 		# Said by the monk himself the first time a hero comes to the gate.
@@ -65,6 +75,7 @@ static func _people() -> Dictionary:
 		options.append({"text": "dialog.bye"})
 		pages["start"] = {"text": prefix + "hello", "options": options}
 		result[person] = pages
+	result.elder.merge(WELCOME)
 	return result
 
 

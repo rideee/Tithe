@@ -107,6 +107,7 @@ func _ready() -> void:
 		Settings.save())
 	_texts[_gore] = "menu.gore"
 	_form.add_child(_gore)
+	_button(_form, "menu.intro", func() -> void: add_child(IntroScreen.new()))
 	_button(_form, "menu.quit", func() -> void: get_tree().quit())
 
 	_status = Label.new()

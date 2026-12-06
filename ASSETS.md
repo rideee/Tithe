@@ -46,3 +46,5 @@ Modele i tekstury własne (Kimi, Blender 5.3, skrypt `tools/make_forest_chests.p
 Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrzebne, zamienia wav na mono 22 kHz i wycina pojedyncze głosy z nagrania jęków.
 
 Dźwięki upadających przedmiotów (Claude, `tools/make_drop_sounds.py`, pobrane 2026-12-06), CC BY-SA 4.0: `assets/sounds/drop_metal_*` i `drop_jewel_*` to przycięte i przytłumione nagrania CC0 rubberducka, `drop_legendary` to gong i misa z BigSoundBank (obniżone) z syntetycznym niskim uderzeniem, `drop_glass_*` są w całości syntetyczne. Oryginały leżą w `packs/sounds` (poza repozytorium).
+
+Plansze wstępu (Claude, 2026-12-06), CC BY-SA 4.0: `assets/intro/intro_1..5.jpg` to sceny ustawione z modeli samej gry (`tools/make_intro.gd`) i przemalowane filtrem (`tools/paint_intro.py`); licencje użytych modeli jak w ich wpisach wyżej.

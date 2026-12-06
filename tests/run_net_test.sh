@@ -17,6 +17,7 @@ run packs || status=1
 run chests || status=1
 run daggers || status=1
 run village || status=1
+run welcome || status=1
 run host & pids+=($!)
 sleep 1
 run oldversion || status=1

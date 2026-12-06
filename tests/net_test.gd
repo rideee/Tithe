@@ -48,11 +48,12 @@ func _ready() -> void:
 	if role in ["host", "mover", "watcher", "watcher2", "extra", "oldversion", "solo", "skills", "quit_write", "quit_check"]:
 		Scenery.clear_area = TEST_GROUND
 	# The scripted fights happen near the fire, so only its square counts as the safe village.
-	if role not in ["packs", "forest", "village", "chests"]:
+	if role not in ["packs", "forest", "village", "chests", "welcome"]:
 		var fire := Village.campfire()
 		World.camp_area = Rect2(fire.x - 6.0, fire.z - 6.0, 12, 12)
 	# The monk at the gate would start talking in the middle of other tests.
-	World.greetings = role == "village"
+	World.greetings = role in ["village", "welcome"]
+	Main.intro = role == "welcome"
 	Settings.player_name = role
 	Settings.hero = "rogue" if role in ["mover", "combat"] else "warrior"
 	match role:
@@ -99,6 +100,7 @@ func _ready() -> void:
 		"packs": await _packs()
 		"chests": await _chests(args[1] if args.size() > 1 else "")
 		"village": await _village(args[1] if args.size() > 1 else "")
+		"welcome": await _welcome()
 		"village_look": await _village_look(args[1])
 		"smooth": await _smooth()
 		"look": await _look(args[1])
@@ -2407,6 +2409,44 @@ func _village_look(folder: String) -> void:
 		await _wait(0.4)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(folder.path_join("village_look_%s.png" % view[0]))
+
+
+## A new hero: the intro boards first, then the elder walks up to the fire and
+## tells about the village, and the monk no longer has to call at the gate.
+func _welcome() -> void:
+	Net.start_solo()
+	await _wait(0.5)
+	var player := world.local_player()
+	var intro := get_children().filter(func(node: Node) -> bool: return node is IntroScreen)
+	_check(intro.size() == 1 and world.intro_playing, "a new character first sees the intro")
+	_check(not player.input_enabled, "the hero stands still during the intro")
+	await _wait(World.ELDER_WAIT + 1.0)
+	_check(world._elder_state == "", "the elder waits for the intro to end")
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	Input.parse_input_event(escape)
+	await _wait(IntroScreen.FADE + 0.5)
+	_check(not world.intro_playing and Save.character.seen.has("intro") and not is_instance_valid(intro[0]), "Esc skips the intro")
+	_check(player.input_enabled, "the hero moves again after the intro")
+	var waited := 0.0
+	while hud.windows.partner.get("kind", "") != "elder" and waited < 25.0:
+		await _wait(0.25)
+		waited += 0.25
+	_check(hud.windows.partner.get("kind", "") == "elder" and hud.windows._page == "welcome", "the elder walks up and welcomes a new hero")
+	_check(world._elder_model.position.distance_to(player.global_position) < World.ELDER_STOP + 0.5, "the elder stands by the hero")
+	_check(Save.character.seen.has("elder/met"), "the welcome counts as meeting the elder")
+	for page in 6:
+		if hud.windows.partner.is_empty():
+			break
+		hud.windows._choose(Dialogs.options("elder", hud.windows._page)[0])
+		await _wait(0.1)
+	_check(hud.windows.partner.is_empty(), "the welcome ends with the last answer")
+	await _wait(1.0)
+	_check(world._elder_state in ["going", ""], "the elder goes back to his place")
+	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 3)
+	await _wait(0.6)
+	_check(hud.windows.partner.get("kind", "") != "monk", "the monk does not call a hero the elder told about him")
 
 
 ## The village: houses, fence, people with their conversations, and trade.

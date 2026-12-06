@@ -6,6 +6,8 @@ extends Node3D
 const FOLDER := "res://assets/characters/"
 const ANIMATIONS := preload("res://assets/characters/animations.res")
 const RUN_SPEED := 5.5
+## People of the village walk (Walk_Loop) instead of jogging, see stroll().
+const WALK_SPEED := 1.5
 const ROLL_TIME := 0.5
 ## Attack clips and the moment when the blow lands, measured from the files.
 const FAST_ATTACKS := [["Sword_Regular_A", 0.25], ["Sword_Regular_B", 0.27]]
@@ -80,6 +82,7 @@ var _blade_tween: Tween
 var _carried_blades: Array[Node3D] = []
 ## Angle of the one-handed blades to the fists (see CARRY_TURN).
 var _blade_turn := PI / 2
+var _stride := 0.0
 ## Right and left dagger of the rogue.
 var _daggers: Array = []
 var _run := 0.0
@@ -203,6 +206,15 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	_tree["parameters/hold/blend_amount"] = _pose.carry if _pose.two_hands else 0.0
 	var pace := maxf(speed / RUN_SPEED, 0.4) * 1.15
 	_tree["parameters/jog_speed/scale"] = -pace if _backwards else pace
+
+
+## A person of the village walking `moved` metres this frame (the caller
+## turns the model); still, they stand in their idle clip again.
+func stroll(moved: Vector3, delta: float) -> void:
+	var speed := Vector3(moved.x, 0, moved.z).length() / maxf(delta, 0.001)
+	_stride = lerpf(_stride, clampf(speed / WALK_SPEED, 0.0, 1.0), minf(delta * 8.0, 1.0))
+	_tree["parameters/stride/blend_amount"] = _stride
+	_tree["parameters/walk_speed/scale"] = maxf(speed / WALK_SPEED, 0.5)
 
 
 func spin(time: float) -> void:
@@ -650,8 +662,15 @@ func _build_animation_tree(idle: String) -> void:
 	graph.add_node("jog", _clip("Jog_Fwd_Loop"))
 	graph.add_node("jog_speed", AnimationNodeTimeScale.new())
 	graph.connect_node("jog_speed", 0, "jog")
+	# Standing or walking (only people of the village walk, see stroll()).
+	graph.add_node("walk", _clip("Walk_Loop"))
+	graph.add_node("walk_speed", AnimationNodeTimeScale.new())
+	graph.connect_node("walk_speed", 0, "walk")
+	graph.add_node("stride", AnimationNodeBlend2.new())
+	graph.connect_node("stride", 0, "idle")
+	graph.connect_node("stride", 1, "walk_speed")
 	graph.add_node("locomotion", AnimationNodeBlend2.new())
-	graph.connect_node("locomotion", 0, "idle")
+	graph.connect_node("locomotion", 0, "stride")
 	graph.connect_node("locomotion", 1, "jog_speed")
 
 	# Ready pose of two-handed weapons (made by tools/make_poses.gd), laid
