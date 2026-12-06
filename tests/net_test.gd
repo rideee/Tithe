@@ -2414,8 +2414,11 @@ func _village_look(folder: String) -> void:
 ## A new hero: the intro boards first, then the elder walks up to the fire and
 ## tells about the village, and the monk no longer has to call at the gate.
 func _welcome() -> void:
+	# Polish has the recorded voices.
+	Lang.current = "pl"
 	Net.start_solo()
 	await _wait(0.5)
+	_check(Sound.is_speaking(), "the intro board is read aloud")
 	var player := world.local_player()
 	var intro := get_children().filter(func(node: Node) -> bool: return node is IntroScreen)
 	_check(intro.size() == 1 and world.intro_playing, "a new character first sees the intro")
@@ -2436,12 +2439,16 @@ func _welcome() -> void:
 	_check(hud.windows.partner.get("kind", "") == "elder" and hud.windows._page == "welcome", "the elder walks up and welcomes a new hero")
 	_check(world._elder_model.position.distance_to(player.global_position) < World.ELDER_STOP + 0.5, "the elder stands by the hero")
 	_check(Save.character.seen.has("elder/met"), "the welcome counts as meeting the elder")
+	await _wait(0.1)
+	_check(Sound.is_speaking(), "the elder says his welcome aloud")
 	for page in 6:
 		if hud.windows.partner.is_empty():
 			break
 		hud.windows._choose(Dialogs.options("elder", hud.windows._page)[0])
 		await _wait(0.1)
 	_check(hud.windows.partner.is_empty(), "the welcome ends with the last answer")
+	await _wait(0.1)
+	_check(not Sound.is_speaking(), "the voice stops when the talk ends")
 	await _wait(1.0)
 	_check(world._elder_state in ["going", ""], "the elder goes back to his place")
 	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 3)

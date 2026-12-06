@@ -108,6 +108,10 @@ func _next() -> void:
 	_time = 0.0
 	var text := Lang.t("intro.%d" % (_board + 1))
 	_length = maxf(MIN_TIME, BASE_TIME + text.length() * READ_TIME)
+	# Read aloud in Polish: the board stays until the voice is done.
+	var spoken := Sound.say("intro.%d" % (_board + 1))
+	if spoken > 0.0:
+		_length = maxf(_length, spoken + 1.5)
 	var picture := _pictures[_board % 2]
 	picture.texture = load("res://assets/intro/intro_%d.jpg" % (_board + 1))
 	picture.modulate.a = 0.0
@@ -121,6 +125,7 @@ func _end() -> void:
 		return
 	_ending = true
 	_time = 0.0
+	Sound.stop_voice()
 
 
 func _process(delta: float) -> void:

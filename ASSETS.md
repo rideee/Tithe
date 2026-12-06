@@ -48,3 +48,5 @@ Dźwięki i muzykę pobrano 2026-12-05. `tools/prepare_sounds.py` wybiera potrze
 Dźwięki upadających przedmiotów (Claude, `tools/make_drop_sounds.py`, pobrane 2026-12-06), CC BY-SA 4.0: `assets/sounds/drop_metal_*` i `drop_jewel_*` to przycięte i przytłumione nagrania CC0 rubberducka, `drop_legendary` to gong i misa z BigSoundBank (obniżone) z syntetycznym niskim uderzeniem, `drop_glass_*` są w całości syntetyczne. Oryginały leżą w `packs/sounds` (poza repozytorium).
 
 Plansze wstępu (Claude, 2026-12-06), CC BY-SA 4.0: `assets/intro/intro_1..5.jpg` to sceny ustawione z modeli samej gry (`tools/make_intro.gd`) i przemalowane filtrem (`tools/paint_intro.py`); licencje użytych modeli jak w ich wpisach wyżej.
+
+Głosy postaci po polsku (Claude, `tools/make_voices.py`, 2026-12-06), CC BY-SA 4.0: `assets/voices/pl/*.wav` wygenerowane programem Piper (OHF-Voice/piper1-gpl, GPL-3.0, użyty tylko jako narzędzie) z głosami `pl_PL-darkman-medium` i `pl_PL-gosia-medium` z rhasspy/piper-voices (zbiory danych na licencji CC0). Modele głosów i program leżą w `packs/` (poza repozytorium).

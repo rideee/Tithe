@@ -8,6 +8,7 @@ extends Node
 const FOLDER := "res://assets/sounds"
 const BUSES := ["Effects", "Ambience", "Interface", "Music"]
 const MUSIC_FOLDER := "res://assets/music"
+const VOICES_FOLDER := "res://assets/voices"
 ## The tracks play one after another in this order (the author's choice).
 const PLAYLIST := ["exploration.mp3", "dark_forest.mp3"]
 const MUSIC_VOLUME := -10.0
@@ -25,6 +26,8 @@ var _playing: Dictionary = {}
 var _listener: AudioListener3D
 var _tracks: Array[AudioStream] = []
 var _music: AudioStreamPlayer
+## The line being said now (`say`).
+var _voice: AudioStreamPlayer
 var _music_on := false
 var _track_index := -1
 var _music_tween: Tween
@@ -230,3 +233,32 @@ func _fade_music(volume_db: float) -> Tween:
 func stop_listening() -> void:
 	if is_instance_valid(_listener):
 		_listener.queue_free()
+
+
+## Says a text aloud when it was recorded for the current language
+## (assets/voices/<language>/<key>.wav, made by tools/make_voices.py), cutting
+## off whatever was said before. Returns how long it speaks, 0 when silent.
+func say(key: String) -> float:
+	stop_voice()
+	if Lang.hero_is_female() and Lang.has(key + ".f"):
+		key += ".f"
+	var path := "%s/%s/%s.wav" % [VOICES_FOLDER, Lang.current, key]
+	if not ResourceLoader.exists(path):
+		return 0.0
+	_voice = AudioStreamPlayer.new()
+	_voice.stream = load(path)
+	_voice.bus = "Effects"
+	add_child(_voice)
+	_voice.finished.connect(_voice.queue_free)
+	_voice.play()
+	return _voice.stream.get_length()
+
+
+func stop_voice() -> void:
+	if is_instance_valid(_voice):
+		_voice.queue_free()
+	_voice = null
+
+
+func is_speaking() -> bool:
+	return is_instance_valid(_voice) and _voice.playing

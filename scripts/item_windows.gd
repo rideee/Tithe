@@ -134,6 +134,8 @@ var _capturing: Array = []
 var _capture_pause := 0.0
 var _page := "start"
 var _page_values: Dictionary = {}
+## "person/page" said aloud last, so each page is said once when it opens.
+var _voiced := ""
 var _dragged := ""
 var _drag_offset := Vector2.ZERO
 var _message := ""
@@ -577,6 +579,13 @@ func _process(delta: float) -> void:
 	var player := world.local_player()
 	if not partner.is_empty() and (player == null or player.downed or player.global_position.distance_to(partner.pos) > _dialog_reach):
 		partner = {}
+	var voiced := "" if partner.is_empty() else "%s/%s" % [partner.kind, _page]
+	if voiced != _voiced:
+		_voiced = voiced
+		if voiced.is_empty():
+			Sound.stop_voice()
+		else:
+			Sound.say(Dialogs.PEOPLE[partner.kind][_page].text)
 	if not shop.is_empty() and (player == null or player.downed or player.global_position.distance_to(_shop_pos) > DIALOG_REACH):
 		close()
 	if not _dragged.is_empty():
