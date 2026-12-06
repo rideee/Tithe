@@ -82,7 +82,7 @@ Scenes are mostly built in code; `scenes/main.tscn` only starts `main.gd`.
 | `character_model.gd`, `pose_modifier.gd`, `weapon_grip.gd` | Modular person, pose corrections (cyclone arms, aiming, block). Prefer animation clips and Godot's IK modifiers over code poses. Two-handed weapons: `WeaponGrip` places the weapon in the fist from the measured shape of the hand (haft along the knuckles, edge where the knuckles face); the left hand reaches its place by `TwoBoneIK3D` + `CopyTransformModifier3D` (`_add_grip`), whose targets `PoseModifier` moves; it lets go where the haft swings out of reach (`LET_GO`). Their arms use `TwoHand_*` clips (ready pose in the `hold` node, two-handed attacks) baked by `tools/make_poses.gd`. One-handed blades only change their angle in the fist (`CARRY_TURN`) and turn edge first (`EDGE_TURN`). Unused clips of the Quaternius packs are listed in `tools/prepare_assets.gd` sources |
 | `interpolator.gd`, `step_smoother.gd`, `game_camera.gd` | Smooth movement and camera |
 | `tools/prepare_sounds.py`, `tools/ogg_to_wav.gd` | Picks and shrinks sounds from the unpacked sound packs (list inside); ogg recordings to cut are decoded first |
-| `tools/prepare_assets.gd`, `tools/make_poses.gd` | Prepares assets from unpacked packs; bakes own poses and clips (run after it) |
+| `tools/prepare_assets.gd`, `tools/make_poses.gd` | Prepares assets from unpacked packs; bakes own poses and clips (run after it). The original pack zips (Quaternius kits, both Universal Animation Libraries, base characters, outfits) lie in `packs/`, ignored by git and Godot |
 
 Rules of the code:
 

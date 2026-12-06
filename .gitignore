@@ -10,3 +10,6 @@ __pycache__/
 
 # Local portable Blender (not a project asset)
 /tools/blender/
+
+# Original asset packs (zips), kept locally for tools/prepare_assets.gd; not shared
+/packs/
