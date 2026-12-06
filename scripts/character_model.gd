@@ -40,6 +40,9 @@ const DAGGER_SPREAD := 0.7
 ## leads a cut: the axe head faces the way the knuckles do.
 const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
 const DAGGER_EDGE_TURN := PI / 2
+## Own dagger models that need a further turn: the inner curve of the Plague
+## Sisters (the glowing string) faces up, the back of the blade down.
+const UNIQUE_DAGGER_TURN := {"plague_sisters": PI}
 const SHIELD_ROTATION := Vector3(0, PI, 0)
 ## Helmet position on the head bone: male, female (whose eyes sit higher).
 const CAP_OFFSETS: Array[Vector3] = [Vector3(0, 0.126, 0.012), Vector3(0, 0.15, 0.008)]
@@ -485,10 +488,10 @@ func _add_weapons(weapon: String) -> void:
 	match weapon:
 		"daggers":
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
-			_carry_daggers()
+			_carry_daggers("")
 		"daggers_bow":
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
-			_carry_daggers()
+			_carry_daggers("")
 			_ranged_weapon = _hold("hand_l", "bow")
 			_ranged_weapon.hide()
 		"none":
@@ -524,7 +527,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			_turn_edge(_melee_weapons[0], model[0])
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3, unique))
-			_carry_daggers()
+			_carry_daggers(unique)
 	if look.has("offhand_model"):
 		var model: Array = look.offhand_model
 		var in_hand: bool = model[0] != "shield"
@@ -546,12 +549,12 @@ func _add_worn_weapons(look: Dictionary) -> void:
 
 ## Daggers, plain and legendary, are turned round the blade so that seen from
 ## above they show their edge, not the flat; while carried they tilt outwards.
-func _carry_daggers() -> void:
+func _carry_daggers(unique: String) -> void:
 	_daggers = _melee_weapons.duplicate()
 	for dagger in _daggers:
 		for part in dagger.get_children():
 			if part is Node3D:
-				part.rotate_y(DAGGER_EDGE_TURN)
+				part.rotate_y(DAGGER_EDGE_TURN + UNIQUE_DAGGER_TURN.get(unique, 0.0))
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.

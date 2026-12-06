@@ -762,6 +762,12 @@ func _daggers(folder: String) -> void:
 					await _wait(0.1)
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_hand_%s_%d_%s.png" % ["plain" if rogue == model else "legend", side, view[0]]))
+		# The legendary rogue from the side, as the game camera sees her.
+		for view: Array in [["left", Vector3(-2.6, 1.6, -1.6)], ["right", Vector3(2.6, 1.6, -1.6)]]:
+			camera.look_at_from_position(legendary.global_position + view[1], legendary.global_position + Vector3(0, 0.95, 0))
+			await _wait(0.1)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_legend_%s.png" % view[0]))
 		camera.fov = 30.0
 		camera.look_at_from_position(Vector3(-0.7, 6.0, -1.0), Vector3(-0.7, 0.9, 0), Vector3.FORWARD)
 	# Running: the tips lean outwards from the body, so a longer blade would
