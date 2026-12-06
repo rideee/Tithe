@@ -103,6 +103,7 @@ func _ready() -> void:
 		"models": await _models(args[1])
 		"beasts": await _beasts(args[1])
 		"legend_look": await _legend_look(args[1])
+		"daggers": await _daggers(args[1] if args.size() > 1 else "")
 		"crowd": await _crowd(args[1])
 		"details": await _details(args[1])
 		"shimmer": await _shimmer(args[1])
@@ -705,6 +706,77 @@ func _neck(folder: String) -> void:
 		camera.look_at(Vector3(0, 1.5, 0))
 		await _wait(0.4)
 		get_viewport().get_texture().get_image().save_png(folder.path_join("n_%s.png" % view[0]))
+
+
+## The rogue's daggers seen from above: the edge, not the flat, faces up, and
+## while running the tips lean a little away from the body, never into it.
+func _daggers(folder: String) -> void:
+	menu.hide()
+	var stage := Node3D.new()
+	add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-60, 205, 0)
+	stage.add_child(sun)
+	var camera := Camera3D.new()
+	camera.fov = 30.0
+	stage.add_child(camera)
+	camera.look_at_from_position(Vector3(-0.7, 6.0, -1.0), Vector3(-0.7, 0.9, 0), Vector3.FORWARD)
+	camera.make_current()
+	# Kimi's curved legendary daggers, which have their own model, stand beside.
+	var legendary := CharacterModel.new()
+	legendary.position = Vector3(-1.4, 0, 0)
+	stage.add_child(legendary)
+	var gear := Items.starting_equipment("rogue")
+	gear.weapon = Items.create_unique("plague_sisters", 5)
+	legendary.build(Items.look("rogue", gear))
+	var model := CharacterModel.new()
+	stage.add_child(model)
+	model.build(Items.look("rogue", Items.starting_equipment("rogue")))
+	var rogues: Array[CharacterModel] = [model, legendary]
+	for frame in 40:
+		for rogue in rogues:
+			rogue.animate(Vector3.ZERO, get_process_delta_time(), false)
+		await get_tree().process_frame
+	for rogue in rogues:
+		_check(rogue._melee_weapons.size() == 2, "a rogue holds two daggers")
+		for blade: Node3D in rogue._melee_weapons:
+			var flat := _blade_flat(blade)
+			print("standing: blade %s, flat %s" % [blade.global_basis.y.normalized(), flat])
+			_check(absf(flat.y) < 0.5, "seen from above a standing dagger shows its edge, not its flat (%.2f)" % flat.y)
+	if not folder.is_empty():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_stand.png"))
+	# Running: the tips lean outwards from the body, so a longer blade would
+	# never reach the head.
+	var inward := [[], []]
+	for frame in 150:
+		var delta := get_process_delta_time()
+		for rogue in rogues:
+			rogue.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
+		await get_tree().process_frame
+		if frame > 30:
+			for side in 2:
+				var blade: Node3D = model._melee_weapons[side]
+				var to_body := model.global_position - blade.global_position
+				to_body.y = 0.0
+				var along := blade.global_basis.y.normalized()
+				along.y = 0.0
+				inward[side].append(along.dot(to_body.normalized()))
+		if frame == 100 and not folder.is_empty():
+			get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_run.png"))
+	for side in 2:
+		print("running dagger %d leans towards the body by %.2f..%.2f" % [side, inward[side].min(), inward[side].max()])
+		_check(inward[side].max() < 0.1, "a running dagger's tip never turns into the body (%.2f)" % inward[side].max())
+	stage.queue_free()
+
+
+## Normal of a blade's flat side: the thinnest direction of its mesh.
+func _blade_flat(blade: Node3D) -> Vector3:
+	for mesh: MeshInstance3D in blade.find_children("*", "MeshInstance3D", true, false):
+		var size := mesh.get_aabb().size
+		var thin := 0 if size.x <= size.y and size.x <= size.z else (1 if size.y <= size.z else 2)
+		return mesh.global_basis[thin].normalized()
+	return Vector3.ZERO
 
 
 ## Running in eight directions while looking at the camera, without and with an attack.
