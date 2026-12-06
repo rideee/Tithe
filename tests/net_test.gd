@@ -740,34 +740,61 @@ func _daggers(folder: String) -> void:
 	for rogue in rogues:
 		_check(rogue._melee_weapons.size() == 2, "a rogue holds two daggers")
 		for blade: Node3D in rogue._melee_weapons:
-			var flat := _blade_flat(blade)
-			print("standing: blade %s, flat %s" % [blade.global_basis.y.normalized(), flat])
-			_check(absf(flat.y) < 0.5, "seen from above a standing dagger shows its edge, not its flat (%.2f)" % flat.y)
+			# Kimi's curved blades are wide across their curve, so only the
+			# straight plain daggers are measured; their own models turn the same way.
+			if rogue == model:
+				var flat := _blade_flat(blade)
+				_check(absf(flat.y) < 0.5, "seen from above a standing dagger shows its edge, not its flat (%.2f)" % flat.y)
+			_check(not _dagger_claw(blade), "a standing dagger leaves the fist on the thumb side, not along the fingers")
+			# Standing, the dagger sits in the fist as held: no sideways tilt.
+			_check(blade.quaternion.is_equal_approx(Quaternion(Vector3.RIGHT, PI / 2)), "a standing dagger is not tilted sideways")
 	if not folder.is_empty():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_stand.png"))
+		# Close to the fists, to see that the handle sits in the hand.
+		camera.fov = 20.0
+		for rogue in rogues:
+			for side in 2:
+				var hand: Node3D = rogue._melee_weapons[side].get_parent()
+				var at := hand.global_position
+				for view: Array in [["front", Vector3(0, 0.15, -0.9)], ["out", Vector3(0.9 if side == 1 else -0.9, 0.15, -0.2)]]:
+					camera.look_at_from_position(at + view[1], at)
+					await _wait(0.1)
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_hand_%s_%d_%s.png" % ["plain" if rogue == model else "legend", side, view[0]]))
+		camera.fov = 30.0
+		camera.look_at_from_position(Vector3(-0.7, 6.0, -1.0), Vector3(-0.7, 0.9, 0), Vector3.FORWARD)
 	# Running: the tips lean outwards from the body, so a longer blade would
 	# never reach the head.
-	var inward := [[], []]
+	var inward := [[], [], [], []]
 	for frame in 150:
 		var delta := get_process_delta_time()
 		for rogue in rogues:
 			rogue.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
 		await get_tree().process_frame
 		if frame > 30:
-			for side in 2:
-				var blade: Node3D = model._melee_weapons[side]
-				var to_body := model.global_position - blade.global_position
+			for side in 4:
+				var rogue: CharacterModel = rogues[side / 2]
+				var blade: Node3D = rogue._melee_weapons[side % 2]
+				if frame == 60:
+					_check(not _dagger_claw(blade), "a running dagger leaves the fist on the thumb side, not along the fingers")
+				var to_body := rogue.global_position - blade.global_position
 				to_body.y = 0.0
 				var along := blade.global_basis.y.normalized()
 				along.y = 0.0
 				inward[side].append(along.dot(to_body.normalized()))
 		if frame == 100 and not folder.is_empty():
 			get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_run.png"))
-	for side in 2:
+	for side in 4:
 		print("running dagger %d leans towards the body by %.2f..%.2f" % [side, inward[side].min(), inward[side].max()])
 		_check(inward[side].max() < 0.1, "a running dagger's tip never turns into the body (%.2f)" % inward[side].max())
 	stage.queue_free()
+
+
+## A blade leaving the hand along the fingers looks like a claw.
+func _dagger_claw(blade: Node3D) -> bool:
+	var hand: Basis = blade.get_parent().global_basis.orthonormalized()
+	return absf(blade.global_basis.y.normalized().dot(hand.y)) > 0.5
 
 
 ## Normal of a blade's flat side: the thinnest direction of its mesh.

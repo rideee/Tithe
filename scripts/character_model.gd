@@ -33,9 +33,9 @@ const BLADE_LEAN := 0.45
 ## One-handed swords and axes: angle of the blade in the fist while carried
 ## (standing, running); attacks use the angle of the animations (PI / 2).
 const CARRY_TURN := 0.8
-## Daggers lean further towards the fingers, so that running arms do not swing
-## their tips into the body.
-const DAGGER_CARRY_TURN := 0.45
+## Daggers keep their grip, but while running they tilt sideways, round the
+## fingers, so that the swinging arms do not turn their tips into the body.
+const DAGGER_SPREAD := 0.7
 ## Swords and axes turn round their own axis so the edge, not the flat,
 ## leads a cut: the axe head faces the way the knuckles do.
 const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
@@ -67,6 +67,8 @@ var _aim_tween: Tween
 var _blade_tween: Tween
 ## One-handed swords and axes, which change their angle in the fist.
 var _carried_blades: Array[Node3D] = []
+## Right and left dagger of the rogue.
+var _daggers: Array = []
 var _run := 0.0
 var _legs_yaw := 0.0
 var _rolling := 0.0
@@ -162,8 +164,12 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 	if not _carried_blades.is_empty() and not (_blade_tween and _blade_tween.is_running()):
 		var turn := lerpf(PI / 2, CARRY_TURN, _pose.carry)
 		for weapon in _carried_blades:
-			weapon.rotation.x = lerpf(PI / 2, weapon.get_meta("carry_turn", CARRY_TURN), _pose.carry)
+			weapon.rotation.x = turn
 		_pose.weapon_turn = turn
+	if not _daggers.is_empty() and not (_blade_tween and _blade_tween.is_running()):
+		for side in _daggers.size():
+			var spread := DAGGER_SPREAD * _pose.carry * _run * (1.0 if side == 0 else -1.0)
+			_daggers[side].quaternion = Quaternion(Vector3.UP, spread) * Quaternion(Vector3.RIGHT, PI / 2)
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
 	_pose.grounded = _rolling <= 0.0
@@ -475,13 +481,14 @@ static func dress(instance: MeshInstance3D, tint: Color) -> void:
 
 func _add_weapons(weapon: String) -> void:
 	_carried_blades = []
+	_daggers = []
 	match weapon:
 		"daggers":
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
-			_carry_daggers("")
+			_carry_daggers()
 		"daggers_bow":
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
-			_carry_daggers("")
+			_carry_daggers()
 			_ranged_weapon = _hold("hand_l", "bow")
 			_ranged_weapon.hide()
 		"none":
@@ -499,6 +506,7 @@ func _add_weapons(weapon: String) -> void:
 func _add_worn_weapons(look: Dictionary) -> void:
 	_pose.dual = false
 	_carried_blades = []
+	_daggers = []
 	_pose.weapon_turn = PI / 2
 	if look.has("weapon_model"):
 		var model: Array = look.weapon_model
@@ -516,7 +524,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			_turn_edge(_melee_weapons[0], model[0])
 		if model[0] == "dagger":
 			_melee_weapons.append(_hold("hand_l", model[0], model[1], model[2], model.size() > 3, unique))
-			_carry_daggers(unique)
+			_carry_daggers()
 	if look.has("offhand_model"):
 		var model: Array = look.offhand_model
 		var in_hand: bool = model[0] != "shield"
@@ -536,16 +544,14 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			offhand.rotation = SHIELD_ROTATION
 
 
-## Daggers seen from above show their edge, not the flat (Kimi's own dagger
-## models are made that way already), and while carried lean towards the fingers.
-func _carry_daggers(unique: String) -> void:
-	for dagger in _melee_weapons:
-		if not WeaponMesh.UNIQUE_MODELS.has(unique):
-			for part in dagger.get_children():
-				if part is Node3D:
-					part.rotate_y(DAGGER_EDGE_TURN)
-		dagger.set_meta("carry_turn", DAGGER_CARRY_TURN)
-		_carried_blades.append(dagger)
+## Daggers, plain and legendary, are turned round the blade so that seen from
+## above they show their edge, not the flat; while carried they tilt outwards.
+func _carry_daggers() -> void:
+	_daggers = _melee_weapons.duplicate()
+	for dagger in _daggers:
+		for part in dagger.get_children():
+			if part is Node3D:
+				part.rotate_y(DAGGER_EDGE_TURN)
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.
