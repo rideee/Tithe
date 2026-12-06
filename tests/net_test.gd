@@ -1415,11 +1415,38 @@ func _legend(folder: String) -> void:
 	await _wait(0.6)
 	var player := world.local_player()
 	player.global_position = Vector3(0, 0.1, 10)
-	world.combat._use_dev_tool("legendary")
+	# The testing tools list the legendary items one by one: "Name [Kind]",
+	# filtered by name and kind, in pages; a click drops just that one.
+	var windows := hud.windows
+	windows.toggle_dev()
+	await _wait(0.2)
+	await _click(windows._dev_rect(DevTools.ACTIONS.find("legendary")).get_center(), MOUSE_BUTTON_LEFT)
+	_check(windows.legends_open and world.loot.visible_items.is_empty(), "the legendary tool opens a list instead of dropping everything")
+	_check(DevTools.legendary_label("tithe_taker") == "%s [%s]" % [Lang.t("unique.tithe_taker"), Lang.t("dev.type.weapon")]
+			and DevTools.item_type("wooden_shield") == "armor" and DevTools.item_type("long_bow") == "weapon"
+			and DevTools.item_type("silver_ring") == "jewelry" and DevTools.item_type("@potion") == "consumable", "kinds have readable names next to the item")
+	var kinds: Array = windows._legend_kinds()
+	await _click(windows._legend_kind_rect(kinds.find("armor"), kinds.size()).get_center(), MOUSE_BUTTON_LEFT)
+	_check(windows._legend_shown().size() > 0 and windows._legend_shown().all(func(unique: String) -> bool: return DevTools.item_type(Items.UNIQUES[unique].base) == "armor"),
+			"the kind filter shows only armour")
+	windows._legend_filter.text = Lang.t("unique.martyrs_shield").substr(2, 5).to_upper()
+	_check(windows._legend_shown() == ["martyrs_shield"], "the name filter finds an item by part of its name, any case")
+	windows._legend_filter.text = ""
+	await _click(windows._legend_kind_rect(0, kinds.size()).get_center(), MOUSE_BUTTON_LEFT)
+	_check(windows._legend_shown().size() == Items.UNIQUES.size() and windows._legend_pages() == ceili(Items.UNIQUES.size() / float(ItemWindows.LEGEND_ROWS)), "all items in pages")
+	await _wait(0.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("l_picker.png"))
+	var first: String = windows._legend_shown()[0]
+	await _click(windows._legend_row(0).get_center(), MOUSE_BUTTON_LEFT)
+	await _wait(0.5)
+	_check(world.loot.visible_items.size() == 1 and world.loot.visible_items.values()[0].item.unique == first, "a click drops just that item")
+	var usable := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", "rogue") == "rogue" and key != first)
+	for unique: String in usable:
+		windows.pick_legendary(unique)
+	windows.close_all()
 	await _wait(1.5)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("l_ground.png"))
-	var usable := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", "rogue") == "rogue")
-	_check(world.loot.visible_items.size() == usable.size(), "rogue gets all %d legendary items she can use (%d)" % [usable.size(), world.loot.visible_items.size()])
+	_check(world.loot.visible_items.size() == usable.size() + 1, "every chosen item is dropped (%d)" % world.loot.visible_items.size())
 	var bow := Items.create_unique("poachers_pride", 4)
 	Save.inventory.bag.clear()
 	Save.inventory.add(bow)

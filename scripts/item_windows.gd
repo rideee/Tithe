@@ -55,6 +55,10 @@ const DEV_SLIDER_ROW := 34
 const DEV_WIDTH := 540.0
 const DEV_BUTTON := Vector2(160, 28)
 const DEV_GROUP_TITLE := 24.0
+## List of legendary items of the testing tools: rows per page and the window.
+const LEGEND_ROWS := 10
+const LEGEND_ROW := 30.0
+const LEGEND_SIZE := Vector2(460, 196 + LEGEND_ROWS * LEGEND_ROW)
 const SLIDER_FIELDS := {"sensitivity": "mouse_sensitivity"}
 const PERCENT_SLIDERS := ["shoulder_aim", "center_aim", "render_scale", "minimap_opacity", "minimap_dim", "map_opacity",
 		"volume_master", "volume_effects", "volume_ambience", "volume_interface", "volume_music"]
@@ -91,6 +95,8 @@ var submenu := ""
 var keys_open := false
 var skills_open := false
 var dev_open := false
+## List of legendary items opened from the testing tools.
+var legends_open := false
 var chat: Chat
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
@@ -100,6 +106,10 @@ var _search: LineEdit
 var _resolution_pick: OptionButton
 var _resolutions: Array[Vector2i] = []
 var _fps_field: LineEdit
+## Filter of the legendary list: typed name, chosen kind ("" for all), page.
+var _legend_filter: LineEdit
+var _legend_type := ""
+var _legend_page := 0
 ## Typed multipliers of the testing tools, one per slider.
 var _dev_fields: Dictionary = {}
 ## Slider being dragged: [window, option], [] for none.
@@ -117,7 +127,7 @@ var _scroll := 0
 ## Filtered and sorted view of the stash.
 var _shown: Array = []
 ## Back to front.
-var _order: Array[String] = ["sheet", "stash", "shop", "inventory", "dialog", "options", "settings", "camera", "display", "map", "sound", "keys", "skills", "dev"]
+var _order: Array[String] = ["sheet", "stash", "shop", "inventory", "dialog", "options", "settings", "camera", "display", "map", "sound", "keys", "skills", "dev", "legends"]
 ## Binding that waits for a key: [action, index], [] for none.
 var _capturing: Array = []
 ## The pressed key must not act in the game right after it was bound.
@@ -154,6 +164,12 @@ func _build_display_controls() -> void:
 	_fps_field.text_submitted.connect(func(_text: String) -> void: _fps_field.release_focus())
 	_fps_field.hide()
 	add_child(_fps_field)
+	_legend_filter = LineEdit.new()
+	_legend_filter.placeholder_text = Lang.t("dev.legend_filter")
+	_legend_filter.text_changed.connect(func(_text: String) -> void: _legend_page = 0)
+	_legend_filter.text_submitted.connect(func(_text: String) -> void: _legend_filter.release_focus())
+	_legend_filter.hide()
+	add_child(_legend_filter)
 
 
 func _pick_resolution(index: int) -> void:
@@ -325,7 +341,7 @@ func menu_open() -> bool:
 
 
 func is_typing() -> bool:
-	return _search.has_focus() or _page_name.has_focus() or _fps_field.has_focus() or _dev_fields.values().any(func(field: LineEdit) -> bool: return field.has_focus()) or (chat != null and chat.is_typing()) or not _capturing.is_empty() or _capture_pause > 0.0
+	return _search.has_focus() or _page_name.has_focus() or _fps_field.has_focus() or _legend_filter.has_focus() or _dev_fields.values().any(func(field: LineEdit) -> bool: return field.has_focus()) or (chat != null and chat.is_typing()) or not _capturing.is_empty() or _capture_pause > 0.0
 
 
 ## True when a click belongs to the windows and not to the game world.
@@ -348,7 +364,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "shop": not shop.is_empty(), "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open,
+	return {"inventory": inventory_open, "stash": stash_open, "shop": not shop.is_empty(), "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open, "legends": legends_open,
 			"camera": submenu == "camera", "display": submenu == "display", "map": submenu == "map", "sound": submenu == "sound"}[window]
 
 
@@ -445,6 +461,7 @@ func close_all() -> void:
 	keys_open = false
 	skills_open = false
 	dev_open = false
+	legends_open = false
 	_capturing = []
 	partner = {}
 	close()
@@ -501,7 +518,10 @@ func _close_window(window: String) -> void:
 		"settings": settings_open = false
 		"camera", "display", "map", "sound": submenu = ""
 		"skills": skills_open = false
-		"dev": dev_open = false
+		"dev":
+			dev_open = false
+			legends_open = false
+		"legends": legends_open = false
 		"keys":
 			keys_open = false
 			_capturing = []
@@ -583,6 +603,7 @@ func _process(delta: float) -> void:
 		_stash_controls.visible = not _covered("stash", Rect2(_stash_controls.position, _stash_controls.size))
 	_place_display_controls()
 	_place_dev_fields()
+	_place_legend_filter()
 	queue_redraw()
 
 
@@ -608,6 +629,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	_search.release_focus()
 	_page_name.release_focus()
 	_fps_field.release_focus()
+	_legend_filter.release_focus()
 	var mouse := button.position
 	var window := _window_at(mouse)
 	if not window.is_empty():
@@ -646,8 +668,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			if button.button_index == MOUSE_BUTTON_LEFT and _dev_rect(i).has_point(mouse):
 				if DevTools.ACTIONS[i] in DevTools.HOST_ONLY and not Net.is_host():
 					show_message(Lang.t("dev.host_only"))
+				elif DevTools.ACTIONS[i] == "legendary":
+					# One item at a time, chosen from a list.
+					legends_open = not legends_open
+					if legends_open:
+						_raise("legends")
 				else:
 					DevTools.run(DevTools.ACTIONS[i], world)
+	elif window == "legends":
+		_click_legends(mouse, button.button_index)
 	elif window == "sheet" and button.button_index == MOUSE_BUTTON_LEFT:
 		if _reset_stats_rect().has_point(mouse) and not Save.character.build.stats.is_empty():
 			Save.reset_stats()
@@ -1263,6 +1292,7 @@ func _rect(window: String) -> Rect2:
 		"keys": return _keys_rect()
 		"skills": return _skills_rect()
 		"dev": return _dev_area()
+		"legends": return _legends_rect()
 	return _sheet_rect()
 
 
@@ -1324,6 +1354,7 @@ func _draw() -> void:
 			"keys": _draw_keys(pointer)
 			"skills": _draw_skills(pointer)
 			"dev": _draw_dev(pointer)
+			"legends": _draw_legends(pointer)
 		_draw_close(_rect(window), pointer)
 		if not found.is_empty():
 			hovered = found
@@ -1819,3 +1850,141 @@ func _panel(area: Rect2, title: String) -> void:
 
 func _text(pos: Vector2, text: String, color: Color, font_size: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	UiStyle.draw_text(self, pos, text, color, font_size, align == HORIZONTAL_ALIGNMENT_CENTER)
+
+
+# --- Legendary items of the testing tools ------------------------------------------
+
+## Left of the testing tools by default.
+func _legends_rect() -> Rect2:
+	var dev := _dev_area()
+	return _placed("legends", LEGEND_SIZE, Vector2(dev.position.x - LEGEND_SIZE.x - 12, dev.position.y))
+
+
+func _legend_filter_rect() -> Rect2:
+	var area := _legends_rect()
+	return Rect2(area.position.x + PAD, area.position.y + 54, area.size.x - PAD * 2, 32)
+
+
+## Filter buttons: "all" first, then every kind that some legendary item has.
+func _legend_kinds() -> Array[String]:
+	var kinds: Array[String] = [""]
+	for kind: String in DevTools.ITEM_TYPES:
+		if not DevTools.legendary_list("", kind).is_empty():
+			kinds.append(kind)
+	return kinds
+
+
+func _legend_kind_rect(index: int, count: int) -> Rect2:
+	var area := _legends_rect()
+	var width := (area.size.x - PAD * 2 - (count - 1) * 6) / count
+	return Rect2(area.position.x + PAD + index * (width + 6), area.position.y + 94, width, 28)
+
+
+func _legend_row(index: int) -> Rect2:
+	var area := _legends_rect()
+	return Rect2(area.position.x + PAD, area.position.y + 132 + index * LEGEND_ROW, area.size.x - PAD * 2, LEGEND_ROW - 3)
+
+
+func _legend_arrow(next: bool) -> Rect2:
+	var area := _legends_rect()
+	var y := area.position.y + 136 + LEGEND_ROWS * LEGEND_ROW
+	return Rect2(area.get_center().x + (40 if next else -72), y, 32, 28)
+
+
+func _legend_shown() -> Array[String]:
+	return DevTools.legendary_list(_legend_filter.text, _legend_type)
+
+
+func _legend_pages() -> int:
+	return maxi(1, ceili(_legend_shown().size() / float(LEGEND_ROWS)))
+
+
+func _place_legend_filter() -> void:
+	var place := _legend_filter_rect()
+	_legend_filter.visible = legends_open and not _covered("legends", place)
+	if not _legend_filter.visible:
+		if _legend_filter.has_focus():
+			_legend_filter.release_focus()
+		return
+	_legend_filter.position = place.position
+	_legend_filter.size = place.size
+
+
+func _click_legends(mouse: Vector2, button: MouseButton) -> void:
+	_legend_page = clampi(_legend_page, 0, _legend_pages() - 1)
+	if button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_legend_page = clampi(_legend_page + (1 if button == MOUSE_BUTTON_WHEEL_DOWN else -1), 0, _legend_pages() - 1)
+		return
+	if button != MOUSE_BUTTON_LEFT:
+		return
+	var kinds := _legend_kinds()
+	for i in kinds.size():
+		if _legend_kind_rect(i, kinds.size()).has_point(mouse):
+			_legend_type = kinds[i]
+			_legend_page = 0
+			Sound.play("ui_click", -4.0)
+			return
+	for next: bool in [false, true]:
+		if _legend_arrow(next).has_point(mouse):
+			_legend_page = clampi(_legend_page + (1 if next else -1), 0, _legend_pages() - 1)
+			Sound.play("ui_click", -4.0)
+			return
+	var shown := _legend_shown()
+	for i in LEGEND_ROWS:
+		var index := _legend_page * LEGEND_ROWS + i
+		if index < shown.size() and _legend_row(i).has_point(mouse):
+			pick_legendary(shown[index])
+			return
+
+
+## Drops one chosen legendary item next to the hero (host only).
+func pick_legendary(unique: String) -> void:
+	if not Net.is_host():
+		show_message(Lang.t("dev.host_only"))
+		return
+	Sound.play("ui_click", -4.0)
+	Net.send_request("dev", ["legendary", unique])
+	show_message(Lang.t("dev.legend_dropped").format({"name": Lang.t("unique." + unique)}))
+
+
+func _draw_legends(mouse: Vector2) -> void:
+	var area := _legends_rect()
+	_panel(area, Lang.t("dev.legend_title"))
+	var kinds := _legend_kinds()
+	for i in kinds.size():
+		var place := _legend_kind_rect(i, kinds.size())
+		var chosen := kinds[i] == _legend_type
+		draw_style_box(UiStyle.box(Color(0.22, 0.17, 0.08, 0.95) if chosen else Color(0.1, 0.085, 0.075, 0.95),
+				UiStyle.GOLD if chosen or place.has_point(mouse) else UiStyle.GOLD_DIM, 6, 1), place)
+		var label := Lang.t("dev.type_all") if kinds[i].is_empty() else Lang.t("dev.type." + kinds[i])
+		_text(Vector2(place.get_center().x, place.position.y + 19), label, UiStyle.GOLD if chosen else TEXT, 13, HORIZONTAL_ALIGNMENT_CENTER)
+	var shown := _legend_shown()
+	_legend_page = clampi(_legend_page, 0, _legend_pages() - 1)
+	if shown.is_empty():
+		_text(Vector2(area.get_center().x, _legend_row(1).position.y + 18), Lang.t("dev.legend_none"), HINT, 15, HORIZONTAL_ALIGNMENT_CENTER)
+	var hero: String = Save.character.get("hero", "")
+	for i in LEGEND_ROWS:
+		var index := _legend_page * LEGEND_ROWS + i
+		if index >= shown.size():
+			break
+		var unique := shown[index]
+		var row := _legend_row(i)
+		var hovered := row.has_point(mouse)
+		draw_style_box(UiStyle.box(Color(1, 0.85, 0.5, 0.1) if hovered else Color(0, 0, 0, 0.3),
+				UiStyle.GOLD if hovered else Color(UiStyle.GOLD_DIM, 0.5), 5, 1), row)
+		var name := Lang.t("unique." + unique)
+		_text(row.position + Vector2(10, 19), name, Color("e6a03c"), 15)
+		var kind := " [%s]" % Lang.t("dev.type." + DevTools.item_type(Items.UNIQUES[unique].base))
+		_text(row.position + Vector2(10 + UiStyle.text_width(name, 15), 19), kind, HINT, 14)
+		# Items only the other hero can use are marked on the right.
+		var owner: String = Items.BASES[Items.UNIQUES[unique].base].get("hero", "")
+		if not owner.is_empty() and owner != hero:
+			var who := Lang.t("hero." + owner)
+			_text(Vector2(row.end.x - 10 - UiStyle.text_width(who, 13), row.position.y + 19), who, Color(HINT, 0.8), 13)
+	for next: bool in [false, true]:
+		var arrow := _legend_arrow(next)
+		var usable := (_legend_page < _legend_pages() - 1) if next else _legend_page > 0
+		draw_style_box(UiStyle.box(Color(0.1, 0.085, 0.075, 0.95), UiStyle.GOLD if usable and arrow.has_point(mouse) else UiStyle.GOLD_DIM, 6, 1), arrow)
+		_text(Vector2(arrow.get_center().x, arrow.position.y + 20), "›" if next else "‹", TEXT if usable else Color(HINT, 0.5), 18, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Vector2(area.get_center().x, _legend_arrow(false).position.y + 20), "%d / %d" % [_legend_page + 1, _legend_pages()], TEXT, 14, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Vector2(area.get_center().x, area.end.y - 16), Lang.t("dev.legend_hint"), HINT, 13, HORIZONTAL_ALIGNMENT_CENTER)

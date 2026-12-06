@@ -66,6 +66,8 @@ var _spawn_queue: Array[Array] = []
 var _alarmed: Dictionary = {}
 var _opened: Dictionary = {}
 var _ring_given: Dictionary = {}
+## Legendary items dropped by the testing tools, to spread them around.
+var _dev_drops := 0
 ## Where the bear of the cave died: the ring of the monk falls there.
 var bear_fell_at := Vector3.INF
 
@@ -622,6 +624,8 @@ func _on_request(id: int, request: String, args: Array) -> void:
 		"dev":
 			if id == 1 and args.size() == 1 and args[0] is String:
 				_use_dev_tool(args[0])
+			elif id == 1 and args.size() == 2 and args[0] == "legendary" and args[1] is String and Items.UNIQUES.has(args[1]):
+				_drop_legendary(args[1])
 		"waypoint":
 			var here: Vector3 = world.players[id].sim_position
 			if args.size() == 1 and args[0] is int and args[0] >= 0 and args[0] < world.waypoints.size() and not v.downed \
@@ -689,11 +693,15 @@ func _use_dev_tool(tool: String) -> void:
 			rng.randomize()
 			for i in 10:
 				world.loot.place(Items.roll(area_level(here), rng), here + Vector3(0, 0, 1.6).rotated(Vector3.UP, i * TAU / 10.0), 1)
-		"legendary":
-			var hero: String = Net.players[1].hero
-			var names := Items.UNIQUES.keys().filter(func(key: String) -> bool: return Items.BASES[Items.UNIQUES[key].base].get("hero", hero) == hero)
-			for i in names.size():
-				world.loot.place(Items.create_unique(names[i], area_level(here)), here + Vector3(0, 0, 2.4).rotated(Vector3.UP, i * TAU / names.size()), 1)
+
+
+
+## Testing tools: one chosen legendary item, dropped next to the host's hero
+## (each next drop a little further round, so they do not pile up).
+func _drop_legendary(unique: String) -> void:
+	var here: Vector3 = world.players[1].sim_position
+	_dev_drops += 1
+	world.loot.place(Items.create_unique(unique, area_level(here)), here + Vector3(0, 0, 1.8).rotated(Vector3.UP, _dev_drops * 0.9), 1)
 
 
 func _change_gear(id: int, v: Dictionary, equipment: Dictionary, hide_helmet: bool, build: Dictionary) -> void:

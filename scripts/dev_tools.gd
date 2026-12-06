@@ -24,6 +24,10 @@ const TUNING := {
 }
 const SLIDER_LOW := 0.01
 
+## Kinds of items shown next to their names in the list of legendary items,
+## in the order of the filter buttons.
+const ITEM_TYPES := ["weapon", "armor", "jewelry", "tool", "consumable", "other"]
+
 ## Until the game is closed.
 static var unlocked := false
 static var tuning := {"drop_items": 1.0, "drop_gold": 1.0, "drop_potions": 1.0, "drop_scrolls": 1.0,
@@ -48,12 +52,49 @@ static func slider_value(key: String, part: float) -> float:
 	return SLIDER_LOW * pow(TUNING[key][1] / SLIDER_LOW, part)
 
 
+## Readable kind of an item base: weapons (bows too), armour (clothes and
+## shields), jewelry; supplies are consumables. "tool" is for future bases.
+static func item_type(base_name: String) -> String:
+	if base_name.begins_with("@"):
+		return "consumable"
+	if not Items.BASES.has(base_name):
+		return "other"
+	var base: Dictionary = Items.BASES[base_name]
+	match base.get("slot", ""):
+		"weapon": return "weapon"
+		"offhand": return "weapon" if base.get("model", [""])[0] in ["bow", "crossbow"] else "armor"
+		"head", "body", "hands", "legs", "feet": return "armor"
+		"ring", "amulet": return "jewelry"
+		"tool": return "tool"
+	return "other"
+
+
+## Legendary items for the list: names containing the filter text (any case)
+## and of the chosen kind ("" for all), sorted by name.
+static func legendary_list(filter: String, kind: String) -> Array[String]:
+	var result: Array[String] = []
+	var wanted := filter.strip_edges().to_lower()
+	for unique: String in Items.UNIQUES:
+		if not kind.is_empty() and item_type(Items.UNIQUES[unique].base) != kind:
+			continue
+		if not wanted.is_empty() and not Lang.t("unique." + unique).to_lower().contains(wanted):
+			continue
+		result.append(unique)
+	result.sort_custom(func(a: String, b: String) -> bool: return Lang.t("unique." + a).naturalnocasecmp_to(Lang.t("unique." + b)) < 0)
+	return result
+
+
+## "Name [Kind]" as shown in the list.
+static func legendary_label(unique: String) -> String:
+	return "%s [%s]" % [Lang.t("unique." + unique), Lang.t("dev.type." + item_type(Items.UNIQUES[unique].base))]
+
+
 static func run(action: String, world: World) -> void:
 	var build: Dictionary = Save.character.build
 	if action in ["level", "level10", "skill_points", "stat_points", "gold"]:
 		Save.remember_before_tools()
 	match action:
-		"god", "resource", "cooldown", "spawn", "kill", "stronger", "items", "legendary":
+		"god", "resource", "cooldown", "spawn", "kill", "stronger", "items":
 			Net.send_request("dev", [action])
 		"level", "level10":
 			for i in (1 if action == "level" else 10):
