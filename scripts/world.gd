@@ -104,7 +104,10 @@ func _build_camp_people() -> void:
 		model.rotation.y = atan2(-facing.x, -facing.z)
 		model.rotate_object_local(Vector3.RIGHT, person.get("lean", 0.0))
 		add_child(model)
-		model.build(Data.PEOPLE_LOOKS[person.kind])
+		var look: Dictionary = Data.PEOPLE_LOOKS[person.kind].duplicate()
+		if person.has("idle"):
+			look.idle = person.idle
+		model.build(look)
 		scenery.block(person.pos, 0.4)
 		interactables.append({"kind": person.kind, "pos": person.pos, "reach": 2.8, "height": 2.3})
 	waypoints = map.waypoints()

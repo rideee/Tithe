@@ -2230,7 +2230,8 @@ func _shot(folder: String) -> void:
 	print("fps: ", Engine.get_frames_per_second())
 
 
-## Screenshots of the village: from above, and the campfire as the game camera sees it.
+## Screenshots of the village: from above, the campfire as the game camera sees it,
+## the huntress on her bench from the front and the side, and the houses.
 func _village_look(folder: String) -> void:
 	Net.start_solo()
 	await _wait(1.0)
@@ -2239,6 +2240,7 @@ func _village_look(folder: String) -> void:
 	world.add_child(camera)
 	camera.make_current()
 	for view: Array in [["above", Vector3(-2, 48, 8), Vector3(-2, 0, 6)], ["fire", Vector3(7, 9, 11), Vector3(0, 0.5, 0)],
+			["bench", Vector3(1.0, 2.2, 1.0), Vector3(-2.6, 0.5, -2.6)], ["bench_side", Vector3(-0.9, 1.2, -4.3), Vector3(-2.5, 0.6, -2.5)],
 			["houses", Vector3(14, 16, 22), Vector3(-12, 0, 2)]]:
 		camera.look_at_from_position(view[1], view[2], Vector3.FORWARD if view[0] == "above" else Vector3.UP)
 		await _wait(0.4)

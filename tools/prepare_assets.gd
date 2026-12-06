@@ -3,7 +3,8 @@ extends SceneTree
 ## fixes broken texture names and builds one animation library.
 ## Usage: godot --headless --path . -s tools/prepare_assets.gd -- <folder with unpacked packs> [groups]
 ## Groups (comma separated: characters, nature, props, village) limit the work to
-## those folders and skip photos and animations.
+## those folders and skip photos and animations; the group "animations" builds
+## only the animation library.
 
 const TEXTURES := "res://assets/textures"
 const CHARACTERS := "res://assets/characters"
@@ -50,7 +51,8 @@ const PHOTO_TEXTURES: Array[String] = ["Ground037", "Ground106", "Rock030", "Bar
 ## Less saturated colours for a grim world.
 const SATURATION := {NATURE: 0.4, PROPS: 0.5, CHARACTERS: 0.65, VILLAGE: 0.55}
 const CLIPS := {
-	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack", "Punch_Jab", "Punch_Cross"],
+	"UAL1_Standard.glb": ["Idle_Loop", "Sword_Idle", "Jog_Fwd_Loop", "Roll", "Death01", "Sword_Attack", "Punch_Jab", "Punch_Cross",
+			"Sitting_Idle_Loop", "Sitting_Talking_Loop"],
 	"UAL2_Standard.glb": ["Sword_Regular_A", "Sword_Regular_B"],
 }
 
@@ -66,6 +68,10 @@ func _init() -> void:
 	_source = source
 	var groups := {CHARACTERS: PARTS, NATURE: NATURE_PARTS, PROPS: PROP_PARTS, VILLAGE: VILLAGE_PARTS}
 	var only: PackedStringArray = OS.get_cmdline_user_args()[1].split(",") if OS.get_cmdline_user_args().size() > 1 else PackedStringArray()
+	if "animations" in only:
+		_build_animations(source)
+		quit()
+		return
 	for out: String in groups:
 		if not only.is_empty() and not out.get_file() in only:
 			continue

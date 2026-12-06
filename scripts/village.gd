@@ -37,8 +37,8 @@ const PEOPLE := [
 	{"kind": "merchant", "pos": Vector3(-11.0, 0, -3.7), "look_at": Vector3(-9, 0, 4)},
 	{"kind": "smith", "pos": Vector3(11.6, 0, -3.4), "look_at": Vector3(8, 0, 3)},
 	{"kind": "elder", "pos": Vector3(-19.4, 0, 14.0), "look_at": Vector3(-10, 0, 16)},
-	# The huntress warms herself at the campfire.
-	{"kind": "hunter", "pos": Vector3(-2.0, 0, 1.6), "look_at": Vector3(0, 0, 0)},
+	# The huntress sits on the bench by the campfire, warming herself.
+	{"kind": "hunter", "pos": Vector3(-2.38, 0.05, -2.38), "look_at": Vector3(0, 0, 0), "idle": "Sitting_Idle_Loop"},
 ]
 ## Where the monk waits by the gate: coming this close for the first time starts his talk.
 const MONK_GREETING := 7.0
