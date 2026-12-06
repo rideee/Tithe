@@ -54,6 +54,8 @@ const CAVE_RADIUS := 6.0
 const CAVE_WAYPOINT := Vector3(9, 0, 9)
 ## Waypoint of the village, south-east of the campfire.
 const VILLAGE_WAYPOINT := Vector3(7.0, 0, 6.5)
+## The world replaces this default with the movable scene marker before building.
+var village_waypoint := VILLAGE_WAYPOINT
 ## Waypoints in the forest: cell of the main path (index) and offset from its middle.
 const FOREST_WAYPOINTS := [[2, Vector3(5, 0, 5)], [-1, Vector3(6, 0, 6)]]
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -93,7 +95,7 @@ func _init(rng: RandomNumberGenerator) -> void:
 
 ## Waypoints, the village first: { id, pos }. The same on every machine.
 func waypoints() -> Array[Dictionary]:
-	var result: Array[Dictionary] = [{"id": "village", "pos": VILLAGE_WAYPOINT}]
+	var result: Array[Dictionary] = [{"id": "village", "pos": village_waypoint}]
 	for entry: Array in FOREST_WAYPOINTS:
 		var index: int = entry[0] if entry[0] >= 0 else path.size() + entry[0]
 		result.append({"id": "path_%d" % index if entry[0] >= 0 else "end", "pos": center(path[index]) + entry[1]})

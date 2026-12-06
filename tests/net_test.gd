@@ -49,7 +49,8 @@ func _ready() -> void:
 		Scenery.clear_area = TEST_GROUND
 	# The scripted fights happen near the fire, so only its square counts as the safe village.
 	if role not in ["packs", "forest", "village", "chests"]:
-		World.camp_area = Rect2(-6, -6, 12, 12)
+		var fire := Village.campfire()
+		World.camp_area = Rect2(fire.x - 6.0, fire.z - 6.0, 12, 12)
 	# The monk at the gate would start talking in the middle of other tests.
 	World.greetings = role == "village"
 	Settings.player_name = role
@@ -154,7 +155,7 @@ func _host() -> void:
 		return
 	var start := mover.global_position
 	# The host's own portal must be visible to clients and usable by them.
-	Net.send_event("portal_open", [1, Vector3(5, 0, -12), Vector3(4, 0.1, -12), Portals.CAMP_SPOTS[0]])
+	Net.send_event("portal_open", [1, Vector3(5, 0, -12), Vector3(4, 0.1, -12), Village.campfire() + Portals.CAMP_SPOTS[0]])
 	world.loot.place(Items.create("war_axe"), Vector3(0, 0, 3), 0)
 	world.loot.place(Items.create("silver_ring"), Vector3(0, 0, 3.5), mover.id)
 	_check(world.loot.visible_items.size() == 1, "host does not see another player's loot")
@@ -784,7 +785,7 @@ func _daggers(folder: String) -> void:
 				var rogue: CharacterModel = rogues[side / 2]
 				var blade: Node3D = rogue._melee_weapons[side % 2]
 				if frame == 60:
-					_check(not _dagger_claw(blade), "a running dagger leaves the fist on the thumb side, not along the fingers")
+					_check(_dagger_claw(blade), "a running dagger follows the fingers, away from the head")
 				var to_body := rogue.global_position - blade.global_position
 				to_body.y = 0.0
 				var along := blade.global_basis.y.normalized()
@@ -795,6 +796,49 @@ func _daggers(folder: String) -> void:
 	for side in 4:
 		print("running dagger %d leans towards the body by %.2f..%.2f" % [side, inward[side].min(), inward[side].max()])
 		_check(inward[side].max() < 0.1, "a running dagger's tip never turns into the body (%.2f)" % inward[side].max())
+	# The bow follows the running fingers, so neither limb crosses the head.
+	for rogue in rogues:
+		_check(rogue._carried_bow.rotation.x < 0.05, "a running bow is upright in the fist")
+		rogue._ranged_weapon.show()
+		for blade in rogue._melee_weapons:
+			blade.hide()
+	if not folder.is_empty():
+		camera.fov = 35.0
+		for view: Array in [["back", Vector3(0.7, 1.7, 3.6)], ["side", Vector3(3.5, 1.6, 0.5)]]:
+			camera.look_at_from_position(view[1], Vector3(-0.7, 0.95, 0))
+			for frame in 12:
+				var delta := get_process_delta_time()
+				for rogue in rogues:
+					rogue.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(folder.path_join("bow_run_%s.png" % view[0]))
+	# Aiming must restore the original cross-palm grip even while running.
+	model.attack("ranged", 0.4)
+	for frame in 40:
+		var delta := get_process_delta_time()
+		model.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
+		await get_tree().process_frame
+	_check(model._pose.aim > 0.9 and model._carried_bow.rotation.x > 1.5, "aiming restores the bow's shooting grip")
+	# The other legendary dagger uses a different blade but the same grip convention.
+	var stiletto := CharacterModel.new()
+	stiletto.position = Vector3(-2.8, 0, 0)
+	stage.add_child(stiletto)
+	gear.weapon = Items.create_unique("last_confession", 5)
+	stiletto.build(Items.look("rogue", gear))
+	for frame in 40:
+		stiletto.animate(Vector3.ZERO, get_process_delta_time(), false)
+		await get_tree().process_frame
+	if not folder.is_empty():
+		camera.fov = 20.0
+		for side in 2:
+			var hand: Node3D = stiletto._melee_weapons[side].get_parent()
+			var at := hand.global_position
+			for view: Array in [["front", Vector3(0, 0.15, -0.9)], ["out", Vector3(0.9 if side == 1 else -0.9, 0.15, -0.2)]]:
+				camera.look_at_from_position(at + view[1], at)
+				await _wait(0.1)
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_hand_stiletto_%d_%s.png" % [side, view[0]]))
 	stage.queue_free()
 
 
@@ -2137,7 +2181,7 @@ func _windows(folder: String) -> void:
 	hud.windows.close_all()
 	world.combat.damage_player(1, 60.0)
 	player.global_position = Vector3(2, 0.1, 12)
-	Net.send_event("portal_open", [1, Vector3(4.5, 0, 10), Vector3(4, 0.1, 11), Portals.CAMP_SPOTS[0]])
+	Net.send_event("portal_open", [1, Vector3(4.5, 0, 10), Vector3(4, 0.1, 11), Village.campfire() + Portals.CAMP_SPOTS[0]])
 	get_viewport().warp_mouse(hud.bar._slot_rect(0).get_center())
 	for i in 3:
 		Net.send_event_private(1, "supply", [["scrolls", "potions", "tonics"][i], player.global_position + Vector3(i * 1.4 - 2.6, 0, -2.2)])
@@ -2239,8 +2283,14 @@ func _village_look(folder: String) -> void:
 	var camera := Camera3D.new()
 	world.add_child(camera)
 	camera.make_current()
-	for view: Array in [["above", Vector3(-2, 48, 8), Vector3(-2, 0, 6)], ["fire", Vector3(7, 9, 11), Vector3(0, 0.5, 0)],
-			["bench", Vector3(1.0, 2.2, 1.0), Vector3(-2.6, 0.5, -2.6)], ["bench_side", Vector3(-0.9, 1.2, -4.3), Vector3(-2.5, 0.6, -2.5)],
+	var fire := Village.campfire()
+	var hunter: Dictionary = Village.people().filter(func(person: Dictionary) -> bool: return person.kind == "hunter")[0]
+	var seat: Vector3 = hunter.pos
+	var ahead := Vector3(-sin(hunter.turn), 0, -cos(hunter.turn))
+	var side := ahead.cross(Vector3.UP)
+	for view: Array in [["above", Vector3(-2, 48, 8), Vector3(-2, 0, 6)], ["fire", fire + Vector3(7, 9, 11), fire + Vector3(0, 0.5, 0)],
+			["bench", seat + ahead * 4.8 + Vector3(0, 2.2, 0), seat + Vector3(0, 0.5, 0)],
+			["bench_side", seat + side * 2.4 + ahead * 0.3 + Vector3(0, 1.2, 0), seat + Vector3(0, 0.6, 0)],
 			["houses", Vector3(14, 16, 22), Vector3(-12, 0, 2)]]:
 		camera.look_at_from_position(view[1], view[2], Vector3.FORWARD if view[0] == "above" else Vector3.UP)
 		await _wait(0.4)
@@ -2281,17 +2331,15 @@ func _village(folder: String) -> void:
 	_check(blocked.call(Vector3(village.end.x - 1, 0, 15), Vector3(village.end.x + 3, 0, 15)), "the eastern fence is closed")
 	_check(not blocked.call(Vector3(0, 0, -11), Vector3(0, 0, -17)), "the gate is open")
 	_check(blocked.call(Vector3(-6, 0, -12), Vector3(-6, 0, -17)), "the fence beside the gate is closed")
-	# Houses stand by the northern and western fence, fronts to the camera, so no house hides anyone.
-	# Fronts to the south (turn 0) or the east (90°), a little skew allowed.
-	for house: Dictionary in Village.houses():
-		var turn := wrapf(rad_to_deg(house.turn), -180.0, 180.0)
-		_check(turn > -30.0 and turn < 120.0, "house fronts face the camera")
+	# The author places the houses in scenes/village.tscn; none may hide a person
+	# from the game camera (south-east, GameCamera.PITCH): a roof 6.2 m high
+	# covers the ground this far behind it.
 	_check(Village.people().size() == 5 and Village.things().any(func(thing: Dictionary) -> bool: return thing.stash), "the village scene has its people and the stash")
+	var shadow := (Village.WALL_TOP + 3.1 - 1.0) / tan(GameCamera.PITCH)
 	for person: Dictionary in Village.people():
-		# The camera looks from the south-east: no house may stand on the way to it.
 		var hidden := false
-		for step in 20:
-			var spot := Vector2(person.pos.x, person.pos.z) + Vector2(1, 1) * (0.5 + step * 0.5)
+		for step in ceili(shadow / 0.5):
+			var spot := Vector2(person.pos.x, person.pos.z) + Vector2(1, 1).normalized() * (0.5 + step * 0.5)
 			hidden = hidden or Village.footprints().any(func(house: Rect2) -> bool: return house.has_point(spot))
 		_check(not hidden, "%s is not hidden by a house" % person.kind)
 	_check(world.get_children().filter(func(node: Node) -> bool: return node is Grazer).size() == 6, "animals graze in the pens")

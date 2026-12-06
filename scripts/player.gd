@@ -179,6 +179,7 @@ func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -
 	var yaw := _model.rotation.y
 	_model.queue_free()
 	_model = CharacterModel.new()
+	_model.name = "CharacterModel"
 	_visual.add_child(_model)
 	_model.build(look)
 	_model.rotation.y = yaw
@@ -442,7 +443,8 @@ func _use_slot(content: String) -> bool:
 
 func _is_slot_pressed(action: String) -> bool:
 	var by_mouse: bool = Settings.keys[action].any(func(binding: String) -> bool: return binding.begins_with("Mouse"))
-	if by_mouse and mouse_blocked:
+	var camera := get_viewport().get_camera_3d()
+	if by_mouse and (mouse_blocked or camera is GameCamera and camera.free_camera):
 		return false
 	# Keys need an exact match: Shift+C opens a window and must not trigger C.
 	return Input.is_action_pressed(action, not by_mouse)
@@ -518,11 +520,14 @@ func _simulate(delta: float) -> void:
 
 
 func _aim() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera is GameCamera and camera.free_camera:
+		# The fitting camera looks around independently of the hero.
+		return
 	if aim_override != null:
 		_model.rotation.y = aim_override
 		_aim_point = global_position + facing() * 5.0
 		return
-	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	if Settings.third_person:
@@ -613,6 +618,7 @@ func _build(display_name: String, color: Color) -> void:
 	_visual.top_level = true
 	add_child(_visual)
 	_model = CharacterModel.new()
+	_model.name = "CharacterModel"
 	_visual.add_child(_model)
 	_model.build(Items.look(hero, equipment))
 

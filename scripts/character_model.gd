@@ -33,9 +33,9 @@ const BLADE_LEAN := 0.45
 ## One-handed swords and axes: angle of the blade in the fist while carried
 ## (standing, running); attacks use the angle of the animations (PI / 2).
 const CARRY_TURN := 0.8
-## Daggers keep their grip, but while running they tilt sideways, round the
-## fingers, so that the swinging arms do not turn their tips into the body.
-const DAGGER_SPREAD := 0.7
+## A running bow follows the fingers instead of lying across the swinging fist;
+## otherwise its upper limb passes through the head.
+const BOW_RUN_TURN := 0.0
 ## Swords and axes turn round their own axis so the edge, not the flat,
 ## leads a cut: the axe head faces the way the knuckles do.
 const EDGE_TURN := {"sword": PI / 2, "axe": -PI / 2}
@@ -54,6 +54,12 @@ static var _tint_cache: Dictionary = {}
 
 ## Voice sounds are men's voices only (see Sound); women stay silent for now.
 var female := false
+## Right-hand dagger origin, fitted by Michał with the running scene's Remote
+## inspector. The left hand mirrors X. The unlocked free camera helps adjust it.
+@export var dagger_grip := Vector3(-0.011, 0.065, 0.03):
+	set(value):
+		dagger_grip = value
+		_fit_daggers()
 ## Loudness of the roll; enemies are quieter than heroes.
 var step_volume := -10.0
 var _rig: Node3D
@@ -65,6 +71,7 @@ var _action_shot: AnimationNodeOneShot
 var _meshes: Array[MeshInstance3D] = []
 var _melee_weapons: Array[Node3D] = []
 var _ranged_weapon: Node3D
+var _carried_bow: Node3D
 var _flash_material: StandardMaterial3D
 var _aim_tween: Tween
 var _blade_tween: Tween
@@ -170,9 +177,15 @@ func animate(moved: Vector3, delta: float, dodging: bool) -> void:
 			weapon.rotation.x = turn
 		_pose.weapon_turn = turn
 	if not _daggers.is_empty() and not (_blade_tween and _blade_tween.is_running()):
-		for side in _daggers.size():
-			var spread := DAGGER_SPREAD * _pose.carry * _run * (1.0 if side == 0 else -1.0)
-			_daggers[side].quaternion = Quaternion(Vector3.UP, spread) * Quaternion(Vector3.RIGHT, PI / 2)
+		# Like the bow, running blades follow the fingers instead of pointing
+		# across the swinging fists towards the head.
+		var grip := lerpf(PI / 2, 0.0, _pose.carry * _run)
+		for dagger in _daggers:
+			dagger.quaternion = Quaternion(Vector3.RIGHT, grip)
+	if _carried_bow:
+		# Attacks and aiming restore the normal cross-palm grip automatically.
+		var upright := _pose.carry * _run * (1.0 - _pose.aim)
+		_carried_bow.rotation.x = lerpf(PI / 2, BOW_RUN_TURN, upright)
 	_spin = _spin + delta * 22.0 if _spin_left > 0.0 else 0.0
 	_rig.rotation.y = PI + _legs_yaw + _spin
 	_pose.grounded = _rolling <= 0.0
@@ -493,6 +506,7 @@ func _add_weapons(weapon: String) -> void:
 			_melee_weapons = [_hold("hand_r", "dagger"), _hold("hand_l", "dagger")]
 			_carry_daggers("")
 			_ranged_weapon = _hold("hand_l", "bow")
+			_carried_bow = _ranged_weapon
 			_ranged_weapon.hide()
 		"none":
 			pass
@@ -540,6 +554,7 @@ func _add_worn_weapons(look: Dictionary) -> void:
 			_pose.dual = true
 		elif model[0] == "bow":
 			_ranged_weapon = offhand
+			_carried_bow = offhand
 			_ranged_weapon.visible = _melee_weapons.is_empty()
 		else:
 			# Strapped to the outside of the forearm.
@@ -551,10 +566,17 @@ func _add_worn_weapons(look: Dictionary) -> void:
 ## above they show their edge, not the flat; while carried they tilt outwards.
 func _carry_daggers(unique: String) -> void:
 	_daggers = _melee_weapons.duplicate()
+	_fit_daggers()
 	for dagger in _daggers:
 		for part in dagger.get_children():
 			if part is Node3D:
 				part.rotate_y(DAGGER_EDGE_TURN + UNIQUE_DAGGER_TURN.get(unique, 0.0))
+
+
+func _fit_daggers() -> void:
+	for dagger in _daggers:
+		var left: bool = dagger.get_parent().bone_name == "hand_l"
+		dagger.position = dagger_grip * Vector3(-1.0 if left else 1.0, 1.0, 1.0)
 
 
 ## Turns the model round the blade (its Y axis); the weapon's own angle stays free.

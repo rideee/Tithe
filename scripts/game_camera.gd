@@ -36,6 +36,8 @@ var behind_pitch := BEHIND_PITCH
 var _current := distance
 var _behind := 4.2
 var _shake := 0.0
+## Developer fitting camera, unlocked with /marvin: End detaches the camera.
+var free_camera := false
 
 
 func _ready() -> void:
@@ -49,6 +51,16 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if free_camera and not DevTools.unlocked:
+		free_camera = false
+	if free_camera:
+		var move := Vector3(
+			float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
+			float(Input.is_physical_key_pressed(KEY_PAGEUP)) - float(Input.is_physical_key_pressed(KEY_PAGEDOWN)),
+			float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+		var speed := 8.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.0
+		global_position += global_basis * move.normalized() * speed * delta
+		return
 	if not is_instance_valid(target):
 		return
 	Sound.listen(target.visual_position(), self)
@@ -130,7 +142,22 @@ func shake(strength: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_END:
+		if not DevTools.unlocked:
+			return
+		free_camera = not free_camera
+		h_offset = 0.0
+		v_offset = 0.0
+		get_viewport().set_input_as_handled()
+		return
 	var motion := event as InputEventMouseMotion
+	if free_camera:
+		if motion and (motion.button_mask & MOUSE_BUTTON_MASK_RIGHT or Settings.mouse_captured):
+			rotation.y = wrapf(rotation.y - motion.relative.x * 0.004, -PI, PI)
+			rotation.x = clampf(rotation.x - motion.relative.y * 0.004, -PI / 2, PI / 2)
+		get_viewport().set_input_as_handled()
+		return
 	if Settings.third_person:
 		if motion and Settings.mouse_captured:
 			var speed := MOUSE_SPEED * Settings.mouse_sensitivity

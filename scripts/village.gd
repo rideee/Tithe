@@ -2,14 +2,12 @@
 class_name Village
 extends RefCounted
 ## The village south of the forest. Its layout (houses, people, things, pens,
-## lights) is the scene scenes/village.tscn, edited in Godot like any scene;
+## lights, campfire) is the scene scenes/village.tscn, edited in Godot like any scene;
 ## this class reads it and builds the village. The fence with its gate to the
-## north and the campfire are built in code.
+## north is built in code.
 ##
-## The camera looks from the south-east, so a house hides what stands north-west
-## of it. Houses therefore only stand along the northern and western fence, with
-## their fronts to the south or east, and people stand in front of them. Low
-## things (pens, wagons) fill the east and the south.
+## The camera looks from the south-east, so a house hides what stands close
+## north-west of it; the village test checks that no person stands there.
 
 const SCENE := "res://scenes/village.tscn"
 const VILLAGE := "res://assets/village/"
@@ -30,8 +28,16 @@ const ANIMALS := {
 	"horse": {"animal": "Horse", "scale": 0.36, "tint": Color(0.66, 0.6, 0.56)},
 }
 const DOOR_LIGHT := Color(1.0, 0.7, 0.4)
+## Defaults preserve the original layout if an older scene has no markers.
+const DEFAULT_SPAWNS: Array[Vector3] = [
+	Vector3(3, 0.1, 0), Vector3(0, 0.1, -3), Vector3(-3, 0.1, 0), Vector3(0, 0.1, 3),
+]
+const DEFAULT_PORTALS: Array[Vector3] = [
+	Vector3(6.3, 0, 0.6), Vector3(0.9, 0, 6.4), Vector3(-3.7, 0, 6.3), Vector3(-1.9, 0, -6.0),
+]
 
-## The layout read from the scene once: lists of houses, people, things, pens, lights.
+## The layout read from the scene once: lists of houses, people, things, pens,
+## lights and movable gameplay markers.
 static var _layout: Dictionary = {}
 
 var _scenery: Scenery
@@ -58,6 +64,26 @@ static func pens() -> Array:
 	return _read().pens
 
 
+## Where the campfire burns.
+static func campfire() -> Vector3:
+	return _read().campfire
+
+
+## Where the village waypoint stands.
+static func waypoint() -> Vector3:
+	return _read().waypoint
+
+
+## Where a hero appears, independently of the campfire.
+static func spawn_point(slot: int) -> Vector3:
+	return _read().spawns.get(slot, campfire() + DEFAULT_SPAWNS[slot])
+
+
+## Where a player's camp portal opens, independently of the campfire.
+static func portal_point(slot: int) -> Vector3:
+	return _read().portals.get(slot, campfire() + DEFAULT_PORTALS[slot])
+
+
 ## Where the stash chest stands.
 static func stash_position() -> Vector3:
 	for thing: Dictionary in things():
@@ -69,7 +95,8 @@ static func stash_position() -> Vector3:
 static func _read() -> Dictionary:
 	if not _layout.is_empty():
 		return _layout
-	_layout = {"houses": [], "people": [], "things": [], "pens": [], "lights": []}
+	_layout = {"houses": [], "people": [], "things": [], "pens": [], "lights": [],
+			"campfire": Vector3.ZERO, "waypoint": ForestMap.VILLAGE_WAYPOINT, "spawns": {}, "portals": {}}
 	var root: Node3D = (load(SCENE) as PackedScene).instantiate()
 	for node: Node in root.find_children("*", "", true, false):
 		if node is VillageHouse:
@@ -83,6 +110,15 @@ static func _read() -> Dictionary:
 			_layout.things.append(thing)
 		elif node is VillagePen:
 			_layout.pens.append(node.data())
+		elif node is VillageCampfire:
+			_layout.campfire = node.position
+		elif node is VillageMarker:
+			if node.kind == 0:
+				_layout.waypoint = node.position
+			elif node.kind <= 4:
+				_layout.spawns[node.kind - 1] = node.position
+			else:
+				_layout.portals[node.kind - 5] = node.position
 		elif node is OmniLight3D:
 			_layout.lights.append([node.position, node.light_color, node.light_energy, node.omni_range])
 	root.free()

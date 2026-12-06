@@ -234,6 +234,11 @@ static func in_camp(pos: Vector3) -> bool:
 
 
 static func spawn_point(slot: int) -> Vector3:
+	return Village.spawn_point(slot)
+
+
+## Where a hero appears, seen from the campfire.
+static func spawn_offset(slot: int) -> Vector3:
 	return Vector3(3, 0.1, 0).rotated(Vector3.UP, slot * TAU / Net.MAX_PLAYERS)
 
 
@@ -311,6 +316,7 @@ func _build_map() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Net.world_seed
 	map = ForestMap.new(rng)
+	map.village_waypoint = Village.waypoint()
 	scenery = Scenery.new()
 	add_child(scenery)
 	scenery.build(rng, map)

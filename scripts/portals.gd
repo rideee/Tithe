@@ -52,7 +52,7 @@ func _on_request(id: int, request: String, args: Array) -> void:
 			if World.in_camp(player.sim_position) or world.combat.was_hit_recently(id):
 				return
 			var stand := Vector3(player.sim_position.x, 0.1, player.sim_position.z)
-			Net.send_event("portal_open", [id, _free_spot(stand), stand, CAMP_SPOTS[Net.players[id].slot]])
+			Net.send_event("portal_open", [id, _free_spot(stand), stand, Village.portal_point(Net.players[id].slot)])
 		"portal_use":
 			if args.size() != 2 or not args[0] is int or not args[1] is bool or not _open.has(args[0]):
 				return
