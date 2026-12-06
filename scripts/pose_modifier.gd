@@ -60,9 +60,6 @@ var _grip_modifiers: Array = []
 var carry := 0.0
 ## Turn of the weapon in the right hand around the hand's X axis.
 var weapon_turn := PI / 2
-## Daggers in reverse grip: both wrists bend this far (radians, round the hand's
-## X axis) while carried, so the blades leaving the fist point down.
-var dagger_wrists := 0.0
 ## Hand that keeps the aimed weapon level.
 var grip_hand := "hand_l"
 var hidden_bones: Array[int] = []
@@ -117,12 +114,6 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var forward := Vector3.BACK.rotated(Vector3.UP, twist)
 		pose.basis = Basis(forward.cross(Vector3.UP), forward, Vector3.UP)
 		skeleton.set_bone_global_pose(hand, pose)
-	if dagger_wrists != 0.0 and carry > 0.01:
-		for bone_name: String in ["hand_r", "hand_l"]:
-			var bone := skeleton.find_bone(bone_name)
-			var pose := skeleton.get_bone_pose(bone)
-			pose.basis = pose.basis * Basis(Vector3.RIGHT, dagger_wrists * carry)
-			skeleton.set_bone_pose(bone, pose)
 	_hold_with_both(skeleton)
 	for bone in hidden_bones:
 		skeleton.set_bone_pose_scale(bone, Vector3.ONE * 0.001)

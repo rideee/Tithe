@@ -15,7 +15,6 @@ run quit_write || status=1
 run quit_check || status=1
 run packs || status=1
 run chests || status=1
-run daggers || status=1
 run village || status=1
 run host & pids+=($!)
 sleep 1

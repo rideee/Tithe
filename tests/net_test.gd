@@ -108,7 +108,6 @@ func _ready() -> void:
 		"shimmer": await _shimmer(args[1])
 		"fireside": await _fireside(args[1])
 		"twist": await _twist(args[1])
-		"daggers": await _daggers(args[1] if args.size() > 1 else "")
 		"neck": await _neck(args[1])
 		"zoom": await _zoom(args[1])
 		"feet": await _feet()
@@ -709,69 +708,6 @@ func _neck(folder: String) -> void:
 
 
 ## Running in eight directions while looking at the camera, without and with an attack.
-## The rogue's daggers point down while carried and keep their angle while
-## running instead of swinging their tips across the body.
-func _daggers(folder: String) -> void:
-	menu.hide()
-	var stage := Node3D.new()
-	add_child(stage)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-40, 205, 0)
-	stage.add_child(sun)
-	var camera := Camera3D.new()
-	camera.fov = 30.0
-	stage.add_child(camera)
-	camera.look_at_from_position(Vector3(1.8, 1.6, -6.5), Vector3(-0.7, 0.9, 0))
-	camera.make_current()
-	# Kimi's curved legendary daggers, which have their own model, stand beside.
-	var legendary := CharacterModel.new()
-	legendary.position = Vector3(-1.4, 0, 0)
-	stage.add_child(legendary)
-	var gear := Items.starting_equipment("rogue")
-	gear.weapon = Items.create_unique("plague_sisters", 5)
-	legendary.build(Items.look("rogue", gear))
-	var model := CharacterModel.new()
-	stage.add_child(model)
-	model.build(Items.look("rogue", Items.starting_equipment("rogue")))
-	var blades: Array = model._melee_weapons + legendary._melee_weapons
-	for frame in 40:
-		model.animate(Vector3.ZERO, get_process_delta_time(), false)
-		legendary.animate(Vector3.ZERO, get_process_delta_time(), false)
-		await get_tree().process_frame
-	_check(blades.size() == 4, "both rogues hold two daggers")
-	for blade: Node3D in blades:
-		_check(blade.global_basis.y.dot(Vector3.DOWN) > 0.75, "a dagger held standing points down (%.2f)" % blade.global_basis.y.dot(Vector3.DOWN))
-		# Held in the fist: the handle runs across the hand, not out of the fingers.
-		var hand: Basis = blade.get_parent().global_basis.orthonormalized()
-		_check(absf(blade.global_basis.y.normalized().dot(hand.y)) < 0.3, "a dagger lies across the fist, not along the fingers")
-	if not folder.is_empty():
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_stand.png"))
-	# Running: the angle between blade and forearm stays put (the blade does not
-	# turn in the fist), and the tips never turn up or across towards the body.
-	var skeleton: Skeleton3D = model._skeleton
-	var arms := [["lowerarm_r", "hand_r"], ["lowerarm_l", "hand_l"]]
-	var angles := [[], []]
-	for frame in 150:
-		var delta := get_process_delta_time()
-		model.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
-		legendary.animate(Vector3.FORWARD * 6.0 * delta, delta, false)
-		await get_tree().process_frame
-		if frame > 30:
-			for side in 2:
-				var elbow := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(arms[side][0])).origin
-				var wrist := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(arms[side][1])).origin
-				var blade: Node3D = blades[side]
-				angles[side].append(rad_to_deg((wrist - elbow).angle_to(blade.global_basis.y)))
-		if frame == 100 and not folder.is_empty():
-			get_viewport().get_texture().get_image().save_png(folder.path_join("daggers_run.png"))
-	for side in 2:
-		var spread: float = angles[side].max() - angles[side].min()
-		print("dagger %d: %.0f..%.0f degrees from the forearm" % [side, angles[side].min(), angles[side].max()])
-		_check(spread < 35.0, "a running dagger keeps its angle to the forearm (moves %.0f degrees)" % spread)
-	stage.queue_free()
-
-
 func _twist(folder: String) -> void:
 	menu.hide()
 	var stage := Node3D.new()
