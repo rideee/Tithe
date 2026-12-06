@@ -1795,7 +1795,12 @@ func _legend(folder: String) -> void:
 	_check(not player.totals.powers.has("poachers_pride") and Save.inventory.equipment.has("offhand"), "without attributes they stay on but do nothing")
 	Save.spend_stat("dexterity", 20)
 	await _wait(0.3)
-	# A line of enemies: blades and piercing arrows.
+	# A line of enemies: blades and piercing arrows. Beside the campfire,
+	# whose stones stop arrows (it stands between z 10 and the line).
+	player.global_position = Vector3(-5, 0.1, 10)
+	await _wait(0.3)
+	var lane := player.global_position + Vector3.UP * 1.4
+	_check(world.combat._ray(lane, lane + Vector3.FORWARD * 9.0).is_empty(), "nothing stands between the archer and the line")
 	var line: Array[Enemy] = []
 	for i in 4:
 		var enemy_id := world.combat.spawn_enemy("thug", player.global_position + Vector3(0.3 * (i % 2), 0, -4.0 - i * 1.3))

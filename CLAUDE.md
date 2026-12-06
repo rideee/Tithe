@@ -51,7 +51,6 @@ Working: menu, solo, host/join by IP, warrior (heavy blow, shield block only wit
 - Only one quest (the monk's ring). Animals are low-poly Quaternius/CC-BY models made softer in code (better ones on Sketchfab need an account the author lacks).
 - Leaves only got a photo detail layer; real photo-scanned trees would need new assets.
 - No ground name filter or shared gold.
-- `legend` fails on the bow pierce test (from before dev55, not yet looked into).
 - Later (author's notes): a new fire explosion animation. Own legendary models (Kimi, Blender) have no textures; their surface is drawn by `WornLook`.
 - Long hair is rigid. Under a helmet it is pressed inside `ItemModel.CAP_RADII`.
 - No sideways/backward run animation: legs turn. `CHEST_LIMIT` limits the twist, attacks ignore it.
