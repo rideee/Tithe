@@ -87,6 +87,8 @@ const UNIQUES := {
 	"gravediggers_boots": {"base": "strapped_boots", "affixes": {"speed": 14, "armor": 14, "life": 22}},
 	"broken_vow": {"base": "silver_ring", "affixes": {"damage_percent": 30, "crit": 9, "life": -10}},
 	"martyrs_shield": {"base": "wooden_shield", "affixes": {"armor": 24, "life": 45, "life_regen": 3}},
+	# The elder's family sword, his reward for the tax collector; never dropped at random.
+	"elders_sword": {"base": "broad_sword", "quest": true, "affixes": {"damage_percent": 25, "life": 20, "armor": 8}},
 	# Found only in the bear's cave (quest of the monk); never dropped at random.
 	"monks_ring": {"base": "copper_ring", "quest": true, "affixes": {"life": 15, "life_regen": 2, "resource_regen": 2}},
 }

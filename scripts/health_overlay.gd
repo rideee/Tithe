@@ -8,6 +8,8 @@ const SIZE := Vector2(42, 4)
 const TARGET_SIZE := Vector2(250, 6)
 ## The target stays shown for a moment, so it does not flicker.
 const TARGET_HOLD := 0.35
+## A mini-boss this close and awake shows its own bar.
+const BOSS_RANGE := 30.0
 
 var world: World
 var windows: ItemWindows
@@ -53,10 +55,37 @@ func _find_target() -> Enemy:
 	return best
 
 
-func _draw_target() -> void:
+## An awake mini-boss near the local hero: the fight with it is marked by its
+## own bar at the top of the screen for as long as it lasts.
+func _nearby_boss() -> Enemy:
+	var me := world.local_player()
+	if me == null:
+		return null
+	for enemy: Enemy in world.combat.enemies.values():
+		if enemy.is_boss() and not enemy.asleep and enemy.life > 0.0 and not enemy.is_queued_for_deletion() \
+				and enemy.visual_position().distance_to(me.visual_position()) < BOSS_RANGE:
+			return enemy
+	return null
+
+
+func _draw_boss(boss: Enemy) -> void:
+	var center := Vector2(size.x / 2.0, 12)
+	var frame := Rect2(center.x - 210, center.y, 420, 64)
+	draw_style_box(UiStyle.box(Color(0.06, 0.02, 0.015, 0.82), Color(UiStyle.GOLD, 0.95), 8, 2), frame)
+	UiStyle.draw_text(self, center + Vector2(0, 17), Lang.t("enemy.boss").to_upper(), Color("d8813f"), 13, true)
+	UiStyle.draw_text(self, center + Vector2(0, 38), Lang.t("enemy." + boss.kind), Color("ffd27a"), 22, true, UiStyle.TITLE_FONT)
+	var bar := Rect2(center.x - 190, center.y + 47, 380, 9)
+	draw_style_box(UiStyle.box(Color(0, 0, 0, 0.7), Color(0, 0, 0, 0), 3, 0), bar.grow(1))
+	var width := bar.size.x * clampf(boss.life / boss.max_life, 0.0, 1.0)
+	draw_style_box(UiStyle.box(Color(0.78, 0.22, 0.08), Color(0, 0, 0, 0), 3, 0), Rect2(bar.position, Vector2(maxf(width, 5.0), bar.size.y)))
+	var text := "%d / %d" % [mini(ceili(boss.life), roundi(boss.max_life)), roundi(boss.max_life)]
+	UiStyle.draw_text(self, Vector2(frame.end.x - 14 - UiStyle.text_width(text, 13), center.y + 17), text, Color("b9ad97"), 13)
+
+
+func _draw_target(top := 14.0) -> void:
 	if not is_instance_valid(_target) or _target.is_queued_for_deletion() or _target.life <= 0.0:
 		return
-	var center := Vector2(size.x / 2.0, 14)
+	var center := Vector2(size.x / 2.0, top)
 	draw_style_box(UiStyle.box(Color(0.03, 0.028, 0.028, 0.72), Color(UiStyle.GOLD_DIM, 0.7), 8, 1), Rect2(center.x - 142, center.y, 284, 46))
 	UiStyle.draw_text(self, center + Vector2(0, 21), Lang.t("enemy." + _target.kind), Color("eadfc6"), 18, true)
 	var bar := Rect2(center.x - TARGET_SIZE.x / 2.0, center.y + 31, TARGET_SIZE.x, TARGET_SIZE.y)
@@ -70,7 +99,13 @@ func _draw_target() -> void:
 func _draw() -> void:
 	if not Net.active:
 		return
-	_draw_target()
+	var boss := _nearby_boss()
+	if boss:
+		_draw_boss(boss)
+		if _target != boss:
+			_draw_target(84.0)
+	else:
+		_draw_target()
 	var me := world.local_player()
 	if Settings.third_person and Settings.mouse_captured and me and not me.downed:
 		var cross := GameCamera.aim_point(size)
@@ -78,7 +113,7 @@ func _draw() -> void:
 		draw_circle(cross, 3.4, Color(0, 0, 0, 0.45), true, -1.0, true)
 		draw_circle(cross, 2.1, Color("ff8a6a") if _target else Color(0.95, 0.92, 0.85, 0.85), true, -1.0, true)
 	for enemy: Enemy in world.combat.enemies.values():
-		if enemy.life < enemy.max_life:
+		if enemy.life < enemy.max_life and not enemy.is_boss():
 			_bar(enemy.visual_position() + Vector3.UP * 2.1, enemy.life / enemy.max_life, Color(0.66, 0.16, 0.12, 0.85))
 	for player: Player in world.players.values():
 		if not player.is_local:

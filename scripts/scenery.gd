@@ -248,7 +248,8 @@ func _crops(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i, crops: A
 					rect.position.y + offset.y + rng.randf_range(-0.15, 0.15))
 			var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.42, 0.6))
 			step += CROP_STEP
-			if _kept_clear(spot) or map.trail_distance(spot) < TRAIL_PLANTS + 0.6 or map.on_way(cell, spot, 1.2) 					or keep_off.any(func(spot_radius: Array) -> bool: return spot.distance_to(spot_radius[0]) < spot_radius[1]):
+			if _kept_clear(spot) or map.trail_distance(spot) < TRAIL_PLANTS + 0.6 or map.on_way(cell, spot, 1.2) \
+					or keep_off.any(func(spot_radius: Array) -> bool: return spot.distance_to(spot_radius[0]) < spot_radius[1]):
 				continue
 			crops.append(Transform3D(place, spot))
 		row += CROP_ROWS

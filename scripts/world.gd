@@ -237,8 +237,7 @@ func _local_checks() -> void:
 				notice.emit(Lang.t("waypoint.found"))
 	for target: Dictionary in interactables:
 		# The hud marks the greeting as done once the talk really opens.
-		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met") \
-				and not Save.character.seen.has("elder/met"):
+		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met"):
 			greeted.emit(target, "intro")
 	var cave := map.cave_spot
 	_ring_asked -= LOCAL_CHECK
@@ -248,9 +247,9 @@ func _local_checks() -> void:
 		Net.send_request("cave_ring", [])
 
 
-## A hero who has met neither the elder nor the monk is new to the village.
+## A hero who has not met the elder yet is new to the village.
 static func _elder_new() -> bool:
-	return Save.character != null and not Save.character.seen.has("elder/met") and not Save.character.seen.has("monk/met")
+	return Save.character != null and not Save.character.seen.has("elder/met")
 
 
 func _elder_by_fire(delta: float) -> void:
@@ -266,7 +265,8 @@ func _elder_by_fire(delta: float) -> void:
 			_elder.pos = _elder_home.origin
 		return
 	_elder_time -= delta
-	if greetings and not intro_playing and not me.downed and not elder_listened and _elder_time <= 0.0 			and me.global_position.distance_to(_elder.pos) < ELDER_CALL:
+	if greetings and not intro_playing and not me.downed and not elder_listened and _elder_time <= 0.0 \
+			and me.global_position.distance_to(_elder.pos) < ELDER_CALL:
 		# Tried again while another window keeps the talk from opening.
 		_elder_time = 1.0
 		greeted.emit(_elder, "welcome")

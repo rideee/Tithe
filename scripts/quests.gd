@@ -1,12 +1,16 @@
 class_name Quests
 ## Quests of the character, saved in Save.character.quests (id -> stage) with
 ## the tracked one in Save.character.tracked. Stage 0: not given, 1: in progress,
-## DONE: finished. Texts: quest.<id>.title, .text, .goal_<step>, .done.
+## KILLED: its foe is dead and the giver waits (quests with "foe"), DONE: finished.
+## Texts: quest.<id>.title, .text, .goal_<step>, .done.
 
 const DONE := 9
-## giver, reward, and the item that matters (if any).
+const KILLED := 2
+## giver, reward, the item that matters (if any), the enemy to kill (foe) and a
+## fixed item given as a reward (reward_item, a unique of Items).
 const LIST := {
 	"ring": {"giver": "monk", "gold": 300, "xp": 700, "item": "monks_ring"},
+	"collector": {"giver": "elder", "gold": 600, "xp": 1500, "foe": "collector", "reward_item": "elders_sword"},
 }
 
 
@@ -24,11 +28,16 @@ static func start(id: String) -> void:
 
 ## Gives the reward and closes the quest; the item it was about goes back.
 static func finish(id: String) -> void:
-	if stage(id) != 1:
-		return
 	var quest: Dictionary = LIST[id]
+	if stage(id) != (KILLED if quest.has("foe") else 1):
+		return
 	if quest.has("item"):
 		take_item(quest.item)
+	if quest.has("reward_item"):
+		var reward := Items.create_unique(quest.reward_item, maxi(int(Save.character.build.level), 3))
+		if not Save.inventory.add(reward):
+			Save.inventory.held = reward
+			Save.inventory.changed.emit()
 	Save.character.quests[id] = DONE
 	if Save.character.get("tracked", "") == id:
 		Save.character.tracked = next_active()
@@ -37,10 +46,22 @@ static func finish(id: String) -> void:
 	Save.mark_dirty()
 
 
+## A foe of a quest died near the hero: the quest moves on to its report (also
+## when the hero never asked for it). Returns true when it moved.
+static func foe_down(kind: String) -> bool:
+	for id: String in LIST:
+		if LIST[id].get("foe", "") == kind and stage(id) < KILLED:
+			Save.character.quests[id] = KILLED
+			Save.character.tracked = id
+			Save.mark_dirty()
+			return true
+	return false
+
+
 static func active() -> Array[String]:
 	var result: Array[String] = []
 	for id: String in LIST:
-		if stage(id) == 1:
+		if stage(id) in [1, KILLED]:
 			result.append(id)
 	return result
 
@@ -57,6 +78,11 @@ static func goal(id: String) -> String:
 			if stage(id) == DONE:
 				return "quest.ring.done"
 			return "quest.ring.goal_return" if has_item("monks_ring") else "quest.ring.goal_find"
+		"collector":
+			match stage(id):
+				DONE: return "quest.collector.done"
+				KILLED: return "quest.collector.goal_return"
+			return "quest.collector.goal_find"
 	return ""
 
 

@@ -99,6 +99,8 @@ const FIELD_KINDS := {
 const BARN_KIND := {"obstacles": 3}
 const FIELD_LEVEL := 3
 const FIELD_MAX_LEVEL := 5
+## Groups keep this far from a burned farm, so nobody stands on its walls.
+const PACK_FARM_ROOM := 11.0
 const FIELD_PACK_STYLES := {"group": 0.55, "dogs": 0.25, "pair": 0.2}
 const FIELD_POI_CHANCES := {"farm": 0.55, "wagon": 0.15, "chest": 0.3}
 ## The barn stands this far north of the middle of its part, its door south.
@@ -243,7 +245,7 @@ func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 		for attempt in 12:
 			spot = center(cell) + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
 			if not placed.any(func(other: Vector3) -> bool: return other.distance_to(spot) < PACK_SPACING) \
-					and not pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < 5.0):
+					and not pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < (PACK_FARM_ROOM if poi.kind == "farm" else 5.0)):
 				break
 		# Next to the village only plain groups, so the first fight is fair.
 		var style := "group" if depth[cell] == 0 else _roll(rng, FIELD_PACK_STYLES if fields else PACK_STYLES)
@@ -646,6 +648,14 @@ func _lay_fields(rng: RandomNumberGenerator) -> void:
 			var middle := (center(cell) + center(next)) / 2.0
 			var along := Vector3(0, 0, 1) if cell.y == next.y else Vector3(1, 0, 0)
 			gaps[joint] = middle + along * rng.randf_range(-(CELL - GAP) / 2.0 + 4.0, (CELL - GAP) / 2.0 - 4.0)
+	# At least one fence, so the fields never read as one bare plain.
+	var inner := borders.keys().filter(func(joint: String) -> bool:
+		var pair := joint.split("|")
+		var a := Vector2i(int(pair[0].split(",")[0]), int(pair[0].split(",")[1]))
+		var b := Vector2i(int(pair[1].split(",")[0]), int(pair[1].split(",")[1]))
+		return area.get(a) == "fields" and area.get(b) == "fields")
+	if not inner.is_empty() and not inner.any(func(joint: String) -> bool: return borders[joint] == "partial"):
+		borders[inner[rng.randi() % inner.size()]] = "partial"
 	# The way out of the forest: a narrow cut in its wall.
 	exit_joint = key(end, field_entry)
 	borders[exit_joint] = "partial"

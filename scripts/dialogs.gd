@@ -25,6 +25,13 @@ const WELCOME := {
 	"welcome_task": {"text": "dialog.elder.welcome_task", "options": [{"text": "dialog.elder.welcome_bye"}]},
 }
 
+## The elder's quest: stop the tax collector at the tithe barn on the fields.
+const ELDER_QUEST := {
+	"collector_accepted": {"text": "dialog.elder.collector_accepted", "options": [{"text": "dialog.bye"}]},
+	"collector_where": {"text": "dialog.elder.collector_where", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
+	"collector_done": {"text": "dialog.elder.collector_done", "options": [{"text": "dialog.bye"}]},
+}
+
 const MONK := {
 	"monk": {
 		# Said by the monk himself the first time a hero comes to the gate.
@@ -76,6 +83,11 @@ static func _people() -> Dictionary:
 		pages["start"] = {"text": prefix + "hello", "options": options}
 		result[person] = pages
 	result.elder.merge(WELCOME)
+	result.elder.merge(ELDER_QUEST)
+	# The page about the collector offers his quest; the greeting page takes the report.
+	result.elder.collector.options.push_front({"text": "dialog.elder.collector_accept", "action": "accept_collector", "if": "collector_new"})
+	result.elder.start.options.push_front({"text": "dialog.elder.collector_report", "action": "report_collector", "if": "collector_killed"})
+	result.elder.start.options.insert(1, {"text": "dialog.elder.collector_where_ask", "goto": "collector_where", "if": "collector_seek"})
 	return result
 
 
@@ -89,6 +101,9 @@ static func allowed(option: Dictionary) -> bool:
 		"ring_new": return Quests.stage("ring") == 0
 		"ring_seek": return Quests.stage("ring") == 1 and not Quests.has_item("monks_ring")
 		"ring_has": return Quests.stage("ring") == 1 and Quests.has_item("monks_ring")
+		"collector_new": return Quests.stage("collector") == 0
+		"collector_seek": return Quests.stage("collector") == 1
+		"collector_killed": return Quests.stage("collector") == Quests.KILLED
 	return true
 
 
@@ -110,4 +125,10 @@ static func run(action: String) -> Array:
 		"return_ring":
 			Quests.finish("ring")
 			return ["returned", Quests.LIST.ring]
+		"accept_collector":
+			Quests.start("collector")
+			return ["collector_accepted", {}]
+		"report_collector":
+			Quests.finish("collector")
+			return ["collector_done", Quests.LIST.collector]
 	return ["start", {}]

@@ -10,6 +10,10 @@ const ENEMIES_PER_PACKET := 40
 ## Enemy groups wake up when a hero comes this close: beyond the edge of the
 ## screen even with the camera zoomed out, so they are there before they are seen.
 const WAKE_RANGE := 50.0
+## Rolls of loot a mini-boss drops (enemies with "boss" in Data.ENEMIES).
+const BOSS_LOOT := 4
+## Share of life the elder's sword gives back for each kill.
+const ELDERS_HEAL := 0.08
 ## Hidden groups jump out when a hero comes this close, from this far around
 ## (behind trees when there are any).
 const AMBUSH_RANGE := 14.0
@@ -439,11 +443,17 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
 		# The tax collector carries what he took: several rolls of loot.
-		for roll in (4 if enemy.kind == "collector" else 1):
+		var boss: bool = Data.ENEMIES[enemy.kind].get("boss", false)
+		for roll in (BOSS_LOOT if boss else 1):
 			world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
+		if boss:
+			Net.send_event("boss_down", [enemy.kind, pos])
 		if enemy.kind == "bear" and world.map.cave_spot.is_finite() and pos.distance_to(world.map.cave_spot) < World.BEAR_REACH:
 			cave_chest_open = true
 			Net.send_event("cave_chest", [])
+		if _vitals.has(attacker) and _vitals[attacker].totals.powers.has("elders_sword") and not _vitals[attacker].downed:
+			var keeper: Dictionary = _vitals[attacker]
+			keeper.life = minf(keeper.life + keeper.totals.max_life * ELDERS_HEAL, keeper.totals.max_life)
 		if _vitals.has(attacker) and _vitals[attacker].totals.powers.has("broken_vow"):
 			_blasts.append({"pos": pos, "damage": enemy.max_life * 0.4, "owner": attacker, "left": 0.18})
 		var xp := Data.enemy_xp(enemy.kind, Net.players.size(), enemy.level + ng_level * 15)
@@ -884,8 +894,24 @@ func _on_event(event: String, args: Array) -> void:
 				enemies[args[0]].say(Lang.t(args[1]))
 		"cave_chest":
 			world.scenery.open_chest("cave")
+		"boss_down":
+			if args[0] is String and Data.ENEMIES.has(args[0]):
+				var name := Lang.t("enemy." + args[0])
+				Fx.text(self, args[1] + Vector3.UP * 3.2, Lang.t("enemy.boss_down", {"name": name}), Color("ffcf60"))
+				Fx.burst(self, args[1], Color("ff7a3a"), 2.4, 2, 0.8)
+				Sound.play_at("drop_legendary", args[1] + Vector3.UP, 0.0, 0.0)
+				if Save.character != null and Quests.foe_down(args[0]):
+					world.notice.emit(Lang.t("quest.%s.killed" % _quest_of(args[0])))
 		"chest_opened":
 			world.open_chest(args[0])
+
+
+## The quest whose foe is this kind of enemy.
+static func _quest_of(kind: String) -> String:
+	for id: String in Quests.LIST:
+		if Quests.LIST[id].get("foe", "") == kind:
+			return id
+	return ""
 
 
 func _show_spawn(id: int, kind: String, pos: Vector3, life: float, max_life: float, level: int) -> void:

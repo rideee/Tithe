@@ -462,7 +462,8 @@ func _packs() -> void:
 	_check(not behind.is_empty() and not hud.minimap._sees(behind[0]), "the map does not show enemies far away")
 	if not behind.is_empty():
 		var sleeper: Enemy = behind[0]
-		player.global_position = sleeper.global_position + Vector3(0, 0.1, 8)
+		# Close, so no fence of the fields stands between them.
+		player.global_position = sleeper.global_position + Vector3(0, 0.1, 4)
 		await _wait(1.2)
 		_check(not is_instance_valid(sleeper) or (not sleeper.asleep and sleeper._model.visible), "a sleeper wakes when the hero comes back")
 		_check(not is_instance_valid(sleeper) or hud.minimap._sees(sleeper), "the map shows an enemy in sight near the hero")
@@ -2440,7 +2441,7 @@ func _village_look(folder: String) -> void:
 
 
 ## A new hero: the intro boards first, then the elder waiting by the campfire
-## tells about the village, and the monk no longer has to call at the gate.
+## tells about the village, and the monk still calls at the gate the first time.
 func _welcome() -> void:
 	# Polish has the recorded voices.
 	Lang.current = "pl"
@@ -2497,7 +2498,44 @@ func _welcome() -> void:
 	_check(world._elder_model.position.distance_to(world._elder_home.origin) < 0.01 and world._elder.pos == world._elder_home.origin, "the elder goes to his place while the hero is away")
 	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 3)
 	await _wait(0.6)
-	_check(hud.windows.partner.get("kind", "") != "monk", "the monk does not call a hero the elder told about him")
+	await _until(func() -> bool: return hud.windows.partner.get("kind", "") == "monk" and hud.windows._page == "intro", 2.0,
+			"the monk calls at the gate the first time, also after the elder's welcome")
+	hud.windows._choose({"text": "dialog.monk.later"})
+	await _wait(0.2)
+	player.global_position = ForestMap.GATE + Vector3(0, 0.1, -6)
+	await _wait(0.5)
+	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 3)
+	await _wait(0.6)
+	_check(hud.windows.partner.is_empty(), "the monk calls only once")
+	# The elder's quest: the tax collector. Asked about him, he gives it; the
+	# collector's death moves it on; the elder pays with gold and his sword.
+	Lang.current = "en"
+	player.global_position = world._elder.pos + Vector3(1.5, 0.1, 0)
+	hud.windows.talk_to(world._elder)
+	await _wait(0.1)
+	hud.windows._choose({"text": "dialog.elder.ask_collector", "goto": "collector"})
+	await _wait(0.1)
+	var accept := Dialogs.options("elder", "collector").filter(func(option: Dictionary) -> bool: return option.get("action", "") == "accept_collector")
+	_check(accept.size() == 1, "asked about the collector, the elder offers his quest")
+	hud.windows._choose(accept[0])
+	await _wait(0.1)
+	_check(Quests.stage("collector") == 1 and Save.character.tracked == "collector" and "collector" in Quests.active(), "the collector quest is in the quest log and tracked")
+	_check(Lang.t(Quests.goal("collector")) == Lang.t("quest.collector.goal_find"), "its goal sends the hero to the barn")
+	hud.windows._choose({"text": "dialog.bye"})
+	await _wait(0.1)
+	var gold_before: int = Save.character.gold
+	world.combat._on_event("boss_down", ["collector", Vector3(0, 0, -20)])
+	await _wait(0.1)
+	_check(Quests.stage("collector") == Quests.KILLED and Lang.t(Quests.goal("collector")) == Lang.t("quest.collector.goal_return"), "the collector's death sends the hero back to the elder")
+	hud.windows.talk_to(world._elder)
+	await _wait(0.1)
+	var report := Dialogs.options("elder", "start").filter(func(option: Dictionary) -> bool: return option.get("action", "") == "report_collector")
+	_check(report.size() == 1, "the elder hears the report")
+	hud.windows._choose(report[0])
+	await _wait(0.1)
+	_check(Quests.stage("collector") == Quests.DONE and Save.character.gold == gold_before + Quests.LIST.collector.gold, "the elder pays the reward")
+	_check(Quests.has_item("elders_sword"), "and gives his family sword")
+	hud.windows._choose({"text": "dialog.bye"})
 
 
 ## The village: houses, fence, people with their conversations, and trade.
