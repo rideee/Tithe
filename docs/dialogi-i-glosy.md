@@ -28,6 +28,8 @@ Te zasady obowiązują przy pisaniu i poprawianiu polskich kwestii przeznaczonyc
 
 Obecne polskie nagrania tworzy lokalnie `tools/make_voices.py` przy użyciu Supertonic 3. Przypisanie `speaker → voice, speed` znajduje się w `SPEAKERS` w tym pliku. Klucze kwestii dostarcza `tools/voice_lines.tscn`, a warianty `.f` są dodawane automatycznie. Kwestie z dynamicznymi wartościami `{gold}` itp. pozostają bez nagrania.
 
-Nagrania są stałą bazą do końca aktu pierwszego. **Przed każdym nowym generowaniem lub ponownym nagraniem trzeba zapytać Michała.** Po wybranej zmianie przypisania wystarczy uruchomić generator ponownie; nie trzeba zmieniać kodu odtwarzania.
+Nagrania są stałą bazą do końca aktu pierwszego. **Przed każdym nowym generowaniem lub ponownym nagraniem trzeba zapytać Michała.** Po wybranej zmianie przypisania wystarczy uruchomić generator ponownie; nie trzeba zmieniać kodu odtwarzania. Obecny dobór obniża wszystkie głosy o 2 półtony z kompensacją tempa i używa 16 kroków syntezy.
+
+Po zakończeniu generowania trzeba uruchomić `Godot --headless --editor --path . --import`, a następnie ponownie uruchomić grę. Bez tego Godot może odtwarzać poprzednie nagrania z cache.
 
 Model i zależności są lokalne, w ignorowanym `packs/voice-comparison`; nie dodawać ich do repozytorium. Docelowe WAV należą do własnych assetów Tithe na CC BY-SA 4.0, a pochodzenie modelu i jego licencję dokumentuje `ASSETS.md`.

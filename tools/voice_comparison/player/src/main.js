@@ -4,6 +4,10 @@ const names = {
   azure: "Azure AI Speech",
   google: "Google Chirp 3 HD",
   supertonic: "Supertonic 3 — lokalnie",
+  refined: "Supertonic 3 — 16 kroków",
+  "narrator-m3-low": "Narrator M3 — ton obniżony",
+  "narrator-m4-low": "Narrator M4 — ton obniżony",
+  "narrator-m5-low": "Narrator M5 — ton obniżony",
 };
 const speakers = {
   narrator: "Narrator", elder: "Starszy", monk: "Mnich",
@@ -44,11 +48,18 @@ function sourceFor(line, engine) {
   if (engine === "supertonic") {
     return `/packs/voice-comparison/supertonic/${voiceSelect.value}/${line.key}.wav`;
   }
+  if (engine === "refined") {
+    return `/packs/voice-comparison/supertonic-refined/${line.key}.wav`;
+  }
+  if (engine.startsWith("narrator-")) {
+    return `/packs/voice-comparison/${engine}/${line.key}.wav`;
+  }
   return `/packs/voice-comparison/${engine}/${line.key}.wav`;
 }
 
 function update() {
   const line = lines[Number(select.value || 0)];
+  if (provider.startsWith("narrator-") && line.speaker !== "narrator") provider = "piper";
   text.textContent = `„${line.text}”`;
   direction.textContent = `Interpretacja: ${line.direction}`;
   voiceLabel.hidden = provider !== "supertonic";
@@ -67,6 +78,9 @@ function update() {
     button.disabled = !enabled;
     button.title = enabled ? `Odtwórz: ${names[engine]}` : "Próbka nie została jeszcze wygenerowana";
     button.setAttribute("aria-pressed", String(engine === provider));
+    if (button.classList.contains("narrator-choice")) {
+      button.hidden = line.speaker !== "narrator";
+    }
   }
 }
 

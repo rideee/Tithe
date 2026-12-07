@@ -32,13 +32,24 @@ REVISION = "aafc6e32416a594460b32413efc49d7fe4ce6d46"
 # Speaker -> Supertonic preset and speech speed. These are the first casting
 # choices for playtesting; change them here and regenerate after approval.
 SPEAKERS = {
-    "narrator": ("M4", 0.96),
+    "narrator": ("M5", 0.96),
     "elder": ("M3", 0.96),
     "monk": ("M2", 1.0),
     "merchant": ("M1", 1.04),
     "smith": ("M5", 0.98),
     "hunter": ("F3", 1.02),
 }
+# Lower every voice by two semitones. A proportionally faster synthesis pass
+# compensates for the longer pitched waveform, preserving each chosen tempo.
+PITCH_FACTOR = 0.89
+TOTAL_STEPS = 16
+
+
+def lower_pitch(data: np.ndarray) -> np.ndarray:
+    flat = np.asarray(data).reshape(-1)
+    return np.interp(
+        np.arange(0, len(flat) - 1, PITCH_FACTOR), np.arange(len(flat)), flat
+    )
 
 
 def texts() -> dict[str, str]:
@@ -79,22 +90,31 @@ def main() -> int:
             if not text or "{" in text:
                 continue
             text_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            settings_hash = hashlib.sha256(json.dumps({
+                "voice": voice_name, "speed": speed,
+                "pitch_factor": PITCH_FACTOR, "steps": TOTAL_STEPS,
+            }, sort_keys=True).encode("utf-8")).hexdigest()
             existing = next((row for row in previous if row["key"] == variant), None)
-            if existing and existing["text_sha256"] == text_hash and (OUT / (variant + ".wav")).exists():
+            if existing and existing.get("settings_sha256") == settings_hash and existing["text_sha256"] == text_hash and (OUT / (variant + ".wav")).exists():
                 print(f"SKIP {variant} (text unchanged)")
                 continue
             # The model's Polish indexer does not accept typographic opening
             # quotes; straight quotes preserve the displayed game text.
             spoken_text = text.replace("„", '"').replace("”", '"')
             wav, duration = tts.synthesize(
-                spoken_text, voice_style=style, lang="pl", speed=speed, total_steps=8
+                spoken_text, voice_style=style, lang="pl",
+                speed=speed / PITCH_FACTOR, total_steps=TOTAL_STEPS
             )
+            wav = lower_pitch(wav)
             save(OUT / (variant + ".wav"), wav, tts.sample_rate)
             records.append({
                 "key": variant,
                 "speaker": speaker,
                 "voice": voice_name,
                 "speed": speed,
+                "pitch_factor": PITCH_FACTOR,
+                "steps": TOTAL_STEPS,
+                "settings_sha256": settings_hash,
                 "seconds": round(float(duration[0]), 3),
                 "sample_rate": tts.sample_rate,
                 "text_sha256": text_hash,
@@ -103,6 +123,8 @@ def main() -> int:
     manifest = {
         "engine": "Supertonic 3",
         "revision": REVISION,
+        "steps": TOTAL_STEPS,
+        "pitch_factor": PITCH_FACTOR,
         "speakers": SPEAKERS,
         "recordings": list({row["key"]: row for row in records}.values()),
     }

@@ -15,7 +15,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": true,
+    "narrator-m4-low": true,
+    "narrator-m5-low": true
   },
   "dialog.elder.tithe": {
     "piper": true,
@@ -33,7 +37,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.elder.collector": {
     "piper": true,
@@ -51,7 +59,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.monk.missing": {
     "piper": true,
@@ -69,7 +81,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.monk.order": {
     "piper": true,
@@ -87,7 +103,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.merchant.gamble": {
     "piper": true,
@@ -105,7 +125,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.merchant.roads": {
     "piper": true,
@@ -123,7 +147,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.smith.order": {
     "piper": true,
@@ -141,7 +169,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.smith.iron": {
     "piper": true,
@@ -159,7 +191,11 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   },
   "dialog.hunter.who": {
     "piper": true,
@@ -177,6 +213,10 @@
       "F3": true,
       "F4": true,
       "F5": true
-    }
+    },
+    "refined": true,
+    "narrator-m3-low": false,
+    "narrator-m4-low": false,
+    "narrator-m5-low": false
   }
 }

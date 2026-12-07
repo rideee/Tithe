@@ -222,6 +222,11 @@ def update_availability(lines: list[dict]) -> None:
             voice: (OUT_ROOT / "supertonic" / voice / f"{line['key']}.wav").exists()
             for voice in (f"{gender}{number}" for gender in "MF" for number in range(1, 6))
         }
+        entry["refined"] = (OUT_ROOT / "supertonic-refined" / f"{line['key']}.wav").exists()
+        for voice in ("m3", "m4", "m5"):
+            entry[f"narrator-{voice}-low"] = (
+                OUT_ROOT / f"narrator-{voice}-low" / f"{line['key']}.wav"
+            ).exists()
         availability[line["key"]] = entry
     (ROOT / "tools" / "voice_comparison" / "availability.json").write_text(
         json.dumps(availability, indent=2), encoding="utf-8"
