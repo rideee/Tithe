@@ -61,6 +61,13 @@ var _tree_timer := 0.0
 var _local_timer := 0.0
 var _ring_asked := 0.0
 var _environment: Environment
+## Where the moonlight comes from; the moon in the sky stands lower in the same
+## direction (height of its direction), so the view from behind sees it.
+const MOON_ROTATION := Vector3(-50, -20, 0)
+const MOON_SKY_HEIGHT := 0.3
+## Share of the ambient light taken from the sky (the rest is the plain night colour).
+const SKY_AMBIENT := 0.35
+const FOG_ON_SKY := 0.3
 
 
 func _ready() -> void:
@@ -323,11 +330,23 @@ func _on_player_state(id: int, pos: Vector3, yaw: float, dodging: bool) -> void:
 
 func _build_environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0b0e14")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# The night sky (shaders/night_sky.gdshader): seen from behind the hero, and the
+	# source of a part of the ambient light and of what metal and wet things reflect.
+	var moon_turn := Basis.from_euler(MOON_ROTATION * PI / 180.0)
+	var toward_moon := moon_turn.z * Vector3(1, 0, 1)
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = load("res://shaders/night_sky.gdshader")
+	sky_material.set_shader_parameter("moon_direction", (toward_moon.normalized() + Vector3.UP * MOON_SKY_HEIGHT).normalized())
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.sky = sky
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color("5a6c8c")
+	env.ambient_light_sky_contribution = SKY_AMBIENT
 	env.ambient_light_energy = 0.45
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.2
 	env.ssao_enabled = true
@@ -339,6 +358,8 @@ func _build_environment() -> void:
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.018
 	env.volumetric_fog_albedo = Color("8794ab")
+	# The fog thins the sky but does not hide it.
+	env.volumetric_fog_sky_affect = FOG_ON_SKY
 	var holder := WorldEnvironment.new()
 	holder.environment = env
 	add_child(holder)
@@ -347,7 +368,7 @@ func _build_environment() -> void:
 	Settings.quality_changed.connect(_apply_quality)
 
 	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-50, -20, 0)
+	moon.rotation_degrees = MOON_ROTATION
 	moon.light_color = Color("9db4e0")
 	moon.light_energy = 1.1
 	moon.shadow_enabled = true
