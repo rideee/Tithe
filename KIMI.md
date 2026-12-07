@@ -21,7 +21,7 @@ Dark 3D hack and slash inspired by Diablo 2, solo and co-op up to 4 players, God
 
 - Talk to the author in **Polish**; code, comments, commits and this file in **English**; the game design stays in Polish.
 - The author (Michał) has little Godot experience: the agent writes code and scenes, the author decides and playtests.
-- Commit and push finished, tested changes without asking. **Release only with explicit consent** — offer a test build first.
+- **Always commit and push changes to GitHub as soon as Michał accepts them, without asking again.** For work awaiting his review, wait for acceptance. **Release only with explicit consent** — offer a test build first.
 - Ask before downloading anything (name, source, size). Assets: CC0-class licence + `ASSETS.md` entry.
 - Every UI text goes into both `lang/en.txt` and `lang/pl.txt`. New items/affixes: entry in `items.gd` plus texts in both files.
 - Protocol change → raise `config/version` in `project.godot`.
@@ -92,6 +92,8 @@ Still using the earlier low-detail versions (2): **Thief's Hands** (next), **Bro
 - **2026-12-07 (Supertonic stability/narrator experiment, comparison only)** — Michał reported a too-ordinary narrator and stuttering in generated speech. With consent generated 44 refined dialogue WAVs at 16 steps and 15 two-semitone-lower narrator candidates (M3/M4/M5; synth speed 1.08 then pitch factor 0.89 for approximately 0.96 final tempo) via `tools/refine_supertonic_voices.py`. Added player variants `Supertonic 16`, `Narrator M3/M4/M5 niski`; outputs remain in ignored packs and game WAVs are unchanged. Two additional elder lines appeared from Claude's concurrent work and are included. Awaiting Michał's listening judgment; no claim that 16 steps fixes stuttering, no game/browser tests, no commit.
 
 - **2026-12-07 (low cast installed in game)** — Michał selected low M5 as narrator and asked for the same treatment on the rest. `tools/make_voices.py` now uses narrator M5, all voices lowered two semitones (`PITCH_FACTOR=0.89`) with synthesis-speed compensation, 16 steps, and settings hashes so casting changes regenerate even unchanged texts. Generated the current 44 game WAVs including Claude's two new elder lines, then ran Godot editor `--import`; it explicitly reimported all 44. Game ready for restart/playtest. No game tests and no commit.
+
+- **2026-12-07 (tax collector battle voice)** — Added collector casting (low Supertonic M4, speed 1.04) and listed all nine existing collector shout/taunt/spin keys in `tools/voice_lines.gd`. `Combat` now plays the matching recording alongside the shown text for `shout.collector*` events only; other unrecorded enemy shouts do not interrupt dialogue audio. Generated nine collector WAVs plus Claude's newly added `dialog.elder.missing_accepted`, leaving all other existing recordings untouched. Ran Godot editor import; all ten new WAVs were imported. No game tests run and no audio listened to by Kimi; Michał will judge the aggressive/frightening delivery in play.
 
 ## Notes to self
 
