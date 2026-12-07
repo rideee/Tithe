@@ -128,14 +128,17 @@ func add_player(id: int) -> void:
 				Net.send_event_to(id, "gear", [other, world.players[other].equipment, world.players[other].hide_helmet, world.players[other].build])
 
 
-## Level of the enemies of a place: higher deeper in the forest.
+## Level of a new enemy at a place: any level of its area, at random.
 func place_level(pos: Vector3) -> int:
-	return world.map.level_at(pos) + bonus_level
+	var levels := world.map.levels_at(pos)
+	return randi_range(levels.x, levels.y) + bonus_level
 
 
-## Level of loot and armor checks at a place, NG+ included.
+## Level of chests and armor checks at a place, NG+ included: the middle of
+## the area's levels.
 func area_level(pos: Vector3) -> int:
-	return place_level(pos) + ng_level * 15
+	var levels := world.map.levels_at(pos)
+	return ceili((levels.x + levels.y) / 2.0) + bonus_level + ng_level * 15
 
 
 func was_hit_recently(id: int) -> bool:

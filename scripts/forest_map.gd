@@ -317,8 +317,18 @@ func bounds() -> Rect2:
 	return result
 
 
-## Level of the place: 1 in the village and next to it, higher deeper in the
-## forest, and from FIELD_LEVEL on in the fields.
+## Enemy levels of the area at a place, [lowest, highest]: the whole area
+## shares them (author, 2026-12-07), any enemy may roll any of them.
+func levels_at(pos: Vector3) -> Vector2i:
+	match area_at(pos):
+		"forest": return Vector2i(1, MAX_LEVEL)
+		"fields": return Vector2i(FIELD_LEVEL, FIELD_MAX_LEVEL)
+	return Vector2i(1, 1)
+
+
+## How deep a place lies, as 1 by the village up to MAX_LEVEL (forest) or
+## FIELD_MAX_LEVEL (fields). Only the look of things follows it now (iron-bound
+## chests deeper in), not the strength of enemies.
 func level_at(pos: Vector3) -> int:
 	var cell := cell_at(pos)
 	if not has_cell(cell) or not cell_rect(cell).grow(0.01).has_point(Vector2(pos.x, pos.z)):

@@ -399,9 +399,15 @@ func _packs() -> void:
 	_check(map.path.back().y >= ForestMap.MIN_ROWS and map.kinds[map.path.back()] == "end", "the path leads north to its end")
 	var again := ForestMap.new(_seeded(Net.world_seed))
 	_check(again.gaps == map.gaps and again.kinds == map.kinds, "the same seed gives the same forest")
-	_check(map.level_at(Vector3.ZERO) == 1, "the village is level 1")
+	_check(map.levels_at(Vector3.ZERO) == Vector2i(1, 1), "the village is level 1")
 	var deepest: Vector2i = map.path.back()
-	_check(map.level_at(ForestMap.center(deepest)) > 2, "deep forest is stronger")
+	_check(map.levels_at(ForestMap.center(deepest)) == map.levels_at(ForestMap.center(map.path[1])) and map.levels_at(ForestMap.center(deepest)) == Vector2i(1, ForestMap.MAX_LEVEL),
+			"the whole forest shares its enemy levels")
+	var rolled := {}
+	for i in 200:
+		rolled[world.combat.place_level(ForestMap.center(map.path[1]))] = true
+	_check(rolled.keys().all(func(level: int) -> bool: return level >= 1 and level <= ForestMap.MAX_LEVEL) and rolled.size() == ForestMap.MAX_LEVEL,
+			"enemies by the village may roll any level of the forest: %s" % [rolled.keys()])
 	# The fields lie beyond the end of the path, behind a fence with a gap.
 	var field_cells := map.all_cells().filter(func(cell: Vector2i) -> bool: return map.area[cell] == "fields")
 	_check(field_cells.size() >= ForestMap.FIELD_ROWS * 2, "the fields have parts: %d" % field_cells.size())
@@ -409,9 +415,8 @@ func _packs() -> void:
 	_check(again.area == map.area and again.barn == map.barn, "the same seed gives the same fields")
 	_check(map.kinds[map.barn] == "barn" and map.barn.y == ForestMap.ROWS + ForestMap.FIELD_ROWS - 1, "the tithe barn stands in the far row")
 	_check(map.road.front() == Vector2i.ZERO and map.road.back() == map.barn, "the trail leads to the barn")
-	_check(field_cells.all(func(cell: Vector2i) -> bool:
-			var level := map.level_at(ForestMap.center(cell))
-			return level >= ForestMap.FIELD_LEVEL and level <= ForestMap.FIELD_MAX_LEVEL), "the fields are level 4 to 6")
+	_check(field_cells.all(func(cell: Vector2i) -> bool: return map.levels_at(ForestMap.center(cell)) == Vector2i(ForestMap.FIELD_LEVEL, ForestMap.FIELD_MAX_LEVEL)),
+			"all the fields have enemies of level 4 to 6")
 	_check(map.area_at(ForestMap.center(map.barn)) == "fields" and map.area_at(ForestMap.center(deepest)) == "forest", "places know their area")
 	_check(map.waypoints().any(func(point: Dictionary) -> bool: return point.id == "fields"), "the fields have a waypoint")
 	_check(not map.fences().is_empty(), "fences part the fields")
@@ -446,8 +451,9 @@ func _packs() -> void:
 	player.global_position = ForestMap.center(deepest) + Vector3(0, 0.1, 0)
 	await _wait(4.0)
 	_check(far.all(func(pack: Dictionary) -> bool: return pack.spawned), "groups wake up when a hero comes")
-	var strong := combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.level > 2)
-	_check(not strong.is_empty(), "deep groups are stronger")
+	_check(combat.enemies.values().all(func(enemy: Enemy) -> bool:
+			var levels := map.levels_at(enemy.global_position)
+			return enemy.level >= levels.x and enemy.level <= levels.y), "enemies have the levels of their area")
 	for enemy: Enemy in combat.enemies.values():
 		var pos := enemy.global_position
 		_check(pos.y > -0.2 and pos.y < 0.6, "enemy stands on the ground %s" % pos)
@@ -474,7 +480,7 @@ func _packs() -> void:
 	await _until(func() -> bool: return combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "collector"), 4.0, "the tax collector comes out")
 	var collector: Array = combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.kind == "collector")
 	_check(not collector.is_empty() and collector[0].level >= ForestMap.FIELD_LEVEL, "the collector is a field enemy")
-	_check(combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "soldier"), "men-at-arms guard the collector")
+	await _until(func() -> bool: return combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "soldier"), 3.0, "men-at-arms guard the collector")
 	if not collector.is_empty():
 		DevTools.tune("drop_items", 100.0)
 		for i in 20:
