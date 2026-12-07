@@ -17,7 +17,7 @@
 | 150 Combat Sound Effects (zbiór, źródła w jego LICENSES.txt) | różni | CC0 1.0 | https://opengameart.org/content/150-combat-sound-effects | `assets/sounds` |
 | Fire Crackling | AntumDeluge | CC0 1.0 | https://opengameart.org/content/fire-crackling | `assets/sounds/campfire.ogg` |
 | Forest Ambience | (Ludum Dare 29) | CC0 1.0 | https://opengameart.org/content/forest-ambience | `assets/sounds/forest.mp3` |
-| Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*`, `war_cry` |
+| Grunts of male death and pain | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain | `assets/sounds/hurt_*`, `death_*` |
 | Medieval sound effects – Weapon Textures | Ben Jaszczak & Brian Nelson (Still North Media) | CC0 1.0 | https://opengameart.org/content/medieval-sound-effects-weapon-textures | `assets/sounds/arrow_shot_*`, `bolt_shot_*` |
 | Female Scream 1, Female Hurt Grunts & Groans | AuraVoice (Nocturnal_Vanguard) | CC0 1.0 | https://opengameart.org/content/female-scream-1, https://opengameart.org/content/female-hurt-grunts-groans | `assets/sounds/death_female_1`, `hurt_female_*` |
 | Magic Spell SFX | JaggedStone | CC0 1.0 | https://opengameart.org/content/magic-spell-sfx | `assets/sounds/portal_open.ogg` |
@@ -50,3 +50,5 @@ Dźwięki upadających przedmiotów (Claude, `tools/make_drop_sounds.py`, pobran
 Plansze wstępu (Claude, 2026-12-06), CC BY-SA 4.0: `assets/intro/intro_1..5.jpg` to sceny ustawione z modeli samej gry (`tools/make_intro.gd`) i przemalowane filtrem (`tools/paint_intro.py`); licencje użytych modeli jak w ich wpisach wyżej.
 
 Głosy postaci po polsku (Claude, `tools/make_voices.py`, 2026-12-06), CC BY-SA 4.0: `assets/voices/pl/*.wav` wygenerowane programem Piper (OHF-Voice/piper1-gpl, GPL-3.0, użyty tylko jako narzędzie) z głosami `pl_PL-darkman-medium` i `pl_PL-gosia-medium` z rhasspy/piper-voices (zbiory danych na licencji CC0). Modele głosów i program leżą w `packs/` (poza repozytorium).
+
+Okrzyk wojownika (Claude, 2026-12-07), CC BY-SA 4.0: `assets/sounds/war_cry.wav` to krótkie „Hoo!” wypowiedziane przez Piper głosem `pl_PL-darkman-medium` (CC0), obniżone i przycięte.
