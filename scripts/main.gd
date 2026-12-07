@@ -31,8 +31,12 @@ func _show_world() -> void:
 	hud = Hud.new()
 	hud.world = world
 	add_child(hud)
-	if intro and not Save.character.seen.has("intro"):
-		_play_intro()
+	if not Save.character.seen.has("intro"):
+		# A new hero starts in the default view from above.
+		Settings.third_person = false
+		Settings.save()
+		if intro:
+			_play_intro()
 
 
 ## The story boards on the first entry of a character. The world runs on

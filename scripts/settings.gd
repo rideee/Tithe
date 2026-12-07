@@ -54,8 +54,9 @@ var camera_yaw := GameCamera.YAW
 var camera_pitch := GameCamera.PITCH
 var camera_distance := GameCamera.DEFAULT_DISTANCE
 ## View from behind the hero, aimed with the mouse: over the shoulder, or with the
-## hero in the middle and the crosshair above the head.
-var third_person := true
+## hero in the middle and the crosshair above the head. Off by default: the game
+## starts in the view from above (author, 2026-12-07); F9/F10 turn it on.
+var third_person := false
 var behind_centered := true
 var mouse_sensitivity := 1.0
 ## Each view from behind: crosshair raised by this part of the screen height, and
@@ -239,7 +240,7 @@ func reset_options() -> void:
 	hide_helmet = false
 	show_numbers = false
 	show_fps = false
-	third_person = true
+	third_person = false
 	behind_centered = true
 	labels_hold = false
 	labels_shown = true

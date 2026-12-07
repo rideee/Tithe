@@ -2454,6 +2454,8 @@ func _village_look(folder: String) -> void:
 func _welcome() -> void:
 	# Polish has the recorded voices.
 	Lang.current = "pl"
+	# A view from behind left by another hero must not carry over to a new one.
+	Settings.third_person = true
 	Net.start_solo()
 	await _wait(0.5)
 	_check(Sound.is_speaking(), "the intro board is read aloud")
@@ -2463,6 +2465,7 @@ func _welcome() -> void:
 	var intro := get_children().filter(func(node: Node) -> bool: return node is IntroScreen)
 	_check(intro.size() == 1 and world.intro_playing, "a new character first sees the intro")
 	_check(not player.input_enabled, "the hero stands still during the intro")
+	_check(not Settings.third_person, "a new hero starts in the view from above")
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambience")), "the campfire is not heard during the intro")
 	var board: Control = intro[0]._frame
 	_check(absf(board.size.x / board.size.y - 16.0 / 9.0) < 0.01 and get_viewport().get_visible_rect().grow(1.0).encloses(board.get_rect()),
