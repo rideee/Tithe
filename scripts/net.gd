@@ -15,6 +15,9 @@ signal player_state(id: int, pos: Vector3, yaw: float, dodging: bool)
 const MAX_PLAYERS := 4
 const CONNECT_TIMEOUT := 8.0
 const HELLO_TIMEOUT := 5.0
+## A computer building the world answers nothing for several seconds; ENet's own
+## limits would count that as a lost connection. Milliseconds: least, most.
+const PEER_TIMEOUT := [20000, 60000]
 const MAX_COORD := 10000.0
 
 ## id -> { "name": String, "slot": int, "hero": String }
@@ -186,6 +189,7 @@ func _relay_state(id: int, pos: Vector3, yaw: float, dodging: bool) -> void:
 
 
 func _on_peer_connected(id: int) -> void:
+	_patient(id)
 	if is_host():
 		get_tree().create_timer(HELLO_TIMEOUT).timeout.connect(_drop_unregistered.bind(id))
 
@@ -198,6 +202,14 @@ func _on_peer_disconnected(id: int) -> void:
 		if other != 1:
 			_remove_player.rpc_id(other, id)
 	player_left.emit(id)
+
+
+## Waits longer before taking a silent peer for lost (see PEER_TIMEOUT).
+func _patient(id: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var peer := enet.get_peer(id) if enet else null
+	if peer:
+		peer.set_timeout(0, PEER_TIMEOUT[0], PEER_TIMEOUT[1])
 
 
 func _on_connected() -> void:
