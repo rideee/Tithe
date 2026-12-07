@@ -62,6 +62,20 @@ const ENEMIES := {
 		"range": 1.6, "windup": 0.32, "cooldown": 1.0,
 		"look": {"animal": "Wolf", "scale": 0.35, "tint": Color(0.66, 0.48, 0.32)},
 	},
+	# The collector's men-at-arms on the fields: sword and shield, grey order cloth.
+	"soldier": {
+		"life": 62.0, "xp": 17.0, "damage": 27.0, "speed": 3.2, "type": "melee",
+		"range": 2.0, "windup": 0.6, "cooldown": 1.5,
+		"look": {"female": false, "weapon": "sword_shield", "idle": "Sword_Idle", "scale": 1.12, "hair": Color("2c2620"), "tint": Color(0.86, 0.87, 0.92),
+			"parts": [["Male_Ranger_Body", Color(0.74, 0.75, 0.8)], "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots",
+				["Male_Ranger_Acc_Pauldron", Color(0.7, 0.2, 0.15)], "Male_Ranger_Head_Hood"]},
+	},
+	# Bulls of the burned farms, wild with hunger and smoke: slow to turn, fast to run.
+	"bull": {
+		"life": 120.0, "xp": 30.0, "damage": 34.0, "speed": 6.4, "type": "melee", "radius": 0.8,
+		"range": 2.3, "windup": 0.55, "cooldown": 1.8,
+		"look": {"animal": "Bull", "scale": 0.4, "tint": Color(0.66, 0.46, 0.36)},
+	},
 	# The tax collector of the order, mini-boss of the fields, before the tithe barn.
 	"collector": {
 		"life": 300.0, "xp": 160.0, "damage": 34.0, "speed": 3.3, "type": "melee", "boss": true, "radius": 0.5,

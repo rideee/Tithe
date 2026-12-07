@@ -11,6 +11,7 @@ var _intro: IntroScreen
 
 
 func _ready() -> void:
+	UiCursor.show("normal")
 	Net.session_started.connect(_show_world)
 	Net.session_ended.connect(_show_menu)
 	_show_menu("")
@@ -50,6 +51,7 @@ func _play_intro() -> void:
 
 func _show_menu(reason_key: String) -> void:
 	get_tree().paused = false
+	UiCursor.show("normal")
 	if is_instance_valid(_intro):
 		_intro.queue_free()
 	if world:

@@ -2,9 +2,15 @@ class_name Hud
 extends CanvasLayer
 ## In-game interface: action bar, windows, names on the ground and session info.
 
+## Seconds in a new area before its name shows, and before the same name may
+## show again.
+const REGION_SETTLE := 0.4
+const REGION_QUIET := 25.0
+
 var world: World
 var windows: ItemWindows
 var loot_labels: LootOverlay
+var health: HealthOverlay
 var bar: ActionBar
 var minimap: Minimap
 var big_map: Minimap
@@ -19,6 +25,13 @@ var _fps: Label
 var _death: DeathScreen
 var _banner: VBoxContainer
 var _banner_tween: Tween
+## The name of an area, shown on entering it.
+var _region: VBoxContainer
+var _region_tween: Tween
+var _area := ""
+var _area_left := 0.0
+## area -> time (s) it was last announced, so walking along a border is quiet.
+var _announced := {}
 ## Darkness that clears after going through a portal.
 var _fade: ColorRect
 var _fade_tween: Tween
@@ -39,6 +52,7 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(overlay)
+	health = overlay
 	loot_labels = LootOverlay.new()
 	loot_labels.world = world
 	loot_labels.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -78,6 +92,23 @@ func _ready() -> void:
 	(_banner.get_child(0) as Label).add_theme_color_override("font_color", Color("ffd977"))
 	_banner.hide()
 	root.add_child(_banner)
+	_region = VBoxContainer.new()
+	_region.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_region.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_region.offset_top = 240
+	_region.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_region.add_theme_constant_override("separation", 2)
+	_region.add_child(_label(58))
+	_region.add_child(_label(22))
+	(_region.get_child(0) as Label).add_theme_font_override("font", UiStyle.TITLE_FONT)
+	(_region.get_child(0) as Label).add_theme_color_override("font_color", Color("e9dcb8"))
+	(_region.get_child(1) as Label).add_theme_color_override("font_color", Color("b9a27a"))
+	for label: Label in _region.get_children():
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		label.add_theme_constant_override("outline_size", 8)
+	_region.hide()
+	root.add_child(_region)
 	Save.leveled_up.connect(_show_level)
 
 	bar = ActionBar.new()
@@ -126,11 +157,25 @@ func _ready() -> void:
 	windows.chat = chat
 
 
-func _process(_delta: float) -> void:
+## Red over an enemy, gold over what a click would use, bronze otherwise.
+func _pick_cursor() -> void:
+	var kind := "normal"
+	if Settings.mouse_captured or windows.owns_mouse():
+		kind = "normal"
+	elif loot_labels.owns_mouse():
+		kind = "talk"
+	elif health.aimed():
+		kind = "attack"
+	UiCursor.show(kind)
+
+
+func _process(delta: float) -> void:
 	# The session may have ended earlier in this frame.
 	if not Net.active:
 		return
 	world.elder_listened = windows.partner.get("kind", "") == "elder"
+	_pick_cursor()
+	_watch_area(delta)
 	_fps.visible = Settings.show_fps
 	if Settings.show_fps:
 		_fps.text = "FPS: %d" % Engine.get_frames_per_second()
@@ -254,6 +299,54 @@ func _show_level(level: int) -> void:
 	_banner_tween.tween_interval(3.0)
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.8)
 	_banner_tween.tween_callback(_banner.hide)
+
+
+## Announces the area the local hero walks into once they have stayed in it for
+## a moment. The first area of a session is not announced.
+func _watch_area(delta: float) -> void:
+	var me := world.local_player()
+	if me == null or world.intro_playing:
+		return
+	var area := "village" if World.in_camp(me.global_position) else world.map.area_at(me.global_position)
+	if _area.is_empty():
+		_area = area
+		_announced[area] = Time.get_ticks_msec() / 1000.0
+		return
+	if area == _area:
+		_area_left = REGION_SETTLE
+		return
+	_area_left -= delta
+	if _area_left > 0.0:
+		return
+	_area = area
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_announced.get(area, -INF)) > REGION_QUIET:
+		_announced[area] = now
+		show_region(area)
+
+
+func show_region(area: String) -> void:
+	(_region.get_child(0) as Label).text = Lang.t("region." + area)
+	var levels := {
+		"forest": [1, ForestMap.MAX_LEVEL],
+		"fields": [ForestMap.FIELD_LEVEL, ForestMap.FIELD_MAX_LEVEL],
+	}
+	(_region.get_child(1) as Label).text = Lang.t("region.levels", {"from": levels[area][0], "to": levels[area][1]}) \
+			if levels.has(area) else Lang.t("region.safe")
+	_region.modulate.a = 0.0
+	_region.show()
+	if _region_tween:
+		_region_tween.kill()
+	_region_tween = create_tween()
+	_region_tween.tween_property(_region, "modulate:a", 1.0, 0.7)
+	_region_tween.tween_interval(2.6)
+	_region_tween.tween_property(_region, "modulate:a", 0.0, 1.3)
+	_region_tween.tween_callback(_region.hide)
+
+
+## Text of the area name on screen, or "" when none is shown (for tests).
+func region_shown() -> String:
+	return (_region.get_child(0) as Label).text if _region.visible else ""
 
 
 func _map(large: bool) -> Minimap:

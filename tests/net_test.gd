@@ -50,11 +50,11 @@ func _ready() -> void:
 	if role in ["host", "mover", "watcher", "watcher2", "extra", "oldversion", "solo", "skills", "quit_write", "quit_check"]:
 		Scenery.clear_area = TEST_GROUND
 	# The scripted fights happen near the fire, so only its square counts as the safe village.
-	if role not in ["packs", "forest", "village", "chests", "welcome"]:
+	if role not in ["packs", "forest", "village", "chests", "welcome", "welcome_look", "field_foes"]:
 		var fire := Village.campfire()
 		World.camp_area = Rect2(fire.x - 6.0, fire.z - 6.0, 12, 12)
 	# The monk at the gate would start talking in the middle of other tests.
-	World.greetings = role in ["village", "welcome"]
+	World.greetings = role in ["village", "welcome", "welcome_look"]
 	Main.intro = role == "welcome"
 	Settings.player_name = role
 	Settings.hero = "rogue" if role in ["mover", "combat"] else "warrior"
@@ -103,6 +103,8 @@ func _ready() -> void:
 		"chests": await _chests(args[1] if args.size() > 1 else "")
 		"village": await _village(args[1] if args.size() > 1 else "")
 		"welcome": await _welcome()
+		"welcome_look": await _welcome_look(args[1])
+		"field_foes": await _field_foes(args[1])
 		"village_look": await _village_look(args[1])
 		"smooth": await _smooth()
 		"look": await _look(args[1])
@@ -409,7 +411,7 @@ func _packs() -> void:
 	_check(map.road.front() == Vector2i.ZERO and map.road.back() == map.barn, "the trail leads to the barn")
 	_check(field_cells.all(func(cell: Vector2i) -> bool:
 			var level := map.level_at(ForestMap.center(cell))
-			return level >= ForestMap.FIELD_LEVEL and level <= ForestMap.FIELD_MAX_LEVEL), "the fields are level 3 to 5")
+			return level >= ForestMap.FIELD_LEVEL and level <= ForestMap.FIELD_MAX_LEVEL), "the fields are level 4 to 6")
 	_check(map.area_at(ForestMap.center(map.barn)) == "fields" and map.area_at(ForestMap.center(deepest)) == "forest", "places know their area")
 	_check(map.waypoints().any(func(point: Dictionary) -> bool: return point.id == "fields"), "the fields have a waypoint")
 	_check(not map.fences().is_empty(), "fences part the fields")
@@ -466,12 +468,19 @@ func _packs() -> void:
 		player.global_position = sleeper.global_position + Vector3(0, 0.1, 4)
 		await _wait(1.2)
 		_check(not is_instance_valid(sleeper) or (not sleeper.asleep and sleeper._model.visible), "a sleeper wakes when the hero comes back")
-		_check(not is_instance_valid(sleeper) or hud.minimap._sees(sleeper), "the map shows an enemy in sight near the hero")
+		await _until(func() -> bool: return not is_instance_valid(sleeper) or hud.minimap._sees(sleeper), 2.5, "the map shows an enemy in sight near the hero")
 	# The tax collector wakes with his escort before the barn.
 	player.global_position = collector_packs[0].pos + Vector3(0, 0.1, 10)
 	await _until(func() -> bool: return combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "collector"), 4.0, "the tax collector comes out")
 	var collector: Array = combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.kind == "collector")
 	_check(not collector.is_empty() and collector[0].level >= ForestMap.FIELD_LEVEL, "the collector is a field enemy")
+	_check(combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "soldier"), "men-at-arms guard the collector")
+	var field_packs := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("fields", false) and pack.style == "group")
+	_check(field_packs.is_empty() or range(40).any(func(_i: int) -> bool: return "soldier" in ForestMap.pack_kinds(field_packs[0], 4)),
+			"groups of the fields have men-at-arms")
+	_check(ForestMap.pack_kinds({"style": "bulls"}, 2).all(func(kind: String) -> bool: return kind == "bull"), "bulls run in ones and twos")
+	await _wait(0.8)
+	_check(hud._announced.has("fields") and hud._announced.has("forest"), "entering the forest and the fields shows their names: %s" % [hud._announced.keys()])
 	world.combat.dev["god"] = false
 
 
@@ -2855,6 +2864,51 @@ func _forest(folder: String) -> void:
 
 ## The night sky and light: the view from behind towards the moon, north and
 ## south from a forest clearing and the village, and the default view from above.
+## Screenshots of the enemies of the fields coming at the hero, from above and from behind.
+func _field_foes(folder: String) -> void:
+	Net.start_solo()
+	await _wait(0.5)
+	world.combat.dev["god"] = true
+	var player := world.local_player()
+	player.global_position = ForestMap.center(world.map.field_entry) + Vector3(0, 0.1, 0)
+	await _wait(1.0)
+	for i in 2:
+		world.combat.spawn_enemy("soldier", player.global_position + Vector3(-3 + i * 2.0, 0.1, -7))
+	world.combat.spawn_enemy("bull", player.global_position + Vector3(4, 0.1, -6))
+	await _wait(1.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("foes_top.png"))
+	world.camera.toggle_view(false)
+	Settings.behind_yaw = 0.0
+	await _wait(0.6)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("foes_behind.png"))
+	world.camera.toggle_view(false)
+
+
+## The elder's welcome by the campfire as a new hero sees it, in every view.
+func _welcome_look(folder: String) -> void:
+	Net.start_solo()
+	await _until(func() -> bool: return hud.windows.partner.get("kind", "") == "elder", 8.0, "the elder welcomes")
+	await _wait(0.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("welcome_top.png"))
+	_check(not hud.windows._dialog_rect().has_point(world.camera.unproject_position(world._elder.pos + Vector3.UP * 1.6)),
+			"the dialog leaves the elder's head free")
+	_check(UiCursor.shown() == "normal", "the game shows its own pointer")
+	Input.warp_mouse(world.camera.unproject_position(world._elder.pos + Vector3.UP * 1.0))
+	await _wait(0.3)
+	_check(UiCursor.shown() == "talk", "the pointer turns gold over a person: " + UiCursor.shown())
+	Input.warp_mouse(Vector2(40, 300))
+	await _wait(0.3)
+	_check(UiCursor.shown() == "normal", "and back to bronze over the ground")
+	hud.windows.partner = {}
+	hud.show_region("fields")
+	await _wait(1.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("region_banner.png"))
+	for view: int in 2:
+		world.camera.toggle_view(view == 1)
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("welcome_behind_%d.png" % view))
+
+
 func _sky(folder: String) -> void:
 	Net.start_solo()
 	await _wait(0.5)

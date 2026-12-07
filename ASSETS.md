@@ -51,6 +51,8 @@ Plansze wstępu (Claude, 2026-12-06), CC BY-SA 4.0: `assets/intro/intro_1..5.jpg
 
 Pierwsze głosy postaci po polsku (Claude, 2026-12-06) zostały wygenerowane programem Piper (OHF-Voice/piper1-gpl, GPL-3.0, użyty tylko jako narzędzie) z głosami `pl_PL-darkman-medium` i `pl_PL-gosia-medium` z rhasspy/piper-voices (zbiory danych CC0). Od 2026-12-07 zastąpiły je nagrania Supertonic opisane niżej.
 
+Kursory myszy (Claude, 2026-12-07), CC BY-SA 4.0: `assets/ui/cursor.png`, `cursor_attack.png` i `cursor_talk.png` narysowane skryptem `tools/make_cursors.py` (grot z brązu, czerwony nad wrogiem, jasnozłoty nad osobą lub rzeczą do użycia).
+
 Okrzyk wojownika (Claude, 2026-12-07), CC BY-SA 4.0: `assets/sounds/war_cry.wav` to krótkie „Hoo!” wypowiedziane przez Piper głosem `pl_PL-darkman-medium` (CC0), obniżone i przycięte.
 
 Supertonic 3 (Supertone Inc.): kod przykładów na MIT, wagi `supertone-oss-archive/supertonic-3` na BigScience OpenRAIL-M; licencja nie rości praw do wygenerowanego audio. Źródło: https://github.com/supertone-oss-archive/supertonic i https://huggingface.co/supertone-oss-archive/supertonic-3. Przypięta rewizja `aafc6e32416a594460b32413efc49d7fe4ce6d46`. Model, zależności, kod źródłowy i 100 próbek porównawczych są lokalne w `packs/voice-comparison` (poza repozytorium); generator próbek: `tools/make_supertonic_voices.py`.

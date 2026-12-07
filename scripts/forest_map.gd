@@ -97,11 +97,13 @@ const FIELD_KINDS := {
 	"pasture": {"chance": 0.4, "obstacles": 7},
 }
 const BARN_KIND := {"obstacles": 3}
-const FIELD_LEVEL := 3
-const FIELD_MAX_LEVEL := 5
+const FIELD_LEVEL := 4
+const FIELD_MAX_LEVEL := 6
 ## Groups keep this far from a burned farm, so nobody stands on its walls.
 const PACK_FARM_ROOM := 11.0
-const FIELD_PACK_STYLES := {"group": 0.55, "dogs": 0.25, "pair": 0.2}
+const FIELD_PACK_STYLES := {"group": 0.5, "dogs": 0.2, "pair": 0.15, "bulls": 0.15}
+## Plain groups of the fields: the collector's men more than robbers.
+const FIELD_PACK_KINDS := ["soldier", "soldier", "thug", "crossbowman"]
 const FIELD_POI_CHANCES := {"farm": 0.55, "wagon": 0.15, "chest": 0.3}
 ## The barn stands this far north of the middle of its part, its door south.
 const BARN_OFFSET := Vector3(0, 0, -7)
@@ -254,8 +256,10 @@ func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 			size = 2
 		elif style in ["wolves", "dogs"]:
 			size = rng.randi_range(3, 4)
+		elif style == "bulls":
+			size = rng.randi_range(1, 2)
 		placed.append(spot)
-		packs.append({"pos": spot, "cell": cell, "size": size, "spawned": false, "style": style, "turn": rng.randf() * TAU})
+		packs.append({"pos": spot, "cell": cell, "size": size, "spawned": false, "style": style, "turn": rng.randf() * TAU, "fields": fields})
 
 
 ## Kinds of enemies of a group, the first one first.
@@ -266,8 +270,11 @@ static func pack_kinds(pack: Dictionary, count: int) -> Array[String]:
 			"wolves": result.append("wolf")
 			"dogs": result.append("dog")
 			"cave": result.append("bear" if i == 0 else "bear_cub")
-			"collector": result.append("collector" if i == 0 else ["thug", "crossbowman"][i % 2])
-			_: result.append(PACK_KINDS[randi() % PACK_KINDS.size()])
+			"bulls": result.append("bull")
+			"collector": result.append("collector" if i == 0 else ["soldier", "crossbowman"][i % 2])
+			_:
+				var pool: Array = FIELD_PACK_KINDS if pack.get("fields", false) else PACK_KINDS
+				result.append(pool[randi() % pool.size()])
 	return result
 
 

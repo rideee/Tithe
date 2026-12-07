@@ -16,6 +16,7 @@ var windows: ItemWindows
 
 var _target: Enemy
 var _target_left := 0.0
+var _aimed := false
 
 
 func _process(delta: float) -> void:
@@ -23,12 +24,18 @@ func _process(delta: float) -> void:
 		return
 	_target_left -= delta
 	var aimed := _find_target()
+	_aimed = aimed != null
 	if aimed:
 		_target = aimed
 		_target_left = TARGET_HOLD
 	elif _target_left <= 0.0:
 		_target = null
 	queue_redraw()
+
+
+## Whether an enemy is under the mouse right now.
+func aimed() -> bool:
+	return _aimed
 
 
 ## Enemy under the mouse or the crosshair.

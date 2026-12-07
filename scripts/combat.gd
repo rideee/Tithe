@@ -271,7 +271,7 @@ func _update_packs(delta: float) -> void:
 		if pack.spawned or near == null:
 			continue
 		pack.spawned = true
-		var count: int = pack.size + (0 if style in ["pair", "cave"] else Net.players.size() - 1)
+		var count: int = pack.size + (0 if style in ["pair", "cave", "bulls"] else Net.players.size() - 1)
 		var kinds := ForestMap.pack_kinds(pack, count)
 		for i in count:
 			var setup := {"pack": index, "turn": float(pack.get("turn", 0.0)) + randf_range(-1.0, 1.0)}
@@ -327,7 +327,8 @@ func raise_alarm(source: Enemy, player_id: int) -> void:
 	var spot := _out_of_sight(player.sim_position)
 	if spot.is_finite():
 		for i in 2:
-			_spawn_queue.append([ForestMap.PACK_KINDS.pick_random(), spot + Vector3(i * 1.2, 0.1, 0), {"pack": -1, "target": player_id}])
+			var pool: Array = ForestMap.FIELD_PACK_KINDS if world.map.packs[pack].get("fields", false) else ForestMap.PACK_KINDS
+			_spawn_queue.append([pool.pick_random(), spot + Vector3(i * 1.2, 0.1, 0), {"pack": -1, "target": player_id}])
 
 
 ## A place far enough to be off the screen, in the forest and not behind a wall.

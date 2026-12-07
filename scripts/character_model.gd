@@ -518,6 +518,11 @@ func _add_weapons(weapon: String) -> void:
 			_ranged_weapon.hide()
 		"none":
 			pass
+		"sword_shield":
+			_melee_weapons = [_hold("hand_r", "sword")]
+			var shield := _hold("lowerarm_l", "shield")
+			shield.position = SHIELD_OFFSET
+			shield.rotation = SHIELD_ROTATION
 		"crossbow":
 			_ranged_weapon = _hold("hand_r", "crossbow")
 			# A crossbow points along the fingers instead of across the palm.
