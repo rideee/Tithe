@@ -6,6 +6,8 @@ extends CanvasLayer
 ## show again.
 const REGION_SETTLE := 0.4
 const REGION_QUIET := 25.0
+## Middle top of the area name, as parts of the screen.
+const REGION_SPOT := Vector2(0.33, 0.12)
 
 var world: World
 var windows: ItemWindows
@@ -92,10 +94,13 @@ func _ready() -> void:
 	(_banner.get_child(0) as Label).add_theme_color_override("font_color", Color("ffd977"))
 	_banner.hide()
 	root.add_child(_banner)
+	# Up and to the left of the middle, off the hero and the way ahead.
 	_region = VBoxContainer.new()
-	_region.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_region.anchor_left = REGION_SPOT.x
+	_region.anchor_right = REGION_SPOT.x
+	_region.anchor_top = REGION_SPOT.y
+	_region.anchor_bottom = REGION_SPOT.y
 	_region.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_region.offset_top = 240
 	_region.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_region.add_theme_constant_override("separation", 2)
 	_region.add_child(_label(58))

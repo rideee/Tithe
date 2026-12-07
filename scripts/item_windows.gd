@@ -1070,11 +1070,11 @@ func _place_dev_fields() -> void:
 		field.size = place.size
 		field.editable = Net.is_host()
 		if not field.has_focus():
-			field.text = String.num(DevTools.tuning[key], 2)
+			field.text = String.num(DevTools.tuning[key], 1)
 
 
 func _type_dev_value(key: String, text: String) -> void:
-	var cleaned := text.replace(",", ".").replace("×", "").replace("x", "").strip_edges()
+	var cleaned := text.replace(",", ".").replace("%", "").strip_edges()
 	if cleaned.is_valid_float() and Net.is_host():
 		DevTools.tune(key, cleaned.to_float())
 
@@ -1087,10 +1087,9 @@ func _click_dev_slider(mouse: Vector2, button: MouseButton) -> void:
 		if not Net.is_host():
 			show_message(Lang.t("dev.host_only"))
 		elif button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			var now: float = maxf(DevTools.tuning[keys[i]], DevTools.SLIDER_LOW)
-			DevTools.tune(keys[i], now * (1.1 if button == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1))
+			DevTools.step(keys[i], button == MOUSE_BUTTON_WHEEL_UP)
 		elif button == MOUSE_BUTTON_RIGHT:
-			DevTools.tune(keys[i], 1.0)
+			DevTools.tune(keys[i], DevTools.TUNING[keys[i]][2])
 		elif button == MOUSE_BUTTON_LEFT and _dev_track(i).grow_individual(10, 14, 10, 14).has_point(mouse):
 			_dev_sliding = keys[i]
 			_dev_slide_to(keys[i], mouse.x)
@@ -1101,13 +1100,9 @@ func _dev_slide_to(key: String, x: float) -> void:
 	DevTools.tune(key, DevTools.slider_value(key, clampf((x - track.position.x) / track.size.x, 0.0, 1.0)))
 
 
-## For drops the chance per enemy that the multiplier gives, like "6%".
+## The game's own value of a slider, like "(15%)"; the field shows the tuned one.
 func _dev_value_text(key: String) -> String:
-	var base: float = {"drop_items": Loot.ITEM_CHANCE, "drop_gold": Loot.GOLD_CHANCE,
-			"drop_potions": Loot.POTION_CHANCE, "drop_scrolls": Loot.SCROLL_CHANCE}.get(key, 0.0)
-	if base <= 0.0:
-		return ""
-	return "%s%%" % String.num(minf(base * DevTools.tuning[key], 1.0) * 100.0, 2)
+	return "(%s%%)" % String.num(DevTools.TUNING[key][2], 1)
 
 
 func _skills_rect() -> Rect2:
@@ -1616,8 +1611,8 @@ func _draw_dev(mouse: Vector2) -> void:
 		draw_style_box(UiStyle.box(Color(0.03, 0.025, 0.02, 0.95), Color(UiStyle.GOLD_DIM, 0.8), 4, 1), track)
 		if part > 0.0:
 			draw_style_box(UiStyle.box(Color(UiStyle.GOLD, 0.55), Color(0, 0, 0, 0), 4, 0), Rect2(track.position, Vector2(track.size.x * part, track.size.y)))
-		# Mark where ×1 is.
-		var one: float = track.position.x + track.size.x * DevTools.slider_part(key, 1.0)
+		# Mark the game's own value.
+		var one: float = track.position.x + track.size.x * DevTools.slider_part(key, DevTools.TUNING[key][2])
 		draw_line(Vector2(one, track.position.y - 4), Vector2(one, track.end.y + 4), Color(UiStyle.GOLD_DIM, 0.9), 1.0)
 		var knob := Vector2(track.position.x + track.size.x * part, track.get_center().y)
 		draw_circle(knob, 7.0, Color(0, 0, 0, 0.6), true, -1.0, true)
@@ -1659,6 +1654,9 @@ func _dev_icon(tool: String, c: Vector2) -> void:
 			for k in 10:
 				points.append(c + Vector2.UP.rotated(k * TAU / 10.0) * (9.0 if k % 2 == 0 else 4.0))
 			draw_colored_polygon(points, Color("ffa040") if tool == "legendary" else gold)
+		"waypoints":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(6, 0), c + Vector2(0, 8), c + Vector2(-6, 0)]), Color("7fb8f0"))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(3, 0), c + Vector2(0, 4), c + Vector2(-3, 0)]), Color("e8f4ff"))
 		"stat_points":
 			draw_rect(Rect2(c - Vector2(7, 2), Vector2(14, 4)), Color("8fe08a"))
 			draw_rect(Rect2(c - Vector2(2, 7), Vector2(4, 14)), Color("8fe08a"))
@@ -1796,6 +1794,7 @@ func _draw_sheet(mouse: Vector2) -> void:
 		["speed", "+%d%%" % roundi(sum.speed)],
 		["potion", "+%d%%" % roundi(sum.potion)],
 		["gold_find", "+%d%%" % roundi(sum.gold)],
+		["magic_find", "+%d%%" % roundi(sum.magic_find)],
 	]
 	for i in rows.size():
 		var y := area.position.y + 264 + i * 25

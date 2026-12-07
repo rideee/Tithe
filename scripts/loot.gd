@@ -3,7 +3,7 @@ extends Node3D
 ## Items on the ground. The host rolls and owns them. Drops from enemies are
 ## private to one player; items thrown away by players are visible to everyone.
 
-const ITEM_CHANCE := 0.06
+const ITEM_CHANCE := 0.15
 const GOLD_CHANCE := 0.15
 const POTION_CHANCE := 0.15
 const TONIC_CHANCE := 0.06
@@ -36,16 +36,21 @@ func _ready() -> void:
 ## Host: rolls separate loot for every player.
 func drop_from_enemy(pos: Vector3, level: int) -> void:
 	for id: int in Net.players:
-		if _rng.randf() < GOLD_CHANCE * DevTools.tuning.drop_gold:
+		if _rng.randf() < DevTools.part("drop_gold"):
 			var found: float = world.combat.totals_of(id).gold
 			var amount := roundi(_rng.randi_range(3, 12) * Items.growth(level) * (1.0 + found / 100.0))
 			Net.send_event_private(id, "gold", [amount, pos])
-		for supply: Array in [["potions", POTION_CHANCE * DevTools.tuning.drop_potions],
-				["tonics", TONIC_CHANCE * DevTools.tuning.drop_potions], ["scrolls", SCROLL_CHANCE * DevTools.tuning.drop_scrolls]]:
+		for supply: Array in [["potions", DevTools.part("drop_potions")],
+				["tonics", TONIC_CHANCE * DevTools.part("drop_potions") / POTION_CHANCE], ["scrolls", DevTools.part("drop_scrolls")]]:
 			if _rng.randf() < supply[1]:
 				Net.send_event_private(id, "supply", [supply[0], Vector3(pos.x + _rng.randf_range(-1, 1), 0.05, pos.z + _rng.randf_range(-1, 1))])
-		if _rng.randf() < ITEM_CHANCE * DevTools.tuning.drop_items:
-			place(Items.roll(level, _rng), pos + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)), id)
+		if _rng.randf() < DevTools.part("drop_items"):
+			place(roll_for(id, level, _rng), pos + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)), id)
+
+
+## An item found by a player: magic find on their gear makes better ones likelier.
+func roll_for(id: int, level: int, rng: RandomNumberGenerator) -> Dictionary:
+	return Items.roll(level, rng, world.combat.totals_of(id).get("magic_find", 0.0), DevTools.tuning.item_rarity)
 
 
 ## Supplies are collected by walking over them, up to the limit.

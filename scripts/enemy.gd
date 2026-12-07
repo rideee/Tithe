@@ -83,41 +83,10 @@ func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maxi
 	add_child(_model)
 	_model.build(_stats.look)
 	_model.step_volume = -17.0
-	if is_boss():
-		_mark_boss()
 
 
 func is_boss() -> bool:
 	return _stats.get("boss", false)
-
-
-## A mini-boss stands in a slowly turning ring of embers and a dull red light,
-## so it is told apart from its escort at a glance.
-func _mark_boss() -> void:
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.85
-	torus.outer_radius = 1.0
-	torus.rings = 32
-	ring.mesh = torus
-	ring.scale = Vector3(1, 0.04, 1)
-	ring.position.y = 0.04
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(2.2, 0.55, 0.18)
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.albedo_color.a = 0.85
-	ring.material_override = glow
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_model.add_child(ring)
-	var turn := ring.create_tween().set_loops()
-	turn.tween_property(ring, "rotation:y", TAU, 6.0).from(0.0)
-	var light := OmniLight3D.new()
-	light.position = Vector3(0, 1.2, 0)
-	light.light_color = Color(1.0, 0.35, 0.18)
-	light.light_energy = 1.4
-	light.omni_range = 4.5
-	_model.add_child(light)
 
 
 ## Host only: settings of a fresh enemy from its group: { pack, turn, chatty, target }.

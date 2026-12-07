@@ -12,6 +12,9 @@ const ENEMIES_PER_PACKET := 40
 const WAKE_RANGE := 50.0
 ## Rolls of loot a mini-boss drops (enemies with "boss" in Data.ENEMIES).
 const BOSS_LOOT := 4
+## Chance for each hero that a legendary item a mini-boss wears falls from him,
+## besides his ordinary loot.
+const WORN_UNIQUE_CHANCE := 0.08
 ## Share of life the elder's sword gives back for each kill.
 const ELDERS_HEAL := 0.08
 ## Hidden groups jump out when a hero comes this close, from this far around
@@ -359,7 +362,7 @@ func spawn_enemy(kind: String, pos: Vector3) -> int:
 	var id := _next_id
 	_next_id += 1
 	var level := place_level(pos)
-	var life: float = Data.enemy_life(kind, Net.players.size(), ng_level, level) * DevTools.tuning.enemy_life
+	var life: float = Data.enemy_life(kind, Net.players.size(), ng_level, level) * DevTools.part("enemy_life")
 	Net.send_event("enemy_spawn", [id, kind, pos, life, life, level])
 	return id
 
@@ -438,6 +441,16 @@ func _player_hits(enemy: Enemy, amount: float, direction: Vector3, knockback: fl
 	_damage_enemy(enemy, amount, direction, knockback, attacker, critical)
 
 
+## Legendary items a mini-boss wears: each hero may find them on his body.
+func _drop_worn(enemy: Enemy, pos: Vector3) -> void:
+	for unique: String in Data.ENEMIES[enemy.kind].get("wears", []):
+		for id: int in Net.players:
+			if randf() < WORN_UNIQUE_CHANCE * DevTools.part("drop_items") / Loot.ITEM_CHANCE:
+				var item := Items.create_unique(unique, enemy.level + ng_level * 15)
+				item.known = false
+				world.loot.place(item, pos + Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2)), id)
+
+
 func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: float, attacker: int, critical := false) -> void:
 	var pos := enemy.global_position
 	var left := maxf(enemy.life - amount, 0.0)
@@ -448,6 +461,7 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 		for roll in (BOSS_LOOT if boss else 1):
 			world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
 		if boss:
+			_drop_worn(enemy, pos)
 			Net.send_event("boss_down", [enemy.kind, pos])
 		if enemy.kind == "bear" and world.map.cave_spot.is_finite() and pos.distance_to(world.map.cave_spot) < World.BEAR_REACH:
 			cave_chest_open = true
@@ -510,7 +524,7 @@ func enemy_melee(enemy: Enemy, reach: float, arc: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, enemy.yaw())
 	for id: int in world.players:
 		if _in_arc(enemy.global_position, forward, world.players[id].sim_position, reach + 0.3, arc):
-			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, enemy.level) * DevTools.tuning.enemy_damage, enemy.global_position)
+			damage_player(id, Data.enemy_damage(enemy.kind, ng_level, enemy.level) * DevTools.part("enemy_damage"), enemy.global_position)
 
 
 func enemy_shoots(enemy: Enemy, speed: float) -> void:
@@ -575,7 +589,7 @@ func _projectile_hits(p: Dictionary, from: Vector3, to: Vector3) -> bool:
 		for id: int in world.players:
 			var player: Player = world.players[id]
 			if not player.downed and not player.sim_dodging and _touches(player.sim_position, from, to):
-				damage_player(id, p.damage * DevTools.tuning.enemy_damage, from)
+				damage_player(id, p.damage * DevTools.part("enemy_damage"), from)
 				return true
 	else:
 		for enemy: Enemy in enemies.values():
@@ -682,7 +696,7 @@ func _open_chest(id: int, index: int) -> void:
 	rng.randomize()
 	var level := area_level(poi.pos) + 1
 	for i in rng.randi_range(2, 3):
-		world.loot.place(Items.roll(level, rng), poi.pos + Vector3(1.4, 0, 0).rotated(Vector3.UP, PI * 0.25 + i * 0.9), id)
+		world.loot.place(world.loot.roll_for(id, level, rng), poi.pos + Vector3(1.4, 0, 0).rotated(Vector3.UP, PI * 0.25 + i * 0.9), id)
 	Net.send_event_private(id, "chest_opened", [index])
 
 
@@ -703,7 +717,7 @@ func _give_ring(id: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	for i in rng.randi_range(2, 3):
-		world.loot.place(Items.roll(level + 1, rng), front + Vector3(1.3, 0, 0).rotated(Vector3.UP, PI * 0.6 + i * 1.1), id)
+		world.loot.place(world.loot.roll_for(id, level + 1, rng), front + Vector3(1.3, 0, 0).rotated(Vector3.UP, PI * 0.6 + i * 1.1), id)
 
 
 ## Testing tools; the request is accepted from the host's own machine only.

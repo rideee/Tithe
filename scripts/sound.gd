@@ -28,6 +28,13 @@ var _tracks: Array[AudioStream] = []
 var _music: AudioStreamPlayer
 ## The line being said now (`say`).
 var _voice: AudioStreamPlayer
+## Blows, shouts and cries were too loud next to everything else (author,
+## 2026-12-07): this many decibels lower wherever they are played.
+const QUIETER := {
+	"hurt": -7.0, "hurt_female": -7.0, "death": -6.0, "death_female": -6.0, "war_cry": -5.0,
+	"punch": -6.0, "hit_heavy": -6.0, "block": -5.0, "swing": -5.0, "roll": -3.0,
+	"fire_blast": -3.0, "bolt_hit": -3.0, "bolt_shot": -2.0, "arrow_shot": -2.0,
+}
 var _music_on := false
 var _ambience_hushed := false
 var _track_index := -1
@@ -94,7 +101,7 @@ func play_at(sound: String, pos: Vector3, volume_db := 0.0, pitch_spread := 0.08
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
 	player.bus = "Effects"
-	player.volume_db = volume_db
+	player.volume_db = volume_db + QUIETER.get(sound, 0.0)
 	player.unit_size = UNIT_SIZE
 	player.max_distance = MAX_DISTANCE
 	player.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)

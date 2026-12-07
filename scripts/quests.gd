@@ -11,6 +11,9 @@ const KILLED := 2
 const LIST := {
 	"ring": {"giver": "monk", "gold": 300, "xp": 700, "item": "monks_ring"},
 	"collector": {"giver": "elder", "gold": 600, "xp": 1500, "foe": "collector", "reward_item": "elders_sword"},
+	# The elder's daughter, taken north on a cart: the thread of the kidnapped,
+	# which ends in the mine. It stays open until that part of the act exists.
+	"missing": {"giver": "elder", "gold": 0, "xp": 0, "story": true},
 }
 
 
@@ -83,6 +86,8 @@ static func goal(id: String) -> String:
 				DONE: return "quest.collector.done"
 				KILLED: return "quest.collector.goal_return"
 			return "quest.collector.goal_find"
+		"missing":
+			return "quest.missing.goal"
 	return ""
 
 

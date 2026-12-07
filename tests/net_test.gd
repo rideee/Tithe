@@ -475,6 +475,13 @@ func _packs() -> void:
 	var collector: Array = combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.kind == "collector")
 	_check(not collector.is_empty() and collector[0].level >= ForestMap.FIELD_LEVEL, "the collector is a field enemy")
 	_check(combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "soldier"), "men-at-arms guard the collector")
+	if not collector.is_empty():
+		DevTools.tune("drop_items", 100.0)
+		for i in 20:
+			combat._drop_worn(collector[0], collector[0].global_position)
+		_check(world.loot._ground.values().any(func(entry: Dictionary) -> bool: return entry.item.get("unique", "") == "tithe_taker"),
+				"the collector's own legendary sword can fall from him")
+		DevTools.tuning = DevTools.defaults()
 	var field_packs := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("fields", false) and pack.style == "group")
 	_check(field_packs.is_empty() or range(40).any(func(_i: int) -> bool: return "soldier" in ForestMap.pack_kinds(field_packs[0], 4)),
 			"groups of the fields have men-at-arms")
@@ -1304,6 +1311,12 @@ func _items() -> void:
 			_check(false, "item survives JSON: %s vs %s" % [item, copy])
 			break
 	_check(rarities[0] > rarities[1] and rarities[1] > rarities[2] and rarities[2] > rarities[3] and rarities[3] > 8, "rarities %s" % [rarities])
+	var plain := Items.rarity_weights()
+	_check(range(4).all(func(i: int) -> bool: return is_equal_approx(plain[i], Items.RARITY_WEIGHTS[i])), "the default chances are the game's: %s" % plain)
+	var lucky := Items.rarity_weights(200.0)
+	_check(lucky[1] > plain[1] * 2.9 and lucky[2] > plain[2] * 2.0 and lucky[3] > plain[3] * 1.5 and lucky[3] < plain[3] * 3.0, "magic find raises better items, legendary ones least: %s" % lucky)
+	_check(Items.rarity_weights(0.0, 0.0)[0] > 0.0 and Items.rarity_weights(0.0, 0.0)[3] == 0.0, "rarity 0% gives only normal items")
+	_check(Lang.has("affix.magic_find") and Lang.has("stats.magic_find") and Lang.has("suffix.magic_find"), "magic find has its texts")
 	_check(heroes.size() == 3, "loot for every class drops")
 	for bad: Variant in [null, 5, {}, {"base": "nope", "rarity": 0, "level": 1}, {"base": "hood", "rarity": "x", "level": 1},
 			{"base": "hood", "rarity": 3, "level": 1}, {"base": "hood", "rarity": 0, "level": NAN}]:
@@ -2065,22 +2078,23 @@ func _windows(folder: String) -> void:
 	_check(not player.downed, "immortality works")
 	var life_row := DevTools.TUNING.keys().find("enemy_life")
 	await _click(hud.windows._dev_track(life_row).end + Vector2(0, -4), MOUSE_BUTTON_LEFT)
-	_check(is_equal_approx(DevTools.tuning.enemy_life, 100.0), "slider raises enemy life up to ×100")
+	_check(is_equal_approx(DevTools.tuning.enemy_life, 10000.0), "slider raises enemy life up to 10000%")
 	await _click(hud.windows._dev_slider_row(life_row).get_center(), MOUSE_BUTTON_RIGHT)
-	_check(is_equal_approx(DevTools.tuning.enemy_life, 1.0), "right button resets a slider")
+	_check(is_equal_approx(DevTools.tuning.enemy_life, 100.0), "right button puts back the game's value")
 	var items_row := DevTools.TUNING.keys().find("drop_items")
 	await _click(hud.windows._dev_track(items_row).position + hud.windows._dev_track(items_row).size * Vector2(0.25, 0.5), MOUSE_BUTTON_LEFT)
-	_check(absf(DevTools.tuning.drop_items - 0.1) < 0.011 and hud.windows._dev_value_text("drop_items").begins_with("0.6"), "drop slider shows the chance (%s)" % hud.windows._dev_value_text("drop_items"))
+	_check(absf(DevTools.tuning.drop_items - 25.0) < 1.0 and absf(DevTools.part("drop_items") - 0.25) < 0.01, "a quarter of the drop slider is a 25%% chance (%.1f)" % DevTools.tuning.drop_items)
 	var field: LineEdit = hud.windows._dev_fields["drop_gold"]
 	await _click(field.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	field.text = "3,5"
+	field.text = "3,5%"
 	field.text_submitted.emit(field.text)
 	await _wait(0.1)
-	_check(is_equal_approx(DevTools.tuning.drop_gold, 3.5) and not hud.windows.is_typing(), "a typed multiplier counts")
+	_check(is_equal_approx(DevTools.tuning.drop_gold, 3.5) and is_equal_approx(DevTools.part("drop_gold"), 0.035) and not hud.windows.is_typing(), "a typed 3.5% is a 3.5% chance")
 	await _wait(0.3)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("w_dev.png"))
-	DevTools.tune("drop_items", 1.0)
-	DevTools.tune("drop_gold", 1.0)
+	DevTools.tuning = DevTools.defaults()
+	DevTools.run("waypoints", world)
+	_check(world.waypoints.all(func(point: Dictionary) -> bool: return point.id in Save.character.waypoints), "the tools unlock every waypoint")
 	DevTools.run("god", world)
 	DevTools.run("skill_points", world)
 	_check(Progress.free_skill_points(Save.character.build) == old_level + 11, "extra skill points")

@@ -30,6 +30,7 @@ const ELDER_QUEST := {
 	"collector_accepted": {"text": "dialog.elder.collector_accepted", "options": [{"text": "dialog.bye"}]},
 	"collector_where": {"text": "dialog.elder.collector_where", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
 	"collector_done": {"text": "dialog.elder.collector_done", "options": [{"text": "dialog.bye"}]},
+	"missing_accepted": {"text": "dialog.elder.missing_accepted", "options": [{"text": "dialog.back", "goto": "start"}, {"text": "dialog.bye"}]},
 }
 
 const MONK := {
@@ -86,6 +87,7 @@ static func _people() -> Dictionary:
 	result.elder.merge(ELDER_QUEST)
 	# The page about the collector offers his quest; the greeting page takes the report.
 	result.elder.collector.options.push_front({"text": "dialog.elder.collector_accept", "action": "accept_collector", "if": "collector_new"})
+	result.elder.missing.options.push_front({"text": "dialog.elder.missing_accept", "action": "accept_missing", "if": "missing_new"})
 	result.elder.start.options.push_front({"text": "dialog.elder.collector_report", "action": "report_collector", "if": "collector_killed"})
 	result.elder.start.options.insert(1, {"text": "dialog.elder.collector_where_ask", "goto": "collector_where", "if": "collector_seek"})
 	return result
@@ -104,6 +106,7 @@ static func allowed(option: Dictionary) -> bool:
 		"collector_new": return Quests.stage("collector") == 0
 		"collector_seek": return Quests.stage("collector") == 1
 		"collector_killed": return Quests.stage("collector") == Quests.KILLED
+		"missing_new": return Quests.stage("missing") == 0
 	return true
 
 
@@ -128,6 +131,9 @@ static func run(action: String) -> Array:
 		"accept_collector":
 			Quests.start("collector")
 			return ["collector_accepted", {}]
+		"accept_missing":
+			Quests.start("missing")
+			return ["missing_accepted", {}]
 		"report_collector":
 			Quests.finish("collector")
 			return ["collector_done", Quests.LIST.collector]

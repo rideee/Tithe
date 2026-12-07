@@ -9,6 +9,8 @@ const SLOTS: Array[String] = ["weapon", "offhand", "head", "body", "hands", "leg
 const RARITY_COLORS: Array[Color] = [Color("c9c5ba"), Color("6f8fe0"), Color("e0cf5a"), Color("c88a3c")]
 const LEGENDARY_TEXT := Color("ffb057")
 const RARITY_WEIGHTS: Array[float] = [58.0, 32.0, 9.2, 0.8]
+## Share (%) of found items better than normal: magic, rare and legendary.
+const BETTER_SHARE := 42.0
 ## Legendary weapons and armour are better already as plain pieces.
 const UNIQUE_DAMAGE := 1.35
 const UNIQUE_ARMOR := 1.6
@@ -67,11 +69,12 @@ const AFFIXES := {
 	"resource_regen": [1, 3, false, ["head", "body", "legs", "amulet", "ring"]],
 	"speed": [3, 7, false, ["feet", "legs"]],
 	"gold": [8, 25, false, ["head", "hands", "amulet", "ring"]],
+	"magic_find": [5, 15, false, ["head", "hands", "amulet", "ring"]],
 	"potion": [5, 15, false, ["body", "legs", "amulet"]],
 	"potion_slots": [1, 2, false, ["body", "legs", "amulet", "ring"]],
 	"resource": [4, 10, false, ["head", "body", "amulet", "ring"]],
 }
-const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "potion": 150.0, "potion_slots": 15.0, "life_leech": 15.0, "resource_on_hit": 20.0, "resource_regen": 20.0, "resource": 100.0}
+const CAPS := {"crit": 60.0, "crit_damage": 400.0, "speed": 35.0, "gold": 300.0, "magic_find": 300.0, "potion": 150.0, "potion_slots": 15.0, "life_leech": 15.0, "resource_on_hit": 20.0, "resource_regen": 20.0, "resource": 100.0}
 
 ## Each legendary item also has a power of its own, see power_text.* and:
 ## attack() below, Progress.shape() and Combat.
@@ -144,9 +147,23 @@ static func create_unique(unique: String, level: int) -> Dictionary:
 	return item
 
 
+## Weights of normal, magic, rare and legendary items. `better` is the share (%)
+## of items better than normal before magic find; magic find raises magic items
+## fully and rare and legendary ones with less and less effect, as in Diablo 2.
+static func rarity_weights(magic_find := 0.0, better := BETTER_SHARE) -> PackedFloat32Array:
+	var share := clampf(better, 0.0, 100.0) / BETTER_SHARE
+	var found := maxf(magic_find, 0.0)
+	return PackedFloat32Array([
+		100.0 - clampf(better, 0.0, 100.0),
+		RARITY_WEIGHTS[1] * share * (1.0 + found / 100.0),
+		RARITY_WEIGHTS[2] * share * (1.0 + found * 6.0 / (found + 600.0)),
+		RARITY_WEIGHTS[3] * share * (1.0 + found * 2.5 / (found + 250.0)),
+	])
+
+
 ## Completely random: the class of the finder never matters.
-static func roll(level: int, rng: RandomNumberGenerator) -> Dictionary:
-	var rarity := rng.rand_weighted(PackedFloat32Array(RARITY_WEIGHTS))
+static func roll(level: int, rng: RandomNumberGenerator, magic_find := 0.0, better := BETTER_SHARE) -> Dictionary:
+	var rarity := rng.rand_weighted(rarity_weights(magic_find, better))
 	if rarity == Rarity.UNIQUE:
 		var names := UNIQUES.keys().filter(func(key: String) -> bool:
 			return BASES[UNIQUES[key].base].level <= level + 2 and not UNIQUES[key].get("quest", false))

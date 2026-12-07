@@ -77,10 +77,12 @@ const ENEMIES := {
 		"look": {"animal": "Bull", "scale": 0.4, "tint": Color(0.66, 0.46, 0.36)},
 	},
 	# The tax collector of the order, mini-boss of the fields, before the tithe barn.
+	# He stands out by what he wears: legendary items in "wears" are seen on him
+	# and drop from him more often (Combat.WORN_UNIQUE_CHANCE).
 	"collector": {
 		"life": 300.0, "xp": 160.0, "damage": 34.0, "speed": 3.3, "type": "melee", "boss": true, "radius": 0.5,
-		"range": 2.3, "windup": 0.6, "cooldown": 1.4,
-		"look": {"female": false, "weapon": "sword", "idle": "Sword_Idle", "scale": 1.4, "hair": Color("3a2a20"), "tint": Color(0.5, 0.2, 0.18),
+		"range": 2.3, "windup": 0.6, "cooldown": 1.4, "wears": ["tithe_taker"],
+		"look": {"female": false, "weapon": "worn", "weapon_model": ["sword", 1.05, Color(0.85, 0.87, 0.9), true, "tithe_taker"], "idle": "Sword_Idle", "scale": 1.4, "hair": Color("3a2a20"), "tint": Color(0.5, 0.2, 0.18),
 			"parts": ["Male_Ranger_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted", "Hair_Beard"]},
 	},
 	"bear": {
