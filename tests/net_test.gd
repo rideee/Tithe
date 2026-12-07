@@ -122,6 +122,7 @@ func _ready() -> void:
 		"trees": await _tree_fade(args[1])
 		"shot": await _shot(args[1])
 		"forest": await _forest(args[1])
+		"sky": await _sky(args[1])
 		"perf": await _perf(Vector3.INF)
 		"swarm": await _swarm()
 		_: _check(false, "unknown role")
@@ -399,11 +400,29 @@ func _packs() -> void:
 	_check(map.level_at(Vector3.ZERO) == 1, "the village is level 1")
 	var deepest: Vector2i = map.path.back()
 	_check(map.level_at(ForestMap.center(deepest)) > 2, "deep forest is stronger")
+	# The fields lie beyond the end of the path, behind a fence with a gap.
+	var field_cells := map.all_cells().filter(func(cell: Vector2i) -> bool: return map.area[cell] == "fields")
+	_check(field_cells.size() >= ForestMap.FIELD_ROWS * 2, "the fields have parts: %d" % field_cells.size())
+	_check(map.joined(deepest, map.field_entry) and map.area[map.field_entry] == "fields", "the end of the path opens to the fields")
+	_check(again.area == map.area and again.barn == map.barn, "the same seed gives the same fields")
+	_check(map.kinds[map.barn] == "barn" and map.barn.y == ForestMap.ROWS + ForestMap.FIELD_ROWS - 1, "the tithe barn stands in the far row")
+	_check(map.road.front() == Vector2i.ZERO and map.road.back() == map.barn, "the trail leads to the barn")
+	_check(field_cells.all(func(cell: Vector2i) -> bool:
+			var level := map.level_at(ForestMap.center(cell))
+			return level >= ForestMap.FIELD_LEVEL and level <= ForestMap.FIELD_MAX_LEVEL), "the fields are level 3 to 5")
+	_check(map.area_at(ForestMap.center(map.barn)) == "fields" and map.area_at(ForestMap.center(deepest)) == "forest", "places know their area")
+	_check(map.waypoints().any(func(point: Dictionary) -> bool: return point.id == "fields"), "the fields have a waypoint")
+	_check(not map.fences().is_empty(), "fences part the fields")
+	var collector_packs := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "collector")
+	_check(collector_packs.size() == 1 and collector_packs[0].cell == map.barn, "the tax collector waits at the barn")
+	_check(ForestMap.pack_kinds(collector_packs[0], 5)[0] == "collector", "the collector leads his group")
 	# Groups wait in the big parts of the forest, none of them in the camp.
 	var gate := ForestMap.GATE + Vector3(0, 0.1, 2.5)
 	world.local_player().global_position = gate
 	await _wait(1.0)
 	_check(world.local_player().life == world.local_player().totals.max_life, "camp is safe")
+	# Deep in, groups of the forest and the fields wake at once: the hero must live to see them.
+	world.combat.dev["god"] = true
 	# The map is random, so the nearest group may be farther than the gate's reach:
 	# walk towards it until it is just within reach.
 	var open := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") != "ambush")
@@ -447,6 +466,12 @@ func _packs() -> void:
 		await _wait(1.2)
 		_check(not is_instance_valid(sleeper) or (not sleeper.asleep and sleeper._model.visible), "a sleeper wakes when the hero comes back")
 		_check(not is_instance_valid(sleeper) or hud.minimap._sees(sleeper), "the map shows an enemy in sight near the hero")
+	# The tax collector wakes with his escort before the barn.
+	player.global_position = collector_packs[0].pos + Vector3(0, 0.1, 10)
+	await _until(func() -> bool: return combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "collector"), 4.0, "the tax collector comes out")
+	var collector: Array = combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.kind == "collector")
+	_check(not collector.is_empty() and collector[0].level >= ForestMap.FIELD_LEVEL, "the collector is a field enemy")
+	world.combat.dev["god"] = false
 
 
 ## Forest chests: Kimi's models (mossy near the village, bound in iron deeper
@@ -2756,6 +2781,18 @@ func _forest(folder: String) -> void:
 		player.global_position = poi.pos + Vector3(5, 0.1, 5)
 		await _wait(1.2)
 		get_viewport().get_texture().get_image().save_png(folder.path_join("forest_%s.png" % poi.kind))
+	# The fields: crops, fences and the tax collector before the barn.
+	var crop_cells := map.all_cells().filter(func(c: Vector2i) -> bool: return map.kinds[c] == "field")
+	if not crop_cells.is_empty():
+		player.global_position = ForestMap.center(crop_cells[0]) + Vector3(6, 0.1, 6)
+		await _wait(1.5)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("fields_crops.png"))
+	player.global_position = ForestMap.center(map.field_entry) + Vector3(0, 0.1, 14)
+	await _wait(1.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("fields_entry.png"))
+	player.global_position = map.barn_spot + Vector3(0, 0.1, 15)
+	await _wait(3.0)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("fields_collector.png"))
 	Settings.map_shown = true
 	await _wait(0.4)
 	get_viewport().get_texture().get_image().save_png(folder.path_join("forest_map_seen.png"))
@@ -2776,6 +2813,30 @@ func _forest(folder: String) -> void:
 	for enemy: Enemy in world.combat.enemies.values():
 		world.combat._damage_enemy(enemy, 99999.0, Vector3.FORWARD, 0.0, 1)
 	await _measure("in the camp, none")
+
+
+## The night sky and light: the view from behind towards the moon, north and
+## south from a forest clearing and the village, and the default view from above.
+func _sky(folder: String) -> void:
+	Net.start_solo()
+	await _wait(0.5)
+	var player := world.local_player()
+	world.combat.dev["god"] = true
+	get_viewport().get_texture().get_image().save_png(folder.path_join("sky_top_village.png"))
+	player.global_position = ForestMap.center(world.map.path[2]) + Vector3(0, 0.1, 0)
+	await _wait(1.5)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("sky_top_forest.png"))
+	world.camera.toggle_view(true)
+	world.camera.behind_pitch = -0.05
+	for look: Array in [["north", 0.0], ["moon", deg_to_rad(160.0)], ["east", -PI / 2.0], ["south", PI]]:
+		Settings.behind_yaw = look[1]
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(folder.path_join("sky_behind_%s.png" % look[0]))
+	player.global_position = Village.campfire() + Vector3(0, 0.1, 4)
+	Settings.behind_yaw = 0.0
+	await _wait(1.2)
+	get_viewport().get_texture().get_image().save_png(folder.path_join("sky_behind_village.png"))
+	world.camera.toggle_view(true)
 
 
 func _join_and_fill() -> void:

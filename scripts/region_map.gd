@@ -10,6 +10,7 @@ const PAPER_DARK := Color(0.55, 0.45, 0.31)
 const INK := Color(0.24, 0.17, 0.1)
 const FOREST_INK := Color(0.2, 0.27, 0.16)
 const ROAD := Color(0.45, 0.3, 0.17)
+const FIELD_INK := Color(0.55, 0.42, 0.12)
 const RUNE := Color(0.22, 0.45, 0.85)
 const MARGIN := 46.0
 
@@ -121,8 +122,17 @@ func _draw() -> void:
 		var rect := ForestMap.cell_rect(cell)
 		var corner: Vector2 = at.call(Vector3(rect.position.x, 0, rect.position.y))
 		var shade := Rect2(corner, rect.size * scale)
-		draw_rect(shade.grow(-1), Color(FOREST_INK, 0.13))
 		rng.seed = hash(cell)
+		if world.map.area.get(cell) == "fields":
+			# Fields: a pale patch with furrows.
+			draw_rect(shade.grow(-1), Color(FIELD_INK, 0.16))
+			var rows := 7
+			for i in rows:
+				var y := shade.position.y + (i + 0.5) / rows * shade.size.y
+				var bend := rng.randf_range(-0.08, 0.08) * shade.size.y
+				draw_line(Vector2(shade.position.x + 4, y), Vector2(shade.end.x - 4, y + bend), Color(FIELD_INK, 0.35), 1.0, true)
+			continue
+		draw_rect(shade.grow(-1), Color(FOREST_INK, 0.13))
 		for i in 40:
 			var spot := shade.position + Vector2(rng.randf(), rng.randf()) * shade.size
 			_tree_mark(spot, scale * rng.randf_range(2.0, 3.2))
@@ -160,6 +170,13 @@ func _draw() -> void:
 	var end: Vector2 = at.call(ForestMap.center(world.map.path.back()))
 	if seen.has(world.map.path.back()):
 		_label(end, Lang.t("map.end"), 20, font)
+	if seen.has(world.map.field_entry):
+		_label(at.call(ForestMap.center(world.map.field_entry)) + Vector2(0, -6), Lang.t("map.fields"), 26, font)
+	if seen.has(world.map.barn):
+		var barn: Vector2 = at.call(world.map.barn_spot)
+		draw_rect(Rect2(barn - Vector2(6, 8), Vector2(12, 16)), Color(0.45, 0.25, 0.15, 0.85))
+		draw_rect(Rect2(barn - Vector2(6, 8), Vector2(12, 16)), INK, false, 1.0)
+		_label(barn + Vector2(0, -16), Lang.t("map.barn"), 15, font)
 	else:
 		_label(Vector2(frame.get_center().x, frame.position.y + 56), Lang.t("map.north"), 18, font, 0.6)
 	if world.map.cave_spot.is_finite() and seen.has(world.map.cave):
@@ -180,7 +197,7 @@ func _draw() -> void:
 		draw_arc(spot, 11.0 if hovered else 9.0, 0, TAU, 20, RUNE.lightened(0.4 if hovered else 0.0), 3.0, true)
 		draw_circle(spot, 3.5, RUNE.lightened(0.5))
 		if travel:
-			_label(spot + Vector2(0, 26), Lang.t("waypoint." + (point.id if point.id in ["village", "end", "cave"] else "forest")), 15, UiStyle.TEXT_FONT, 1.0 if hovered else 0.75)
+			_label(spot + Vector2(0, 26), Lang.t("waypoint." + (point.id if point.id in ["village", "end", "cave", "fields"] else "forest")), 15, UiStyle.TEXT_FONT, 1.0 if hovered else 0.75)
 	# Heroes.
 	for id: int in world.players:
 		var hero: Player = world.players[id]

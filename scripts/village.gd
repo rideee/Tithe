@@ -271,6 +271,141 @@ func cabin(scenery: Scenery, pos: Vector3, turn: float) -> void:
 	_thing("Crate_Wooden", PROPS, Transform3D(Basis(Vector3.UP, deg_to_rad(25.0)), pos + back + Vector3(1.2, 0, -0.4)), true)
 
 
+## The tithe barn of the order on the fields: a big brick house, its door to the
+## south, with crates and a cart of the taken tithe before it.
+func barn(scenery: Scenery, pos: Vector3) -> void:
+	_scenery = scenery
+	_house({"pos": pos, "turn": 0.0, "size": Vector2i(6, 8), "walls": "UnevenBrick", "chimney": false})
+	_thing("Stall_Cart_Empty", PROPS, Transform3D(Basis(Vector3.UP, deg_to_rad(-20.0)), pos + Vector3(5.2, 0, 3.0)), true)
+	_thing("FarmCrate_Apple", PROPS, Transform3D(Basis.IDENTITY, pos + Vector3(-4.2, 0, 3.4)), true)
+	_thing("FarmCrate_Carrot", PROPS, Transform3D(Basis(Vector3.UP, 0.4), pos + Vector3(-4.4, 0, 2.0)), true)
+	_thing("Barrel", PROPS, Transform3D(Basis.IDENTITY, pos + Vector3(-4.0, 0, -1.0)), true)
+	_thing("Bag", PROPS, Transform3D(Basis(Vector3.UP, 1.1), pos + Vector3(4.2, 0, 5.2)), false)
+
+
+## A burned farm: what is left of the walls of a house, black, without a roof,
+## with fallen beams, faint embers and smoke. The layout of the ruin comes from rng.
+func ruin(scenery: Scenery, pos: Vector3, turn: float, rng: RandomNumberGenerator) -> void:
+	_scenery = scenery
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = deg_to_rad(roundf(turn / 90.0) * 90.0)
+	scenery.add_child(root)
+	var size := Vector2i(4, 6) if rng.randf() < 0.5 else Vector2i(6, 6)
+	for place: Transform3D in ruin_parts(root, size, rng):
+		var body := scenery._solid_box(Vector3(FENCE_STEP, 3.0, 0.4), Vector3.ZERO)
+		body.transform = root.transform * place * Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0))
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.11, 0.095, 0.085)
+	black.roughness = 1.0
+	for beam in rng.randi_range(2, 4):
+		var piece := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(rng.randf_range(2.5, 4.5), 0.22, 0.22)
+		piece.mesh = mesh
+		piece.position = Vector3(rng.randf_range(-1.2, 1.2), 0.25, rng.randf_range(-2.0, 2.0))
+		piece.rotation = Vector3(0, rng.randf() * TAU, rng.randf_range(-0.35, 0.35))
+		root.add_child(piece)
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = black
+	var embers := OmniLight3D.new()
+	embers.position = Vector3(rng.randf_range(-1.0, 1.0), 0.4, rng.randf_range(-1.0, 1.0))
+	embers.light_color = Color(1.0, 0.42, 0.15)
+	embers.light_energy = 0.9
+	embers.omni_range = 3.2
+	root.add_child(embers)
+	var smoke := CPUParticles3D.new()
+	smoke.position = embers.position
+	smoke.amount = 14
+	smoke.lifetime = 5.0
+	smoke.preprocess = 5.0
+	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	smoke.emission_sphere_radius = 0.8
+	smoke.direction = Vector3.UP
+	smoke.spread = 12.0
+	smoke.gravity = Vector3(0.25, 0.35, 0)
+	smoke.initial_velocity_min = 0.4
+	smoke.initial_velocity_max = 0.8
+	smoke.scale_amount_min = 1.2
+	smoke.scale_amount_max = 2.2
+	var puff := QuadMesh.new()
+	puff.size = Vector2(1.2, 1.2)
+	var gray := StandardMaterial3D.new()
+	gray.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gray.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gray.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	gray.vertex_color_use_as_albedo = true
+	gray.albedo_color = Color(0.3, 0.29, 0.28, 0.22)
+	var soft := Gradient.new()
+	soft.set_color(0, Color(1, 1, 1, 1))
+	soft.set_color(1, Color(1, 1, 1, 0))
+	var round_puff := GradientTexture2D.new()
+	round_puff.gradient = soft
+	round_puff.fill = GradientTexture2D.FILL_RADIAL
+	round_puff.fill_from = Vector2(0.5, 0.5)
+	round_puff.fill_to = Vector2(0.5, 0.0)
+	gray.albedo_texture = round_puff
+	puff.material = gray
+	smoke.mesh = puff
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.0))
+	fade.add_point(0.2, Color(1, 1, 1, 1.0))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0.0))
+	smoke.color_ramp = fade
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(smoke)
+
+
+## Walls of a burned house under root: some gone, some broken low, the door
+## frame empty, the corner posts standing. Returns the places of the walls left.
+static func ruin_parts(root: Node3D, size: Vector2i, rng: RandomNumberGenerator) -> Array[Transform3D]:
+	var kept: Array[Transform3D] = []
+	var sides := [
+		[Vector3(0, 0, size.y / 2.0), Vector3.RIGHT, 0.0, size.x / 2],
+		[Vector3(0, 0, -size.y / 2.0), Vector3.LEFT, PI, size.x / 2],
+		[Vector3(size.x / 2.0, 0, 0), Vector3.FORWARD, PI / 2.0, size.y / 2],
+		[Vector3(-size.x / 2.0, 0, 0), Vector3.BACK, -PI / 2.0, size.y / 2],
+	]
+	for s in sides.size():
+		var side: Array = sides[s]
+		for i in side[3]:
+			var place := Transform3D(Basis(Vector3.UP, side[2]),
+					side[0] + side[1] * (-side[3] + 1.0 + i * 2.0))
+			var roll := rng.randf()
+			var low := rng.randf_range(0.3, 0.6)
+			if s == 0 and i == side[3] / 2:
+				_part(root, "Wall_Plaster_Door_Round", place)
+				kept.append(place)
+			elif roll < 0.3:
+				continue
+			elif roll < 0.65:
+				_part(root, "Wall_Plaster_Straight", place * Transform3D(Basis.IDENTITY.scaled(Vector3(1, low, 1)), Vector3.ZERO))
+				kept.append(place)
+			else:
+				_part(root, "Wall_Plaster_Window_Wide_Round" if (i + s) % 2 == 0 else "Wall_Plaster_Straight", place)
+				kept.append(place)
+	for x: float in [-size.x / 2.0, size.x / 2.0]:
+		for z: float in [-size.y / 2.0, size.y / 2.0]:
+			_part(root, "Corner_Exterior_Wood", Transform3D(Basis.IDENTITY, Vector3(x, 0, z)))
+	return kept
+
+
+## A fence along the lines given ([from, to]), solid like the village fence.
+func fence_lines(scenery: Scenery, lines: Array[Array]) -> void:
+	_scenery = scenery
+	var places: Array[Transform3D] = []
+	for line: Array in lines:
+		var from: Vector3 = line[0]
+		var to: Vector3 = line[1]
+		var length := from.distance_to(to)
+		var steps := maxi(roundi(length / FENCE_STEP), 1)
+		var along := (to - from) / length
+		var turn := Basis(Vector3.UP, atan2(-along.z, along.x))
+		for i in steps:
+			places.append(Transform3D(turn, from + along * (length * (i + 0.5) / steps)))
+	_fence_pieces(places, 0.4)
+
+
 static func _part(root: Node3D, model_name: String, place: Transform3D) -> void:
 	var part := Scenery._model(VILLAGE, model_name)
 	part.transform = place

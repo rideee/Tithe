@@ -438,7 +438,9 @@ func _damage_enemy(enemy: Enemy, amount: float, direction: Vector3, knockback: f
 	var left := maxf(enemy.life - amount, 0.0)
 	Net.send_event("enemy_hit", [enemy.id, left, amount, direction, knockback, attacker, critical])
 	if left <= 0.0:
-		world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
+		# The tax collector carries what he took: several rolls of loot.
+		for roll in (4 if enemy.kind == "collector" else 1):
+			world.loot.drop_from_enemy(pos, enemy.level + ng_level * 15)
 		if enemy.kind == "bear" and world.map.cave_spot.is_finite() and pos.distance_to(world.map.cave_spot) < World.BEAR_REACH:
 			cave_chest_open = true
 			Net.send_event("cave_chest", [])

@@ -39,6 +39,16 @@ const PLANTS := [
 const PLANT_AREA := 3600.0
 ## The village has fewer plants: people walk there.
 const VILLAGE_PLANTS := 0.35
+## Wild plants on the fields, where the ground was tilled.
+const FIELD_PLANTS := 0.55
+## Crops of a field: the plant, its straw tint, rows apart, plants apart in a row.
+const CROP := "Grass_Wispy_Tall"
+const CROP_TINT := Color(2.5, 1.95, 0.8)
+const CROP_ROWS := 1.3
+const CROP_STEP := 0.45
+## Burned patches in a field: how many, radius.
+const BURNED := [1, 3]
+const BURNED_RADIUS := [3.0, 7.0]
 ## Dense forest around the map: how far it reaches, distance between trees,
 ## how far it keeps from the walls, size of the pieces drawn at once.
 const OUTER_REACH := 16.0
@@ -104,6 +114,9 @@ func build(rng: RandomNumberGenerator, map: ForestMap) -> void:
 		walls.append(wall)
 		_wall(rng, wall[0], wall[1], bushes)
 	_many("Bush_Common", bushes)
+	var fences := map.fences()
+	walls.append_array(fences)
+	Village.new().fence_lines(self, fences)
 	for index in map.pois.size():
 		_poi(map.pois[index], index, map)
 	if map.cave_spot.is_finite():
@@ -112,9 +125,14 @@ func build(rng: RandomNumberGenerator, map: ForestMap) -> void:
 		_waypoint(point.pos)
 	for cell: Vector2i in map.all_cells():
 		_fill_cell(rng, map, cell)
+	var crops: Array[Transform3D] = []
 	for cell: Vector2i in map.all_cells():
-		_plants(rng, ForestMap.cell_rect(cell), 1.0)
-	_plants(rng, ForestMap.VILLAGE, VILLAGE_PLANTS)
+		if map.kinds[cell] == "field":
+			_crops(rng, map, cell, crops)
+	_many(CROP, crops, NATURE, false, CROP_TINT)
+	for cell: Vector2i in map.all_cells():
+		_plants(rng, ForestMap.cell_rect(cell), FIELD_PLANTS if map.area.get(cell) == "fields" else 1.0)
+	_plants(rng, ForestMap.VILLAGE, VILLAGE_PLANTS, true)
 	_outer_forest(rng, map)
 
 
@@ -160,8 +178,10 @@ func _wall(rng: RandomNumberGenerator, from: Vector3, to: Vector3, bushes: Array
 func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i) -> void:
 	var middle := ForestMap.center(cell)
 	var kind: String = map.kinds[cell]
-	var count: int = {"end": ForestMap.END_KIND, "cave": ForestMap.CAVE_KIND}.get(kind, ForestMap.KINDS.get(kind, ForestMap.END_KIND)).obstacles
-	var rock_share := 0.65 if kind in ["rocks", "cave"] else 0.25
+	var known: Dictionary = {"end": ForestMap.END_KIND, "cave": ForestMap.CAVE_KIND, "barn": ForestMap.BARN_KIND}
+	known.merge(ForestMap.FIELD_KINDS)
+	var count: int = known.get(kind, ForestMap.KINDS.get(kind, ForestMap.END_KIND)).obstacles
+	var rock_share := 0.65 if kind in ["rocks", "cave"] else 0.5 if map.area.get(cell) == "fields" else 0.25
 	var reach := ForestMap.CELL / 2.0 - 3.0
 	var keep_off: Array[Array] = []
 	for pack: Dictionary in map.packs:
@@ -204,9 +224,47 @@ func _fill_cell(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i) -> v
 			clumps.append([clump_middle, radius])
 
 
-## A cabin, an abandoned wagon or a chest worth opening.
+## Rows of grain over a field, across the cell one way or the other, leaving
+## the trail, the openings, the places of things and a few burned patches free.
+func _crops(rng: RandomNumberGenerator, map: ForestMap, cell: Vector2i, crops: Array[Transform3D]) -> void:
+	var rect := ForestMap.cell_rect(cell).grow(-2.0)
+	var across_x := rng.randf() < 0.5
+	var burned: Array[Array] = []
+	for i in rng.randi_range(BURNED[0], BURNED[1]):
+		burned.append([_random_spot(rng, rect), rng.randf_range(BURNED_RADIUS[0], BURNED_RADIUS[1])])
+	var keep_off: Array[Array] = burned.duplicate()
+	for poi: Dictionary in map.pois:
+		keep_off.append([poi.pos, 7.5])
+	for point: Dictionary in map.waypoints():
+		keep_off.append([point.pos, 3.5])
+	var length := rect.size.x if across_x else rect.size.y
+	var depth := rect.size.y if across_x else rect.size.x
+	var row := CROP_ROWS / 2.0
+	while row < depth:
+		var step := rng.randf() * CROP_STEP
+		while step < length:
+			var offset := Vector2(step, row) if across_x else Vector2(row, step)
+			var spot := Vector3(rect.position.x + offset.x + rng.randf_range(-0.15, 0.15), 0,
+					rect.position.y + offset.y + rng.randf_range(-0.15, 0.15))
+			var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.42, 0.6))
+			step += CROP_STEP
+			if _kept_clear(spot) or map.trail_distance(spot) < TRAIL_PLANTS + 0.6 or map.on_way(cell, spot, 1.2) 					or keep_off.any(func(spot_radius: Array) -> bool: return spot.distance_to(spot_radius[0]) < spot_radius[1]):
+				continue
+			crops.append(Transform3D(place, spot))
+		row += CROP_ROWS
+
+
+## A cabin, an abandoned wagon, a chest worth opening, a burned farm or the tithe barn.
 func _poi(poi: Dictionary, index: int, map: ForestMap) -> void:
 	match poi.kind:
+		"farm":
+			var ruin_rng := RandomNumberGenerator.new()
+			ruin_rng.seed = hash(poi.pos)
+			Village.new().ruin(self, poi.pos, poi.turn, ruin_rng)
+			_prop(PROPS, "Barrel", poi.pos + Vector3(4.2, 0, 2.6), 0.0)
+			_prop(PROPS, "Bucket_Wooden_1", poi.pos + Vector3(3.6, 0, 3.8), 30.0, false)
+		"barn":
+			Village.new().barn(self, poi.pos)
 		"cabin":
 			var village := Village.new()
 			village.cabin(self, poi.pos, poi.turn)
@@ -604,14 +662,14 @@ func _rock(pos: Vector3, variant: int, size: float, turn: float) -> void:
 
 ## Plants of one part of the map, drawn together. In the village they keep off
 ## the houses, the road from the gate and the campfire.
-func _plants(rng: RandomNumberGenerator, area: Rect2, share: float) -> void:
+func _plants(rng: RandomNumberGenerator, area: Rect2, share: float, village := false) -> void:
 	var houses := Village.footprints()
 	for plant: Array in PLANTS:
 		var places: Array[Transform3D] = []
 		for i in roundi(plant[1] * share * area.get_area() / PLANT_AREA):
 			var spot := _random_spot(rng, area)
 			var place := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(plant[2][0], plant[2][1]))
-			if share < 1.0 and (spot.distance_to(Village.campfire()) < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
+			if village and (spot.distance_to(Village.campfire()) < 7.0 or (absf(spot.x) < 3.0 and spot.z < 0.0)
 					or houses.any(func(house: Rect2) -> bool: return house.grow(0.3).has_point(Vector2(spot.x, spot.z)))):
 				continue
 			# Nothing grows on the trail or through a chest.
@@ -624,7 +682,7 @@ func _plants(rng: RandomNumberGenerator, area: Rect2, share: float) -> void:
 
 
 ## Many copies of one model drawn at once, with all its materials.
-func _many(model_name: String, places: Array[Transform3D], folder := NATURE, shadows := false) -> void:
+func _many(model_name: String, places: Array[Transform3D], folder := NATURE, shadows := false, tint := Color.WHITE) -> void:
 	if places.is_empty():
 		return
 	var source := _model(folder, model_name)
@@ -646,6 +704,10 @@ func _many(model_name: String, places: Array[Transform3D], folder := NATURE, sha
 	node.multimesh = multi
 	if mesh.get_surface_count() == 1:
 		node.material_override = instance.get_surface_override_material(0)
+		if tint != Color.WHITE:
+			var tinted: BaseMaterial3D = node.material_override.duplicate()
+			tinted.albedo_color *= tint
+			node.material_override = tinted
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	source.free()

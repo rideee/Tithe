@@ -56,6 +56,19 @@ const ENEMIES := {
 		"range": 1.7, "windup": 0.35, "cooldown": 1.1,
 		"look": {"animal": "Wolf", "scale": 0.4, "tint": Color(0.55, 0.52, 0.5)},
 	},
+	# Farm dogs gone wild on the burned farms of the fields.
+	"dog": {
+		"life": 26.0, "xp": 8.0, "damage": 13.0, "speed": 6.0, "type": "melee", "radius": 0.42,
+		"range": 1.6, "windup": 0.32, "cooldown": 1.0,
+		"look": {"animal": "Wolf", "scale": 0.35, "tint": Color(0.66, 0.48, 0.32)},
+	},
+	# The tax collector of the order, mini-boss of the fields, before the tithe barn.
+	"collector": {
+		"life": 300.0, "xp": 160.0, "damage": 34.0, "speed": 3.3, "type": "melee",
+		"range": 2.0, "windup": 0.6, "cooldown": 1.4,
+		"look": {"female": false, "weapon": "sword", "idle": "Sword_Idle", "scale": 1.14, "hair": Color("3a2a20"), "tint": Color(0.5, 0.2, 0.18),
+			"parts": ["Male_Ranger_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted", "Hair_Beard"]},
+	},
 	"bear": {
 		"life": 420.0, "xp": 120.0, "damage": 48.0, "speed": 3.6, "type": "melee", "radius": 0.9,
 		"range": 2.6, "windup": 0.8, "cooldown": 2.0,

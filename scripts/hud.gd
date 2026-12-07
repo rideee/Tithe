@@ -144,7 +144,7 @@ func _process(_delta: float) -> void:
 	var here: Player = world.local_player()
 	if here:
 		var spot := here.visual_position()
-		lines.append(Lang.t("hud.camp") if World.in_camp(spot) else Lang.t("hud.forest", {"level": world.combat.place_level(spot)}))
+		lines.append(Lang.t("hud.camp") if World.in_camp(spot) else Lang.t("hud." + ("fields" if world.map.area_at(spot) == "fields" else "forest"), {"level": world.combat.place_level(spot)}))
 	_info.text = "\n".join(lines)
 	# Session info and frames per second stand in the corners of the 16:9 strip
 	# on wide screens.

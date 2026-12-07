@@ -12,6 +12,13 @@ extends RefCounted
 ## end, not to every place. Deeper cells hold stronger enemies. Walls
 ## wander a little, so the forest has no straight edges. Everything comes from
 ## the given random generator, so all players get the same forest.
+##
+## Beyond the end of the forest lie the fields (the second area): a narrow cut
+## through the trees in the last forest part leads out to a block of open cells,
+## also walled by forest, with crops, fences between some parts, burned farms
+## and the tithe barn in the far row, where the tax collector waits. They use
+## the same grid of cells, so fights, levels, maps and waypoints work alike;
+## `area` tells which cell belongs where.
 
 const CELL := 48.0
 ## The village (x, z); its gate is in the middle of the northern fence.
@@ -78,6 +85,27 @@ var village_waypoint := VILLAGE_WAYPOINT
 const FOREST_WAYPOINTS := [[2, Vector3(5, 0, 5)], [-1, Vector3(6, 0, 6)]]
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
+## The fields: rows beyond the forest and cells across, how many of the edge
+## are cut off, borders between their parts (fences with a gap or open),
+## kinds of parts, enemy levels and what is worth finding there.
+const FIELD_ROWS := 4
+const FIELD_WIDTH := 4
+const FIELD_CUT := [1, 2]
+const FIELD_BORDERS := {"open": 0.7, "partial": 0.3}
+const FIELD_KINDS := {
+	"field": {"chance": 0.6, "obstacles": 4},
+	"pasture": {"chance": 0.4, "obstacles": 7},
+}
+const BARN_KIND := {"obstacles": 3}
+const FIELD_LEVEL := 3
+const FIELD_MAX_LEVEL := 5
+const FIELD_PACK_STYLES := {"group": 0.55, "dogs": 0.25, "pair": 0.2}
+const FIELD_POI_CHANCES := {"farm": 0.55, "wagon": 0.15, "chest": 0.3}
+## The barn stands this far north of the middle of its part, its door south.
+const BARN_OFFSET := Vector3(0, 0, -7)
+## Waypoint of the fields, from the middle of the first part beyond the forest.
+const FIELD_WAYPOINT := Vector3(7, 0, 6)
+
 ## Cell -> kind, for every cell of the forest. Cell (0, 0) lies just north of the gate.
 var kinds: Dictionary = {}
 ## Cell -> steps from the gate along the open ways.
@@ -99,6 +127,16 @@ var cave := Vector2i(0, -99)
 var cave_spot := Vector3.INF
 ## Things worth finding: { kind, pos, turn, cell }
 var pois: Array[Dictionary] = []
+## Cell -> "forest" or "fields".
+var area: Dictionary = {}
+## The first part of the fields, the key of the cut from the forest into it,
+## the part with the tithe barn and the middle of the barn.
+var field_entry := Vector2i(0, -99)
+var exit_joint := ""
+var barn := Vector2i(0, -99)
+var barn_spot := Vector3.INF
+## Cells from the gate to the barn: the forest path, then on through the fields.
+var road: Array[Vector2i] = []
 
 ## Host's enemy groups: { pos, cell, size, spawned }
 var packs: Array[Dictionary] = []
@@ -106,13 +144,21 @@ var packs: Array[Dictionary] = []
 
 func _init(rng: RandomNumberGenerator) -> void:
 	_lay_area(rng)
+	for cell: Vector2i in kinds:
+		area[cell] = "forest"
+	_lay_fields(rng)
 	_measure_depth()
 	_lay_trail(rng)
-	for cell: Vector2i in kinds:
-		kinds[cell] = "end" if cell == path.back() else _roll_kind(rng)
-	_place_cave(rng)
 	var cells := all_cells()
 	cells.sort()
+	for cell: Vector2i in cells:
+		if area[cell] == "fields":
+			kinds[cell] = "barn" if cell == barn else _roll(rng, _chances(FIELD_KINDS))
+		else:
+			kinds[cell] = "end" if cell == path.back() else _roll_kind(rng)
+	_place_cave(rng)
+	barn_spot = center(barn) + BARN_OFFSET
+	pois.append({"kind": "barn", "pos": barn_spot, "turn": 0.0, "cell": barn})
 	for cell: Vector2i in cells:
 		_place_pois(rng, cell)
 		_place_packs(rng, cell)
@@ -127,7 +173,17 @@ func waypoints() -> Array[Dictionary]:
 	# Always one near the bear's cave, in its part of the forest but off the rocks.
 	if cave_spot.is_finite():
 		result.append({"id": "cave", "pos": center(cave) + CAVE_WAYPOINT})
+	if has_cell(field_entry):
+		result.append({"id": "fields", "pos": center(field_entry) + FIELD_WAYPOINT})
 	return result
+
+
+## Which area a spot lies in: "village", "forest" or "fields".
+func area_at(pos: Vector3) -> String:
+	var cell := cell_at(pos)
+	if has_cell(cell) and cell_rect(cell).grow(0.01).has_point(Vector2(pos.x, pos.z)):
+		return area[cell]
+	return "village"
 
 
 ## A corner off the way to the end, about halfway there, with few neighbours.
@@ -136,7 +192,7 @@ func _place_cave(rng: RandomNumberGenerator) -> void:
 	var cells := all_cells()
 	cells.sort()
 	for cell: Vector2i in cells:
-		if cell in path:
+		if cell in path or area[cell] != "forest":
 			continue
 		var neighbours := STEPS.filter(func(step: Vector2i) -> bool: return has_cell(cell + step)).size()
 		var score: int = -absi(depth[cell] - CAVE_DEPTH) * 10 + (4 - neighbours) * 6 + rng.randi_range(0, 5)
@@ -150,16 +206,20 @@ func _place_cave(rng: RandomNumberGenerator) -> void:
 
 
 func _place_pois(rng: RandomNumberGenerator, cell: Vector2i) -> void:
-	if cell == Vector2i.ZERO or kinds[cell] in ["end", "cave"]:
+	if cell == Vector2i.ZERO or kinds[cell] in ["end", "cave", "barn"] or cell == field_entry:
 		return
-	for kind: String in POI_CHANCES:
-		if rng.randf() >= POI_CHANCES[kind]:
+	var fields: bool = area[cell] == "fields"
+	var chances: Dictionary = FIELD_POI_CHANCES if fields else POI_CHANCES
+	for kind: String in chances:
+		if rng.randf() >= chances[kind]:
 			continue
-		var reach := CELL / 2.0 - 7.0
+		# A burned farm is bigger: a ruin with its yard.
+		var room := 14.0 if kind == "farm" else 10.0
+		var reach := CELL / 2.0 - (10.0 if kind == "farm" else 7.0)
 		for attempt in 10:
 			var spot := center(cell) + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
-			if spot.distance_to(center(cell)) < 10.0 or pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < 10.0) \
-					or on_way(cell, spot, 5.0) or trail_distance(spot) < 6.0:
+			if spot.distance_to(center(cell)) < 10.0 or pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < room) \
+					or on_way(cell, spot, room / 2.0) or trail_distance(spot) < room / 2.0 + 1.0:
 				continue
 			# Fronts face the camera (south or east), so nothing hides behind them.
 			pois.append({"kind": kind, "pos": spot, "turn": [0.0, 90.0][rng.randi() % 2] + rng.randf_range(-15, 15), "cell": cell})
@@ -170,6 +230,11 @@ func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 	if cell == cave:
 		packs.append({"pos": cave_spot + Vector3(6, 0, 6), "cell": cell, "size": 3, "spawned": false, "style": "cave"})
 		return
+	if cell == barn:
+		# The tax collector with his escort before the door of the barn.
+		packs.append({"pos": barn_spot + Vector3(0, 0, 9), "cell": cell, "size": 5, "spawned": false, "style": "collector", "turn": 0.0})
+		return
+	var fields: bool = area[cell] == "fields"
 	var count := 2 if depth[cell] == 0 else rng.randi_range(PACKS_PER_CELL[0], PACKS_PER_CELL[1]) + (1 if kinds[cell] == "end" else 0)
 	var reach := CELL / 2.0 - 6.0
 	var placed: Array[Vector3] = []
@@ -181,11 +246,11 @@ func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 					and not pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < 5.0):
 				break
 		# Next to the village only plain groups, so the first fight is fair.
-		var style := "group" if depth[cell] == 0 else _roll(rng, PACK_STYLES)
+		var style := "group" if depth[cell] == 0 else _roll(rng, FIELD_PACK_STYLES if fields else PACK_STYLES)
 		var size := rng.randi_range(3, 5)
 		if style == "pair":
 			size = 2
-		elif style == "wolves":
+		elif style in ["wolves", "dogs"]:
 			size = rng.randi_range(3, 4)
 		placed.append(spot)
 		packs.append({"pos": spot, "cell": cell, "size": size, "spawned": false, "style": style, "turn": rng.randf() * TAU})
@@ -197,7 +262,9 @@ static func pack_kinds(pack: Dictionary, count: int) -> Array[String]:
 	for i in count:
 		match pack.get("style", "group"):
 			"wolves": result.append("wolf")
+			"dogs": result.append("dog")
 			"cave": result.append("bear" if i == 0 else "bear_cub")
+			"collector": result.append("collector" if i == 0 else ["thug", "crossbowman"][i % 2])
 			_: result.append(PACK_KINDS[randi() % PACK_KINDS.size()])
 	return result
 
@@ -241,11 +308,14 @@ func bounds() -> Rect2:
 	return result
 
 
-## Level of the place: 1 in the village and next to it, higher deeper in the forest.
+## Level of the place: 1 in the village and next to it, higher deeper in the
+## forest, and from FIELD_LEVEL on in the fields.
 func level_at(pos: Vector3) -> int:
 	var cell := cell_at(pos)
 	if not has_cell(cell) or not cell_rect(cell).grow(0.01).has_point(Vector2(pos.x, pos.z)):
 		return 1
+	if area[cell] == "fields":
+		return mini(FIELD_LEVEL + (depth[cell] - depth[field_entry]) / 2, FIELD_MAX_LEVEL)
 	return mini(1 + depth[cell] / 3, MAX_LEVEL)
 
 
@@ -279,7 +349,10 @@ func walls() -> Array[Array]:
 				# Shared sides are drawn once, by the cell further north or east.
 				if i < 2:
 					continue
+				var inside_fields: bool = area[cell] == "fields" and area[other] == "fields"
 				match borders[key(cell, other)]:
+					"partial" when inside_fields:
+						pass
 					"partial":
 						var along := (to - from).normalized()
 						var gap: Vector3 = gaps[key(cell, other)]
@@ -296,6 +369,25 @@ func walls() -> Array[Array]:
 						result.append([Vector3(piece[0], 0, from.z), Vector3(piece[1], 0, from.z)])
 			else:
 				result.append_array(_wobbly(from, to))
+	return result
+
+
+## Fences between parts of the fields: [from, to] with the gap left out.
+func fences() -> Array[Array]:
+	var result: Array[Array] = []
+	for joint: String in borders:
+		if borders[joint] != "partial":
+			continue
+		var cells := joint.split("|")
+		var a := Vector2i(int(cells[0].split(",")[0]), int(cells[0].split(",")[1]))
+		var b := Vector2i(int(cells[1].split(",")[0]), int(cells[1].split(",")[1]))
+		if area[a] != "fields" or area[b] != "fields":
+			continue
+		var middle := (center(a) + center(b)) / 2.0
+		var along := Vector3(0, 0, 1) if a.y == b.y else Vector3(1, 0, 0)
+		var gap: Vector3 = gaps[joint]
+		result.append([middle - along * CELL / 2.0, gap - along * GAP / 2.0])
+		result.append([gap + along * GAP / 2.0, middle + along * CELL / 2.0])
 	return result
 
 
@@ -435,15 +527,17 @@ func _way_to(goal: Vector2i) -> Array[Vector2i]:
 	return result
 
 
-## A winding trail from the gate through the gaps of the way to the end,
-## bending around the middles of its cells.
+## A winding trail from the gate through the gaps of the way to the end and on
+## through the fields to the barn, bending around the middles of its cells.
 func _lay_trail(rng: RandomNumberGenerator) -> void:
 	var points: Array[Vector3] = [GATE + Vector3(0, 0, 3), GATE]
-	for i in path.size():
+	for i in road.size():
 		if i > 0:
-			points.append(gaps[key(path[i - 1], path[i])])
+			points.append(gaps[key(road[i - 1], road[i])])
 		var bend := Vector3(rng.randf_range(-TRAIL_WANDER, TRAIL_WANDER), 0, rng.randf_range(-TRAIL_WANDER, TRAIL_WANDER))
-		points.append(center(path[i]) + (Vector3.ZERO if i == path.size() - 1 else bend))
+		# The road ends before the door of the barn.
+		var last := center(road[i]) + Vector3(0, 0, 4)
+		points.append(last if i == road.size() - 1 else center(road[i]) + bend)
 	points.append(points.back())
 	trail.clear()
 	for i in range(1, points.size() - 2):
@@ -485,10 +579,94 @@ func _measure_depth() -> void:
 
 
 func _roll_kind(rng: RandomNumberGenerator) -> String:
+	return _roll(rng, _chances(KINDS))
+
+
+static func _chances(table: Dictionary) -> Dictionary:
 	var chances := {}
-	for kind: String in KINDS:
-		chances[kind] = KINDS[kind].chance
-	return _roll(rng, chances)
+	for kind: String in table:
+		chances[kind] = table[kind].chance
+	return chances
+
+
+## The fields beyond the last row of the forest: a block of cells, a few of its
+## edge cut off, a tree of ways from the cell behind the end, fences or open
+## borders inside, one narrow cut from the end of the forest and closed forest
+## everywhere else between the areas. The barn lies in the far row.
+func _lay_fields(rng: RandomNumberGenerator) -> void:
+	var end: Vector2i = path.back()
+	field_entry = Vector2i(end.x, ROWS)
+	var left := end.x - rng.randi_range(1, FIELD_WIDTH - 2)
+	var cells: Array[Vector2i] = []
+	for y in range(ROWS, ROWS + FIELD_ROWS):
+		for x in range(left, left + FIELD_WIDTH):
+			cells.append(Vector2i(x, y))
+	var to_cut := rng.randi_range(FIELD_CUT[0], FIELD_CUT[1])
+	for attempt in 40:
+		if to_cut == 0:
+			break
+		var cell: Vector2i = cells[rng.randi() % cells.size()]
+		var edge := STEPS.any(func(step: Vector2i) -> bool: return not cells.has(cell + step))
+		var last_row := cells.filter(func(other: Vector2i) -> bool: return other.y == ROWS + FIELD_ROWS - 1).size()
+		if not edge or cell == field_entry or (cell.y == ROWS + FIELD_ROWS - 1 and last_row <= 2):
+			continue
+		cells.erase(cell)
+		if _reaches_all(field_entry, cells):
+			to_cut -= 1
+		else:
+			cells.append(cell)
+	cells.sort()
+	for cell: Vector2i in cells:
+		kinds[cell] = ""
+		area[cell] = "fields"
+	var reached: Array[Vector2i] = [field_entry]
+	var reach_set := {field_entry: true}
+	while reach_set.size() < cells.size():
+		var from: Vector2i = reached[rng.randi() % reached.size()]
+		var options: Array[Vector2i] = []
+		for step: Vector2i in STEPS:
+			if cells.has(from + step) and not reach_set.has(from + step):
+				options.append(from + step)
+		if options.is_empty():
+			continue
+		var next: Vector2i = options[rng.randi() % options.size()]
+		ways[key(from, next)] = true
+		reached.append(next)
+		reach_set[next] = true
+	for cell: Vector2i in cells:
+		for step: Vector2i in STEPS:
+			var next := cell + step
+			if not has_cell(next) or borders.has(key(cell, next)):
+				continue
+			var joint := key(cell, next)
+			if area[next] == "forest":
+				borders[joint] = "closed"
+				continue
+			borders[joint] = "open" if ways.has(joint) and rng.randf() < 0.5 else _roll(rng, FIELD_BORDERS)
+			var middle := (center(cell) + center(next)) / 2.0
+			var along := Vector3(0, 0, 1) if cell.y == next.y else Vector3(1, 0, 0)
+			gaps[joint] = middle + along * rng.randf_range(-(CELL - GAP) / 2.0 + 4.0, (CELL - GAP) / 2.0 - 4.0)
+	# The way out of the forest: a narrow cut in its wall.
+	exit_joint = key(end, field_entry)
+	borders[exit_joint] = "partial"
+	ways[exit_joint] = true
+	gaps[exit_joint] = (center(end) + center(field_entry)) / 2.0 + Vector3(rng.randf_range(-12.0, 12.0), 0, 0)
+	var far := cells.filter(func(cell: Vector2i) -> bool: return cell.y == ROWS + FIELD_ROWS - 1)
+	far.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return absi(a.x - field_entry.x) > absi(b.x - field_entry.x))
+	barn = far[0] if rng.randf() < 0.7 else far[rng.randi() % far.size()]
+	road = _way_to(barn)
+
+
+static func _reaches_all(start: Vector2i, cells: Array[Vector2i]) -> bool:
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for step: Vector2i in STEPS:
+			if cells.has(cell + step) and not seen.has(cell + step):
+				seen[cell + step] = true
+				queue.append(cell + step)
+	return seen.size() == cells.size()
 
 
 static func _roll(rng: RandomNumberGenerator, chances: Dictionary) -> String:
