@@ -135,7 +135,7 @@ The first runs all headless tests including a 4-player session (about 10 minutes
 | `grips` | One-handed swords and axes in either hand (plain, legendary, two at once): the handle passes through the middle of the fist, a legendary handle's middle sits in it; with a folder close-ups of each fist from three sides and the whole warrior | `weapon_mesh.gd`, `character_model.gd` weapon holding, own sword models |
 | `daggers` | Rogue's daggers: edge up from above, grip as held (no claws, no tilt) standing, tips off the body while running; with a folder close-ups of each fist and the legendary rogue from both sides | `character_model.gd`, `pose_modifier.gd`, dagger models |
 | `village` | Village layout (from the scene), people and conversations, trade, monk quest, cave chest, aura, waypoints, quest tracker and effect icons, F12 layout reset, defaults in the 16:9 strip of wide screens | `village.gd`, `scenes/village.tscn`, `dialogs.gd`, `shop.gd`, quests, `effect_bar.gd`, `region_map.gd` |
-| `host`, `mover`, `watcher`, `watcher2`, `extra`, `oldversion` | 4-player session: movement, dodge, late join, shared and private loot, portals, revive, leaving, full server, version mismatch | `net.gd`, anything sent between players (events, requests, sync) |
+| `host`, `mover`, `watcher`, `watcher2`, `extra`, `oldversion` | 4-player session (three clients join at once; a computer building the world is silent for seconds, so ENet peers wait `Net.PEER_TIMEOUT` 20–60 s before counting it lost): movement, dodge, late join, shared and private loot, portals, revive, leaving, full server, version mismatch | `net.gd`, anything sent between players (events, requests, sync) |
 
 Roles that need a window:
 
