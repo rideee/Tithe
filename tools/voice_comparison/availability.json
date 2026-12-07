@@ -1,0 +1,182 @@
+{
+  "intro.1": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.elder.tithe": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.elder.collector": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.monk.missing": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.monk.order": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.merchant.gamble": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.merchant.roads": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.smith.order": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.smith.iron": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  },
+  "dialog.hunter.who": {
+    "piper": true,
+    "elevenlabs": false,
+    "azure": false,
+    "google": false,
+    "supertonic": {
+      "M1": true,
+      "M2": true,
+      "M3": true,
+      "M4": true,
+      "M5": true,
+      "F1": true,
+      "F2": true,
+      "F3": true,
+      "F4": true,
+      "F5": true
+    }
+  }
+}

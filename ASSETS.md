@@ -49,6 +49,10 @@ Dźwięki upadających przedmiotów (Claude, `tools/make_drop_sounds.py`, pobran
 
 Plansze wstępu (Claude, 2026-12-06), CC BY-SA 4.0: `assets/intro/intro_1..5.jpg` to sceny ustawione z modeli samej gry (`tools/make_intro.gd`) i przemalowane filtrem (`tools/paint_intro.py`); licencje użytych modeli jak w ich wpisach wyżej.
 
-Głosy postaci po polsku (Claude, `tools/make_voices.py`, 2026-12-06), CC BY-SA 4.0: `assets/voices/pl/*.wav` wygenerowane programem Piper (OHF-Voice/piper1-gpl, GPL-3.0, użyty tylko jako narzędzie) z głosami `pl_PL-darkman-medium` i `pl_PL-gosia-medium` z rhasspy/piper-voices (zbiory danych na licencji CC0). Modele głosów i program leżą w `packs/` (poza repozytorium).
+Pierwsze głosy postaci po polsku (Claude, 2026-12-06) zostały wygenerowane programem Piper (OHF-Voice/piper1-gpl, GPL-3.0, użyty tylko jako narzędzie) z głosami `pl_PL-darkman-medium` i `pl_PL-gosia-medium` z rhasspy/piper-voices (zbiory danych CC0). Od 2026-12-07 zastąpiły je nagrania Supertonic opisane niżej.
 
 Okrzyk wojownika (Claude, 2026-12-07), CC BY-SA 4.0: `assets/sounds/war_cry.wav` to krótkie „Hoo!” wypowiedziane przez Piper głosem `pl_PL-darkman-medium` (CC0), obniżone i przycięte.
+
+Supertonic 3 (Supertone Inc.): kod przykładów na MIT, wagi `supertone-oss-archive/supertonic-3` na BigScience OpenRAIL-M; licencja nie rości praw do wygenerowanego audio. Źródło: https://github.com/supertone-oss-archive/supertonic i https://huggingface.co/supertone-oss-archive/supertonic-3. Przypięta rewizja `aafc6e32416a594460b32413efc49d7fe4ce6d46`. Model, zależności, kod źródłowy i 100 próbek porównawczych są lokalne w `packs/voice-comparison` (poza repozytorium); generator próbek: `tools/make_supertonic_voices.py`.
+
+Docelowe polskie głosy gry (Kimi, 2026-12-07), CC BY-SA 4.0: `assets/voices/pl/*.wav` wygenerowane lokalnie przez `tools/make_voices.py` z Supertonic 3. Przypisanie narrator M4, sołtys M3, mnich M2, kupiec M1, kowal M5, myśliwa F3; tempo i skróty tekstów zapisano w `assets/voices/pl/voices.json`. Zasady pisania i ponownego nagrywania: `docs/dialogi-i-glosy.md`.

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tithe — porównanie głosów</title>
+<style>
+:root{
+  --ink-950:oklch(0.16 0.012 70);--ink-900:oklch(0.21 0.014 70);--ink-800:oklch(0.28 0.015 70);
+  --paper-100:oklch(0.92 0.018 85);--paper-300:oklch(0.72 0.025 85);--bronze-500:oklch(0.65 0.09 70);
+  --page:var(--ink-950);--panel:var(--ink-900);--border:var(--ink-800);
+  --text:var(--paper-100);--muted:var(--paper-300);--accent:var(--bronze-500);
+}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{min-height:100dvh;background:var(--page);color:var(--text);font:16px/1.65 "Segoe UI",sans-serif}
+button,select,audio{font:inherit}button,select{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.4}
+button:focus-visible,select:focus-visible,audio:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+main{width:min(100% - 32px,960px);margin:0 auto;padding:48px 0}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:24px}
+h1{font:500 clamp(28px,5vw,44px)/1.15 Georgia,serif;letter-spacing:.01em}
+p{max-width:72ch}.intro{color:var(--muted);margin-top:12px}
+.controls{display:grid;gap:16px;margin:24px 0}
+label{display:grid;gap:8px;color:var(--muted);font-size:14px}
+select{width:100%;padding:12px 16px;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;min-height:48px}
+blockquote{border-left:2px solid var(--accent);padding:4px 0 4px 16px;margin:24px 0;font:20px/1.6 Georgia,serif}
+.direction{color:var(--muted);font-size:14px;margin-bottom:24px}
+.providers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px}
+#voice-select{margin-bottom:16px}
+.providers button{min-height:48px;padding:8px;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;transition:background .18s ease-out,border-color .18s ease-out}
+.providers button:hover:not(:disabled){background:var(--ink-800)}
+.providers button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.player{padding:20px 0;border-top:1px solid var(--border)}
+audio{display:block;width:100%;margin-top:12px}
+.status{min-height:28px;color:var(--muted);font-size:14px}
+.note{border-top:1px solid var(--border);padding-top:20px;margin-top:24px;color:var(--muted);font-size:14px}
+@media(max-width:600px){main{padding:24px 0}.providers{grid-template-columns:repeat(2,1fr)}blockquote{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Tithe — porównanie głosów</h1>
+    <p class="intro">Te same polskie kwestie w różnych silnikach. Dla lokalnego Supertonic możesz wybrać dziesięć różnych głosów.</p>
+  </header>
+  <div class="controls">
+    <label>Kwestia
+      <select id="line-select" aria-label="Wybierz kwestię"></select>
+    </label>
+  </div>
+  <blockquote id="line-text"></blockquote>
+  <p class="direction" id="line-direction"></p>
+  <div class="providers" role="group" aria-label="Silnik mowy">
+    <button type="button" data-provider="piper" aria-pressed="true">Piper</button>
+    <button type="button" data-provider="elevenlabs" aria-pressed="false">ElevenLabs</button>
+    <button type="button" data-provider="azure" aria-pressed="false">Azure</button>
+    <button type="button" data-provider="google" aria-pressed="false">Google</button>
+    <button type="button" data-provider="supertonic" aria-pressed="false">Supertonic</button>
+  </div>
+  <label id="voice-label" hidden>Głos Supertonic
+    <select id="voice-select" aria-label="Wybierz głos Supertonic">
+      <option value="M1">M1 — męski 1</option><option value="M2">M2 — męski 2</option>
+      <option value="M3">M3 — męski 3</option><option value="M4">M4 — męski 4</option>
+      <option value="M5">M5 — męski 5</option><option value="F1">F1 — żeński 1</option>
+      <option value="F2">F2 — żeński 2</option><option value="F3">F3 — żeński 3</option>
+      <option value="F4">F4 — żeński 4</option><option value="F5">F5 — żeński 5</option>
+    </select>
+  </label>
+  <div class="player">
+    <strong id="provider-name">Piper — obecna wersja gry</strong>
+    <audio id="audio" controls preload="none">Twoja przeglądarka nie obsługuje odtwarzania audio.</audio>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <p class="note">Przyciski bez wygenerowanej próbki są nieaktywne. Wszystkie nagrania porównawcze trafiają do lokalnego katalogu <code>packs/voice-comparison</code> i nie zmieniają gry. Supertonic generuje mowę w pełni lokalnie.</p>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

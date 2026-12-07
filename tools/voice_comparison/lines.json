@@ -1,0 +1,72 @@
+[
+  {
+    "key": "intro.1",
+    "speaker": "narrator",
+    "gender": "male",
+    "direction": "Spokojny, powolny narrator. Ponura opowieść, nie reklama.",
+    "text": "Między lasami leży dolina, od pokoleń pogrążona w ciszy. Na wzgórzu nad wsią stoi klasztor. Zakon twierdzi, że opiekuje się jej ludźmi."
+  },
+  {
+    "key": "dialog.elder.tithe",
+    "speaker": "elder",
+    "gender": "male",
+    "direction": "Starszy, zmęczony mężczyzna. Powaga i stłumiony gniew.",
+    "text": "Dziesięcina znaczyła kiedyś dziesiątą część plonów. Potem zaczęli brać trzecią. Dziś zabierają połowę zboża, a silniejszych chłopów pędzą do kopalni. Jak ktoś odmówi, podpalają mu dom."
+  },
+  {
+    "key": "dialog.elder.collector",
+    "speaker": "elder",
+    "gender": "male",
+    "direction": "Starszy mężczyzna. Pogarda dla poborca i ostrożna nadzieja na końcu.",
+    "text": "Przyjeżdża przy każdym nowiu, z najemnikami na uboczu. Gruby, w pięknym płaszczu, który kiedyś był ornatem. Gdyby tak ktoś zatrzymał go w lesie... cała wieś by to zapamiętała."
+  },
+  {
+    "key": "dialog.monk.missing",
+    "speaker": "monk",
+    "gender": "male",
+    "direction": "Dorosły mnich. Cicho, powściągliwie, z niepokojem.",
+    "text": "Wiem. W nocy słyszę wozy jadące pod klasztor. Pełne. Wracają puste. Ale najpierw musisz nabrać sił. Do tego jeszcze wrócimy."
+  },
+  {
+    "key": "dialog.monk.order",
+    "speaker": "monk",
+    "gender": "male",
+    "direction": "Mnich. Refleksyjnie, z narastającą goryczą, bez krzyku.",
+    "text": "Kiedyś karmiliśmy głodnych. Potem przyszła dziesięcina: najpierw zboże, potem srebro, na końcu ziemia. Wielu w zakonie porządnie się na niej wykarmiło. Świat byłby bez nich lepszy."
+  },
+  {
+    "key": "dialog.merchant.gamble",
+    "speaker": "merchant",
+    "gender": "male",
+    "direction": "Kupiec. Lekko konspiracyjnie i zachęcająco, ale naturalnie.",
+    "text": "Ludzie przynoszą to z lasu i nawet nie zaglądają do środka. Sam nie wiem, co tam znajdziesz. Nie dowiesz się, dopóki nie zapłacisz. Ale czasem trafia się prawdziwy skarb."
+  },
+  {
+    "key": "dialog.merchant.roads",
+    "speaker": "merchant",
+    "gender": "male",
+    "direction": "Kupiec. Rzeczowo, z namysłem; ostatnie zdanie nieśmiało i z nadzieją.",
+    "text": "Droga na północ idzie przez las, aż pod bramę klasztoru. Kto kontroluje tę drogę, kontroluje cały handel. A zakon płaci zbójom, żeby nikt poza nimi tamtędy nie chodził. Gdyby ktoś ją oczyścił... Ale o tym porozmawiamy innym razem."
+  },
+  {
+    "key": "dialog.smith.order",
+    "speaker": "smith",
+    "gender": "male",
+    "direction": "Twardy kowal. Krótko, tłumiony gniew; pytanie na końcu z pretensją.",
+    "text": "Mnisi kazali mi wykonać kajdany. Sto par. Odmówiłem. Tydzień później poborca podwoił nam daninę. Przypadek?"
+  },
+  {
+    "key": "dialog.smith.iron",
+    "speaker": "smith",
+    "gender": "male",
+    "direction": "Kowal. Rzeczowo i ciężko, z goryczą; ostatnie zdanie z lekkim szyderstwem.",
+    "text": "Kiedyś przywozili mi rudę z kopalni pod klasztorem. Dziś zakon zabiera wszystko, a do roboty pędzi ludzi z okolicznych wsi. Na czym mam pracować? Na tym, co zostaje po zbójach, których ktoś posłał do piachu."
+  },
+  {
+    "key": "dialog.hunter.who",
+    "speaker": "hunter",
+    "gender": "female",
+    "direction": "Doświadczona łowczyni. Suchy, pewny siebie ton; dowcip na końcu bez przesadnej kokieterii.",
+    "text": "Poluję na to, co jeszcze zostało w lesie. Ostatnio częściej trafiam na ludzi niż na zwierzynę. A zbóje? Też zwierzyna. Tylko głupsza."
+  }
+]
