@@ -6,8 +6,8 @@ extends CanvasLayer
 ## show again.
 const REGION_SETTLE := 0.4
 const REGION_QUIET := 25.0
-## Middle top of the area name, as parts of the screen.
-const REGION_SPOT := Vector2(0.33, 0.12)
+## Middle top of the area name, as parts of the screen: centred, near the top.
+const REGION_SPOT := Vector2(0.5, 0.07)
 
 var world: World
 var windows: ItemWindows
@@ -94,7 +94,7 @@ func _ready() -> void:
 	(_banner.get_child(0) as Label).add_theme_color_override("font_color", Color("ffd977"))
 	_banner.hide()
 	root.add_child(_banner)
-	# Up and to the left of the middle, off the hero and the way ahead.
+	# In the middle near the top edge, off the hero and the way ahead.
 	_region = VBoxContainer.new()
 	_region.anchor_left = REGION_SPOT.x
 	_region.anchor_right = REGION_SPOT.x
@@ -103,8 +103,8 @@ func _ready() -> void:
 	_region.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_region.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_region.add_theme_constant_override("separation", 2)
-	_region.add_child(_label(58))
-	_region.add_child(_label(22))
+	_region.add_child(_label(46))
+	_region.add_child(_label(19))
 	(_region.get_child(0) as Label).add_theme_font_override("font", UiStyle.TITLE_FONT)
 	(_region.get_child(0) as Label).add_theme_color_override("font_color", Color("e9dcb8"))
 	(_region.get_child(1) as Label).add_theme_color_override("font_color", Color("b9a27a"))
