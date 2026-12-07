@@ -23,6 +23,7 @@ Te zasady obowiązują przy pisaniu i poprawianiu polskich kwestii przeznaczonyc
 - **Kupiec:** mówi bezpośrednio do rozmówcy, lekko konspiracyjnie i sprzedażowo. Może zachęcać, ale bez jarmarcznego krzyku.
 - **Kowal:** mało słów, konkret, twarda logika i suchy sarkazm. Dobre są krótkie pytania retoryczne.
 - **Myśliwa:** pewność siebie, konkretne obserwacje i suchy dowcip. Bez kokieterii i bez udawania tajemniczej wieszczki.
+- **Poborca:** autorska interpretacja Michała, po obróbce niski, ciężki i agresywny głos. Groźba i władza nad ofiarą, krótkie twarde zdania i wyraźne puenta; bez teatralnego wrzasku i kaznodziejskiego patosu.
 
 ## Generowanie i zmiana głosów
 
@@ -33,3 +34,9 @@ Nagrania są stałą bazą do końca aktu pierwszego. **Przed każdym nowym gene
 Po zakończeniu generowania trzeba uruchomić `Godot --headless --editor --path . --import`, a następnie ponownie uruchomić grę. Bez tego Godot może odtwarzać poprzednie nagrania z cache.
 
 Model i zależności są lokalne, w ignorowanym `packs/voice-comparison`; nie dodawać ich do repozytorium. Docelowe WAV należą do własnych assetów Tithe na CC BY-SA 4.0, a pochodzenie modelu i jego licencję dokumentuje `ASSETS.md`.
+
+## Referencyjne nagrania interpretacji
+
+Porównywarka głosów ma lokalny rejestrator dziewięciu kwestii poborcy. Przeglądarka prosi o mikrofon dopiero po kliknięciu nagrywania; wyłącza automatyczną regulację, redukcję szumów i echa. Każde nagranie można odsłuchać, powtórzyć i zapisać jako mono WAV z natywną częstotliwością mikrofonu. Pliki trafiają do ignorowanego `packs/voice-comparison/recordings/<klucz>.wav`; jeśli serwer działa jeszcze bez endpointu zapisu, rejestrator pobiera WAV przez standardowy mechanizm przeglądarki (zwykle do folderu Pobrane). Nagrania nie są publikowane ani automatycznie używane przez grę. Po ponownym uruchomieniu serwera porównywarki dostępny jest lokalny endpoint zapisu, ograniczony do kluczy poborcy i plików WAV do 25 MB.
+
+`tools/process_collector_recordings.py` buduje kandydatów `collector-performance-heavy` z nagrań Michała: przycina ciszę, obniża ton o 2 półtony z zachowaniem tempa, wzmacnia niski fundament i pasmo ataku, dodaje lekkie nasycenie, wyrównuje aktywną głośność i ogranicza szczyty. Oryginałów nie nadpisuje; przetworzone pliki pozostają w `packs/voice-comparison` do akceptacji odsłuchowej.

@@ -33,6 +33,14 @@ blockquote{border-left:2px solid var(--accent);padding:4px 0 4px 16px;margin:24p
 audio{display:block;width:100%;margin-top:12px}
 .status{min-height:28px;color:var(--muted);font-size:14px}
 .note{border-top:1px solid var(--border);padding-top:20px;margin-top:24px;color:var(--muted);font-size:14px}
+.recorder{margin-top:40px;padding-top:28px;border-top:1px solid var(--border)}
+.recorder h2{font:500 26px/1.3 Georgia,serif;margin-bottom:8px}.recorder-intro{color:var(--muted);margin-bottom:20px}
+.recorder blockquote{margin:16px 0}.recording-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.recording-actions button{min-height:48px;padding:8px 16px;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.recording-actions button:hover:not(:disabled){background:var(--ink-800)}
+#record-button[data-recording="true"]{border-color:oklch(0.65 0.18 25);color:oklch(0.78 0.14 25)}
+#save-recording{border-color:var(--accent)}
+.recording-status{min-height:28px;color:var(--muted);font-size:14px}
 @media(max-width:600px){main{padding:24px 0}.providers{grid-template-columns:repeat(2,1fr)}blockquote{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -60,6 +68,15 @@ audio{display:block;width:100%;margin-top:12px}
     <button type="button" class="narrator-choice" data-provider="narrator-m3-low" aria-pressed="false">Narrator M3 niski</button>
     <button type="button" class="narrator-choice" data-provider="narrator-m4-low" aria-pressed="false">Narrator M4 niski</button>
     <button type="button" class="narrator-choice" data-provider="narrator-m5-low" aria-pressed="false">Narrator M5 niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m1-low" aria-pressed="false">M1 niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m2-low" aria-pressed="false">M2 niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m3-low" aria-pressed="false">M3 niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m5-low" aria-pressed="false">M5 niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m2-deep" aria-pressed="false">M2 bardzo niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m5-deep" aria-pressed="false">M5 bardzo niski</button>
+    <button type="button" class="collector-choice" data-provider="collector-m3-hard" aria-pressed="false">M3 szybki i twardy</button>
+    <button type="button" class="collector-choice" data-provider="collector-performance-original" aria-pressed="false">Twój oryginał</button>
+    <button type="button" class="collector-choice" data-provider="collector-performance-heavy" aria-pressed="false">Mocny i agresywny</button>
   </div>
   <label id="voice-label" hidden>Głos Supertonic
     <select id="voice-select" aria-label="Wybierz głos Supertonic">
@@ -76,7 +93,23 @@ audio{display:block;width:100%;margin-top:12px}
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
   <p class="note">Przyciski bez wygenerowanej próbki są nieaktywne. Wszystkie nagrania porównawcze trafiają do lokalnego katalogu <code>packs/voice-comparison</code> i nie zmieniają gry. Supertonic generuje mowę w pełni lokalnie.</p>
+
+  <section class="recorder" aria-labelledby="recorder-title">
+    <h2 id="recorder-title">Nagraj interpretację poborcy</h2>
+    <p class="recorder-intro">Przeczytaj kwestię z właściwym tempem, akcentami i emocją. Możesz odsłuchać nagranie, powtórzyć je albo zapisać jako WAV.</p>
+    <label>Kwestia do nagrania
+      <select id="recording-line" aria-label="Wybierz kwestię poborcy do nagrania"></select>
+    </label>
+    <blockquote id="recording-text"></blockquote>
+    <div class="recording-actions">
+      <button type="button" id="record-button" data-recording="false">Rozpocznij nagrywanie</button>
+      <button type="button" id="save-recording" disabled>Zapisz WAV</button>
+    </div>
+    <audio id="recording-playback" controls preload="metadata" hidden>Twoja przeglądarka nie obsługuje odtwarzania audio.</audio>
+    <p class="recording-status" id="recording-status" role="status" aria-live="polite">Przy pierwszym nagraniu przeglądarka poprosi o dostęp do mikrofonu.</p>
+  </section>
 </main>
 <script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/recorder.js"></script>
 </body>
 </html>

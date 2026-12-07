@@ -8,10 +8,19 @@ const names = {
   "narrator-m3-low": "Narrator M3 — ton obniżony",
   "narrator-m4-low": "Narrator M4 — ton obniżony",
   "narrator-m5-low": "Narrator M5 — ton obniżony",
+  "collector-m1-low": "Poborca M1 — niski",
+  "collector-m2-low": "Poborca M2 — niski",
+  "collector-m3-low": "Poborca M3 — niski",
+  "collector-m5-low": "Poborca M5 — niski",
+  "collector-m2-deep": "Poborca M2 — bardzo niski",
+  "collector-m5-deep": "Poborca M5 — bardzo niski",
+  "collector-m3-hard": "Poborca M3 — szybki i twardy",
+  "collector-performance-original": "Twoje nagranie — oryginał",
+  "collector-performance-heavy": "Twoja interpretacja — mocna i agresywna",
 };
 const speakers = {
   narrator: "Narrator", elder: "Starszy", monk: "Mnich",
-  merchant: "Kupiec", smith: "Kowal", hunter: "Łowczyni",
+  merchant: "Kupiec", smith: "Kowal", hunter: "Łowczyni", collector: "Poborca",
 };
 
 const [lines, availability] = await Promise.all([
@@ -34,7 +43,7 @@ const providerName = document.querySelector("#provider-name");
 const voiceSelect = document.querySelector("#voice-select");
 const voiceLabel = document.querySelector("#voice-label");
 const buttons = [...document.querySelectorAll("[data-provider]")];
-let provider = "piper";
+let provider = "collector-performance-heavy";
 
 for (const [index, line] of lines.entries()) {
   const option = document.createElement("option");
@@ -42,6 +51,7 @@ for (const [index, line] of lines.entries()) {
   option.textContent = `${speakers[line.speaker]} — ${line.text.slice(0, 72)}…`;
   select.append(option);
 }
+select.value = String(lines.findIndex(line => line.speaker === "collector"));
 
 function sourceFor(line, engine) {
   if (engine === "piper") return `/assets/voices/pl/${line.key}.wav`;
@@ -51,7 +61,10 @@ function sourceFor(line, engine) {
   if (engine === "refined") {
     return `/packs/voice-comparison/supertonic-refined/${line.key}.wav`;
   }
-  if (engine.startsWith("narrator-")) {
+  if (engine === "collector-performance-original") {
+    return `/packs/voice-comparison/recordings/${line.key}.wav`;
+  }
+  if (engine.startsWith("narrator-") || engine.startsWith("collector-")) {
     return `/packs/voice-comparison/${engine}/${line.key}.wav`;
   }
   return `/packs/voice-comparison/${engine}/${line.key}.wav`;
@@ -60,6 +73,7 @@ function sourceFor(line, engine) {
 function update() {
   const line = lines[Number(select.value || 0)];
   if (provider.startsWith("narrator-") && line.speaker !== "narrator") provider = "piper";
+  if (provider.startsWith("collector-") && line.speaker !== "collector") provider = "piper";
   text.textContent = `„${line.text}”`;
   direction.textContent = `Interpretacja: ${line.direction}`;
   voiceLabel.hidden = provider !== "supertonic";
@@ -80,6 +94,9 @@ function update() {
     button.setAttribute("aria-pressed", String(engine === provider));
     if (button.classList.contains("narrator-choice")) {
       button.hidden = line.speaker !== "narrator";
+    }
+    if (button.classList.contains("collector-choice")) {
+      button.hidden = line.speaker !== "collector";
     }
   }
 }

@@ -955,6 +955,8 @@ func _on_event(event: String, args: Array) -> void:
 		"say":
 			if enemies.has(args[0]) and args[1] is String and Lang.has(args[1]):
 				enemies[args[0]].say(Lang.t(args[1]))
+				if args[1].begins_with("shout.collector"):
+					Sound.say(args[1])
 		"cave_chest":
 			world.scenery.open_chest("cave")
 		"boss_down":

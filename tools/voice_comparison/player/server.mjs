@@ -1,5 +1,5 @@
 import http from "node:http";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,8 +18,42 @@ const types = {
   ".ogg": "audio/ogg", ".css": "text/css; charset=utf-8",
 };
 
+function saveRecording(request, response, key) {
+  if (!/^shout\.collector(?:_taunt|_spin)?_\d+$/.test(key || "")) {
+    response.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+    response.end(JSON.stringify({ error: "Invalid collector line key" }));
+    return;
+  }
+  const chunks = [];
+  let size = 0;
+  let tooLarge = false;
+  request.on("data", chunk => {
+    size += chunk.length;
+    if (size > 25 * 1024 * 1024) tooLarge = true;
+    else chunks.push(chunk);
+  });
+  request.on("end", () => {
+    const data = Buffer.concat(chunks);
+    if (tooLarge || size < 44 || data.toString("ascii", 0, 4) !== "RIFF" || data.toString("ascii", 8, 12) !== "WAVE") {
+      response.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      response.end(JSON.stringify({ error: "Expected a WAV recording smaller than 25 MB" }));
+      return;
+    }
+    const folder = path.join(repoRoot, "packs", "voice-comparison", "recordings");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, `${key}.wav`), data);
+    response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    response.end(JSON.stringify({ file: `${key}.wav`, bytes: data.length }));
+  });
+}
+
 const server = http.createServer((request, response) => {
-  const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+  const url = new URL(request.url, "http://localhost");
+  const pathname = decodeURIComponent(url.pathname);
+  if (pathname === "/api/save-recording" && request.method === "POST") {
+    saveRecording(request, response, url.searchParams.get("key"));
+    return;
+  }
   let file;
   if (pathname === "/" || pathname === "/index.html") file = path.join(playerRoot, "index.html");
   else if (pathname.startsWith("/src/")) file = path.join(playerRoot, pathname);

@@ -227,6 +227,16 @@ def update_availability(lines: list[dict]) -> None:
             entry[f"narrator-{voice}-low"] = (
                 OUT_ROOT / f"narrator-{voice}-low" / f"{line['key']}.wav"
             ).exists()
+        for candidate in ("m1-low", "m2-low", "m3-low", "m5-low", "m2-deep", "m5-deep", "m3-hard"):
+            entry[f"collector-{candidate}"] = (
+                OUT_ROOT / f"collector-{candidate}" / f"{line['key']}.wav"
+            ).exists()
+        entry["collector-performance-original"] = (
+            OUT_ROOT / "recordings" / f"{line['key']}.wav"
+        ).exists()
+        entry["collector-performance-heavy"] = (
+            OUT_ROOT / "collector-performance-heavy" / f"{line['key']}.wav"
+        ).exists()
         availability[line["key"]] = entry
     (ROOT / "tools" / "voice_comparison" / "availability.json").write_text(
         json.dumps(availability, indent=2), encoding="utf-8"

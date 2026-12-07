@@ -557,6 +557,90 @@
       "seconds": 10.283,
       "sample_rate": 44100,
       "text_sha256": "d7782f99bf36cbb590d33a1e4dd18c3735292010723cd5c1493a79b9e00bf3fa"
+    },
+    {
+      "key": "dialog.elder.missing_accepted",
+      "speaker": "elder",
+      "voice": "M3",
+      "speed": 0.96,
+      "pitch_factor": 0.89,
+      "steps": 16,
+      "settings_sha256": "0e028f9c0798e754da695b427b17325dd7fffe4ff0aeaa10722407e7d7ee5d3f",
+      "seconds": 5.0,
+      "sample_rate": 44100,
+      "text_sha256": "62cde6b295b000bc86c425376c772cbf6fc6d785674c00176d5fa0f7a7231507"
+    },
+    {
+      "key": "shout.collector_1",
+      "sample_rate": 48000,
+      "seconds": 4.029,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_2",
+      "sample_rate": 48000,
+      "seconds": 3.193,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_3",
+      "sample_rate": 48000,
+      "seconds": 2.556,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_spin_1",
+      "sample_rate": 48000,
+      "seconds": 1.653,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_spin_2",
+      "sample_rate": 48000,
+      "seconds": 1.63,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_taunt_1",
+      "sample_rate": 48000,
+      "seconds": 1.941,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_taunt_2",
+      "sample_rate": 48000,
+      "seconds": 2.385,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_taunt_3",
+      "sample_rate": 48000,
+      "seconds": 3.27,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
+    },
+    {
+      "key": "shout.collector_taunt_4",
+      "sample_rate": 48000,
+      "seconds": 3.329,
+      "speaker": "collector",
+      "voice": "Michał — processed performance",
+      "processing": "performance-heavy-v1"
     }
   ]
 }

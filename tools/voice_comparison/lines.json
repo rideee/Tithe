@@ -68,5 +68,20 @@
     "gender": "female",
     "direction": "Doświadczona łowczyni. Suchy, pewny siebie ton; dowcip na końcu bez przesadnej kokieterii.",
     "text": "Poluję na to, co jeszcze zostało w lesie. Ostatnio częściej trafiam na ludzi niż na zwierzynę. A zbóje? Też zwierzyna. Tylko głupsza."
-  }
+  },
+  {
+    "key": "shout.collector_3",
+    "speaker": "collector",
+    "gender": "male",
+    "direction": "Przerażający i agresywny mini-boss. Niski, twardy głos; groźba i poczucie władzy, bez teatralnego wrzasku.",
+    "text": "Kto nie płaci, ten płonie!"
+  },
+  {"key":"shout.collector_1","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Dziesięcina dla zakonu! Nie masz ziarna? Zapłacisz krwią!"},
+  {"key":"shout.collector_2","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Kolejny dłużnik z doliny. Zakon pamięta każdy dług!"},
+  {"key":"shout.collector_taunt_1","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Spłoniesz jak ich zagrody!"},
+  {"key":"shout.collector_taunt_2","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Połowa plonów to i tak łaska!"},
+  {"key":"shout.collector_taunt_3","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Każdy kłos w tej dolinie należy do zakonu!"},
+  {"key":"shout.collector_taunt_4","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Ta wieś nie zapłaciła. Zapłacisz za nią ty!"},
+  {"key":"shout.collector_spin_1","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Na kolana przed zakonem!"},
+  {"key":"shout.collector_spin_2","speaker":"collector","gender":"male","direction":"Twoja interpretacja; ciężki i agresywny mini-boss.","text":"Zbieram, co mi się należy!"}
 ]
