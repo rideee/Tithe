@@ -422,7 +422,8 @@ func _packs() -> void:
 	_check(not map.fences().is_empty(), "fences part the fields")
 	var collector_packs := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "collector")
 	_check(collector_packs.size() == 1 and collector_packs[0].cell == map.barn, "the tax collector waits at the barn")
-	_check(ForestMap.pack_kinds(collector_packs[0], 5)[0] == "collector", "the collector leads his group")
+	_check(map.packs.all(func(pack: Dictionary) -> bool: return pack == collector_packs[0] or pack.pos.distance_to(map.barn_spot) > ForestMap.BARN_QUIET), "no other group stands near the collector")
+	_check(collector_packs[0].size == 1 and ForestMap.pack_kinds(collector_packs[0], 1) == ["collector"], "the collector waits alone")
 	# Groups wait in the big parts of the forest, none of them in the camp.
 	var gate := ForestMap.GATE + Vector3(0, 0.1, 2.5)
 	world.local_player().global_position = gate
@@ -475,13 +476,42 @@ func _packs() -> void:
 		await _wait(1.2)
 		_check(not is_instance_valid(sleeper) or (not sleeper.asleep and sleeper._model.visible), "a sleeper wakes when the hero comes back")
 		await _until(func() -> bool: return not is_instance_valid(sleeper) or hud.minimap._sees(sleeper), 2.5, "the map shows an enemy in sight near the hero")
-	# The tax collector wakes with his escort before the barn.
+	# The tax collector wakes alone before the barn.
 	player.global_position = collector_packs[0].pos + Vector3(0, 0.1, 10)
 	await _until(func() -> bool: return combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "collector"), 4.0, "the tax collector comes out")
 	var collector: Array = combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.kind == "collector")
 	_check(not collector.is_empty() and collector[0].level >= ForestMap.FIELD_LEVEL, "the collector is a field enemy")
-	await _until(func() -> bool: return combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.kind == "soldier"), 3.0, "men-at-arms guard the collector")
+	await _wait(0.5)
+	_check(not collector.is_empty() and combat.enemies.values().all(func(enemy: Enemy) -> bool: return enemy == collector[0] or enemy.pack != collector[0].pack),
+			"no escort comes out with the collector")
 	if not collector.is_empty():
+		# His fire aura burns a hero near him, through a raised shield too; his
+		# whirlwind hits all around him but not far.
+		var boss: Enemy = collector[0]
+		var v: Dictionary = combat._vitals[1]
+		v.life = v.totals.max_life
+		var god: bool = combat.dev.get("god", false)
+		combat.dev.god = false
+		player.sim_position = boss.global_position + Vector3(1.5, 0, 0)
+		v.blocking = true
+		combat._burn_left = 0.0
+		combat._burn_by_auras(0.0)
+		v.blocking = false
+		_check(v.life < v.totals.max_life, "the collector's fire aura burns a hero near him")
+		var burned: float = v.life
+		player.sim_position = boss.global_position + Vector3(6.0, 0, 0)
+		combat._burn_left = 0.0
+		combat._burn_by_auras(0.0)
+		combat.enemy_whirl_hit(boss)
+		_check(v.life == burned, "neither his aura nor his whirlwind reach far")
+		player.sim_position = boss.global_position + Vector3(0, 0, 2.0)
+		combat.enemy_whirl_hit(boss)
+		_check(v.life < burned, "his whirlwind hits a hero near him")
+		boss.play_spin(0.8)
+		_check(boss._model._spin_left > 0.0, "the collector spins like a warrior")
+		_check(Lang.has("shout.collector_1") and Lang.has("shout.collector_taunt_1"), "the collector has his own words")
+		v.life = v.totals.max_life
+		combat.dev.god = god
 		DevTools.tune("drop_items", 100.0)
 		for i in 20:
 			combat._drop_worn(collector[0], collector[0].global_position)

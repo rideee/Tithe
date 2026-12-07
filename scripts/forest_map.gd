@@ -68,6 +68,8 @@ const PACK_STYLES := {"group": 0.5, "wolves": 0.22, "pair": 0.14, "ambush": 0.14
 ## Groups in a cell (not counting the first one next to the gate) and how far apart they keep.
 const PACKS_PER_CELL := [2, 4]
 const PACK_SPACING := 13.0
+## No other group stands this near the tax collector, so he is fought alone.
+const BARN_QUIET := 26.0
 ## Trees and rocks keep this far from the middle of a cell.
 const OPEN_MIDDLE := 7.0
 ## Things worth finding: kind -> chance per cell.
@@ -235,8 +237,8 @@ func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 		packs.append({"pos": cave_spot + Vector3(6, 0, 6), "cell": cell, "size": 3, "spawned": false, "style": "cave"})
 		return
 	if cell == barn:
-		# The tax collector with his escort before the door of the barn.
-		packs.append({"pos": barn_spot + Vector3(0, 0, 9), "cell": cell, "size": 5, "spawned": false, "style": "collector", "turn": 0.0})
+		# The tax collector alone before the door of the barn; his men roam the fields.
+		packs.append({"pos": barn_spot + Vector3(0, 0, 9), "cell": cell, "size": 1, "spawned": false, "style": "collector", "turn": 0.0})
 		return
 	var fields: bool = area[cell] == "fields"
 	var count := 2 if depth[cell] == 0 else rng.randi_range(PACKS_PER_CELL[0], PACKS_PER_CELL[1]) + (1 if kinds[cell] == "end" else 0)
@@ -246,7 +248,7 @@ func _place_packs(rng: RandomNumberGenerator, cell: Vector2i) -> void:
 		var spot := center(cell)
 		for attempt in 12:
 			spot = center(cell) + Vector3(rng.randf_range(-reach, reach), 0, rng.randf_range(-reach, reach))
-			if not placed.any(func(other: Vector3) -> bool: return other.distance_to(spot) < PACK_SPACING) \
+			if spot.distance_to(barn_spot) > BARN_QUIET and not placed.any(func(other: Vector3) -> bool: return other.distance_to(spot) < PACK_SPACING) \
 					and not pois.any(func(poi: Dictionary) -> bool: return poi.pos.distance_to(spot) < (PACK_FARM_ROOM if poi.kind == "farm" else 5.0)):
 				break
 		# Next to the village only plain groups, so the first fight is fair.
@@ -271,7 +273,7 @@ static func pack_kinds(pack: Dictionary, count: int) -> Array[String]:
 			"dogs": result.append("dog")
 			"cave": result.append("bear" if i == 0 else "bear_cub")
 			"bulls": result.append("bull")
-			"collector": result.append("collector" if i == 0 else ["soldier", "crossbowman"][i % 2])
+			"collector": result.append("collector")
 			_:
 				var pool: Array = FIELD_PACK_KINDS if pack.get("fields", false) else PACK_KINDS
 				result.append(pool[randi() % pool.size()])

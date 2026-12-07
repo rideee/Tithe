@@ -32,6 +32,8 @@ const CAVE_LEASH := 16.0
 const AURA_RANGE := 10.0
 const AURA_HEAL := 2.0
 const AURA_HEAL_SHARE := 0.006
+## How often the fire aura of an enemy burns the heroes near it.
+const BURN_TICK := 0.5
 ## A waypoint or chest can be used from this far.
 const USE_RANGE := 4.0
 const PACK_CHECK := 0.5
@@ -46,6 +48,7 @@ const BOW_HOLD := Vector3(-0.18, 1.4, -0.6)
 static var packs_enabled := true
 
 var _arrow_frame := -1
+var _burn_left := 0.0
 var world: World
 var enemies: Dictionary = {}
 var ng_level := 0
@@ -168,6 +171,7 @@ func _physics_process(delta: float) -> void:
 	_update_clouds(delta)
 	_update_blasts(delta)
 	_update_packs(delta)
+	_burn_by_auras(delta)
 	_state_timer -= delta
 	if _state_timer <= 0.0:
 		_state_timer = STATE_INTERVAL
@@ -277,7 +281,7 @@ func _update_packs(delta: float) -> void:
 		if pack.spawned or near == null:
 			continue
 		pack.spawned = true
-		var count: int = pack.size + (0 if style in ["pair", "cave", "bulls"] else Net.players.size() - 1)
+		var count: int = pack.size + (0 if style in ["pair", "cave", "bulls", "collector"] else Net.players.size() - 1)
 		var kinds := ForestMap.pack_kinds(pack, count)
 		for i in count:
 			var setup := {"pack": index, "turn": float(pack.get("turn", 0.0)) + randf_range(-1.0, 1.0)}
@@ -317,7 +321,8 @@ func _hidden_spot(around: Vector3, index: int, count: int) -> Vector3:
 ## An enemy saw a hero: it shouts, wakes everyone near and maybe calls runners
 ## from beyond the edge of the screen.
 func raise_alarm(source: Enemy, player_id: int) -> void:
-	for enemy: Enemy in enemies.values():
+	# A boss calls nobody: he fights alone.
+	for enemy: Enemy in ([] if source.is_boss() else enemies.values()):
 		if enemy.global_position.distance_to(source.global_position) < ALARM_RANGE:
 			enemy.alert(player_id)
 	var pack := source.pack
@@ -326,7 +331,7 @@ func raise_alarm(source: Enemy, player_id: int) -> void:
 	_alarmed[pack] = true
 	var style: String = world.map.packs[pack].get("style", "group")
 	if not source.is_beast():
-		say(source, "shout.ambush" if style == "ambush" else "shout.alarm", player_id)
+		say(source, Data.ENEMIES[source.kind].get("shout", "shout.ambush" if style == "ambush" else "shout.alarm"), player_id)
 	var player: Player = world.players.get(player_id)
 	if player == null or style not in ["group", "pair"] or world.map.depth.get(world.map.packs[pack].cell, 0) == 0 or randf() >= RUNNER_CHANCE:
 		return
@@ -495,14 +500,15 @@ func _update_blasts(delta: float) -> void:
 
 ## Damages a player unless they are dodging or already down. A raised shield
 ## stops a blow that comes from the front (`from` is where it came from).
-func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
+## A burn (`burn`) comes from a fire aura: no shield stops it and it shows lighter.
+func damage_player(id: int, amount: float, from := Vector3.INF, burn := false) -> void:
 	var player: Player = world.players[id]
 	var v: Dictionary = _vitals[id]
 	if v.downed or player.sim_dodging or (id == 1 and dev.get("god", false)):
 		return
 	v.hit_at = _now()
 	amount *= Items.damage_taken(v.totals.armor, area_level(player.sim_position))
-	if v.blocking and (not from.is_finite() or _in_arc(player.sim_position, player.facing(), from, 999.0, Data.BLOCK_ARC)):
+	if not burn and v.blocking and (not from.is_finite() or _in_arc(player.sim_position, player.facing(), from, 999.0, Data.BLOCK_ARC)):
 		amount *= 1.0 - Data.BLOCK_SHIELD
 		v.resource = minf(v.resource + Data.BLOCK_FURY, v.totals.max_resource)
 		v.fury_hold = Data.FURY_HOLD
@@ -515,12 +521,45 @@ func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
 		v.downed = true
 		v.resource = 0.0
 		Net.send_event_private(id, "lose_gold", [])
-	Net.send_event("player_hit", [id, amount])
+	Net.send_event("player_hit", [id, amount, burn])
 	_send_vitals(id)
 
 
 func enemy_attacks(enemy: Enemy) -> void:
 	Net.send_event("enemy_attack", [enemy.id, enemy.yaw()])
+
+
+## A boss starts his whirlwind (Data "spin"); every machine shows him spinning.
+func enemy_whirls(enemy: Enemy, time: float) -> void:
+	Net.send_event("enemy_spin", [enemy.id, time])
+	var spin: Dictionary = Data.ENEMIES[enemy.kind].spin
+	if spin.has("shout") and randf() < 0.5:
+		say(enemy, spin.shout, enemy.target_id())
+
+
+## One turn of the whirlwind: hits every hero within its reach.
+func enemy_whirl_hit(enemy: Enemy) -> void:
+	var spin: Dictionary = Data.ENEMIES[enemy.kind].spin
+	var harm := Data.enemy_damage(enemy.kind, ng_level, enemy.level) * DevTools.part("enemy_damage") * float(spin.share)
+	for id: int in world.players:
+		if Enemy._flat(world.players[id].sim_position - enemy.global_position).length() < float(spin.reach):
+			damage_player(id, harm, enemy.global_position)
+
+
+## Fire auras of enemies (Data "aura") burn the heroes near them a little.
+func _burn_by_auras(delta: float) -> void:
+	_burn_left -= delta
+	if _burn_left > 0.0:
+		return
+	_burn_left = BURN_TICK
+	for enemy: Enemy in enemies.values():
+		var aura: Dictionary = Data.ENEMIES[enemy.kind].get("aura", {})
+		if aura.is_empty() or enemy.asleep or enemy.life <= 0.0:
+			continue
+		var harm := Data.enemy_damage(enemy.kind, ng_level, enemy.level) * DevTools.part("enemy_damage") * float(aura.share) * BURN_TICK
+		for id: int in world.players:
+			if Enemy._flat(world.players[id].sim_position - enemy.global_position).length() < float(aura.radius):
+				damage_player(id, harm, Vector3.INF, true)
 
 
 func enemy_melee(enemy: Enemy, reach: float, arc: float) -> void:
@@ -862,6 +901,9 @@ func _on_event(event: String, args: Array) -> void:
 		"enemy_attack":
 			if enemies.has(args[0]):
 				enemies[args[0]].play_attack(args[1])
+		"enemy_spin":
+			if enemies.has(args[0]):
+				enemies[args[0]].play_spin(args[1])
 		"enemy_hit": _show_enemy_hit(args[0], args[1], args[2], args[3], args[4], args[5], args[6])
 		"missile": _show_missile(args[0], args[1], args[2], args[3], args[4])
 		"missile_end": _remove_missile(args[0])
@@ -895,7 +937,7 @@ func _on_event(event: String, args: Array) -> void:
 					Fx.text(self, hero.visual_position() + Vector3.UP * 2.6, Lang.t("level_up", {"level": args[1]}), Color("ffd977"))
 				Fx.burst(self, hero.visual_position(), Color("ffcf60"), 1.6)
 				Sound.play_at("level_up", hero.visual_position() + Vector3.UP)
-		"player_hit": _show_player_hit(args[0], args[1])
+		"player_hit": _show_player_hit(args[0], args[1], args.size() > 2 and args[2] == true)
 		"vitals":
 			if world.players.has(args[0]):
 				world.players[args[0]].set_vitals(args[1], args[2], args[3], args[4], args[5])
@@ -971,9 +1013,13 @@ func _show_enemy_hit(id: int, life: float, amount: float, direction: Vector3, kn
 		enemy.die(direction)
 
 
-func _show_player_hit(id: int, amount: float) -> void:
+func _show_player_hit(id: int, amount: float, burn := false) -> void:
 	var player: Player = world.players.get(id)
 	if player == null:
+		return
+	if burn:
+		# A small fire number, no blood and no shaking for a burn.
+		Fx.number(self, player.global_position + Vector3.UP * 2.2, amount, Color("ff9a3a"))
 		return
 	player.show_hit()
 	Fx.number(self, player.global_position + Vector3.UP * 2.2, amount, Color("ff5a4a"))

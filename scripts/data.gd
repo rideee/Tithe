@@ -78,10 +78,18 @@ const ENEMIES := {
 	},
 	# The tax collector of the order, mini-boss of the fields, before the tithe barn.
 	# He stands out by what he wears: legendary items in "wears" are seen on him
-	# and drop from him more often (Combat.WORN_UNIQUE_CHANCE).
+	# and drop from him more often (Combat.WORN_UNIQUE_CHANCE). He fights alone:
+	# "shout" is said when he sees a hero, "taunt" now and then in the fight.
+	# "aura" burns heroes within `radius` for `share` of his blow every second
+	# (Combat._burn_by_auras). "spin" is his whirlwind (Enemy._whirl): every
+	# `every` s, when a hero is within `from` m, he spins for `time` s, walking
+	# after him and hitting all within `reach` for `share` of his blow each `tick`.
 	"collector": {
 		"life": 300.0, "xp": 160.0, "damage": 34.0, "speed": 3.3, "type": "melee", "boss": true, "radius": 0.5,
 		"range": 2.3, "windup": 0.6, "cooldown": 1.4, "wears": ["tithe_taker"],
+		"shout": "shout.collector", "taunt": "shout.collector_taunt",
+		"aura": {"radius": 3.2, "share": 0.12},
+		"spin": {"every": 9.0, "time": 2.4, "from": 6.0, "reach": 2.6, "share": 0.4, "tick": 0.4, "shout": "shout.collector_spin"},
 		"look": {"female": false, "weapon": "worn", "weapon_model": ["sword", 1.05, Color(0.85, 0.87, 0.9), true, "tithe_taker"], "idle": "Sword_Idle", "scale": 1.4, "hair": Color("3a2a20"), "tint": Color(0.5, 0.2, 0.18),
 			"parts": ["Male_Ranger_Body", "Male_Peasant_Legs", "Male_Ranger_Arms", "Male_Ranger_Feet_Boots", "Male_Ranger_Acc_Pauldron", "Hair_SimpleParted", "Hair_Beard"]},
 	},

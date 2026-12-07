@@ -56,6 +56,12 @@ var _home_turn := NAN
 var _leash := 0.0
 var _speech: Label3D
 var _sleep_timer := randf() * SLEEP_CHECK
+# The whirlwind of a boss (Data "spin"): time left, next hit, time until the next one.
+var _spin_left := 0.0
+var _spin_tick := 0.0
+var _spin_ready := 4.0
+# Time until a boss throws the next taunt at the hero (Data "taunt").
+var _taunt_left := 6.0
 
 
 func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maximum: float) -> void:
@@ -83,10 +89,86 @@ func setup(enemy_id: int, enemy_kind: String, pos: Vector3, current: float, maxi
 	add_child(_model)
 	_model.build(_stats.look)
 	_model.step_volume = -17.0
+	if _stats.has("aura"):
+		_light_fire(float(_stats.aura.radius))
+
+
+## The fire aura: embers rising from the ground around him and a flickering
+## warm light, so its reach is seen without a marker.
+func _light_fire(radius: float) -> void:
+	var light := OmniLight3D.new()
+	light.position.y = 1.2
+	light.light_color = Color(1.0, 0.5, 0.18)
+	light.light_energy = 2.0
+	light.omni_range = radius + 2.5
+	light.shadow_enabled = false
+	_model.add_child(light)
+	var flicker := light.create_tween().set_loops()
+	flicker.tween_property(light, "light_energy", 2.8, 0.17)
+	flicker.tween_property(light, "light_energy", 1.6, 0.23)
+	flicker.tween_property(light, "light_energy", 2.3, 0.13)
+	var embers := CPUParticles3D.new()
+	embers.amount = 46
+	embers.lifetime = 1.1
+	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	embers.emission_ring_axis = Vector3.UP
+	embers.emission_ring_radius = radius * 0.9
+	embers.emission_ring_inner_radius = 0.4
+	embers.emission_ring_height = 0.05
+	embers.direction = Vector3.UP
+	embers.spread = 14.0
+	embers.gravity = Vector3(0, 0.6, 0)
+	embers.initial_velocity_min = 0.5
+	embers.initial_velocity_max = 1.4
+	embers.scale_amount_min = 0.6
+	embers.scale_amount_max = 1.4
+	var fade := Curve.new()
+	fade.add_point(Vector2(0.0, 1.0))
+	fade.add_point(Vector2(1.0, 0.0))
+	embers.scale_amount_curve = fade
+	var colors := Gradient.new()
+	colors.set_color(0, Color(1.0, 0.72, 0.25))
+	colors.add_point(0.35, Color(1.0, 0.38, 0.06))
+	colors.set_color(2, Color(0.7, 0.08, 0.02, 0.0))
+	embers.color_ramp = colors
+	var dot := SphereMesh.new()
+	dot.radius = 0.045
+	dot.height = 0.09
+	dot.radial_segments = 4
+	dot.rings = 2
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	dot.material = glow
+	embers.mesh = dot
+	embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	embers.position.y = 0.1
+	_model.add_child(embers)
 
 
 func is_boss() -> bool:
 	return _stats.get("boss", false)
+
+
+## The hero it fights now, 0 for none (host).
+func target_id() -> int:
+	return _target_id
+
+
+## Every machine: the whirlwind of a boss.
+func play_spin(time: float) -> void:
+	if _model.has_method("spin"):
+		_model.spin(time)
+	var spin: Dictionary = _stats.get("spin", {})
+	var tick := float(spin.get("tick", 0.4))
+	for i in int(time / tick):
+		create_tween().tween_callback(func() -> void:
+			if life > 0.0 and _model.visible:
+				Fx.slash(combat, visual_position(), yaw(), float(spin.get("reach", 2.5)), 359.0)
+				Sound.play_at("swing", visual_position() + Vector3.UP, -3.0)
+		).set_delay(0.1 + i * tick)
 
 
 ## Host only: settings of a fresh enemy from its group: { pack, turn, chatty, target }.
@@ -225,8 +307,11 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_provoked = maxf(_provoked - delta, 0.0)
 	_knockback = _knockback.move_toward(Vector3.ZERO, 22.0 * delta)
+	_spin_ready = maxf(_spin_ready - delta, 0.0)
 	var wish := Vector3.ZERO
-	if _windup > 0.0:
+	if _spin_left > 0.0:
+		wish = _avoid_obstacles(_whirl(delta))
+	elif _windup > 0.0:
 		_windup -= delta
 		if _windup <= 0.0:
 			_strike()
@@ -238,6 +323,11 @@ func _physics_process(delta: float) -> void:
 			if _chat_left <= 0.0:
 				_chat_left = randf_range(5.0, 9.0)
 				combat.say(self, "talk.pair")
+		if _stats.has("taunt") and _target_id != 0:
+			_taunt_left -= delta
+			if _taunt_left <= 0.0:
+				_taunt_left = randf_range(11.0, 17.0)
+				combat.say(self, _stats.taunt, _target_id)
 	var flat := wish * float(_stats.speed) + _knockback
 	if _windup <= 0.0:
 		flat += combat.separation(self) * 2.5
@@ -262,6 +352,12 @@ func _think() -> Vector3:
 	var direction := offset.normalized()
 	_turn(direction)
 	var in_reach: bool = distance <= float(_stats.range) * (0.85 if _stats.type == "melee" else 1.0)
+	if _stats.has("spin") and _spin_ready <= 0.0 and distance < float(_stats.spin.from):
+		_spin_left = float(_stats.spin.time)
+		_spin_tick = 0.25
+		_spin_ready = float(_stats.spin.every) + randf_range(0.0, 2.0)
+		combat.enemy_whirls(self, _spin_left)
+		return direction
 	if _stats.type != "melee" and not combat.has_line_of_sight(global_position, target.sim_position):
 		# Circle around whatever hides the target, coming closer only from afar.
 		return direction.rotated(Vector3.UP, deg_to_rad(80.0 if distance < 8.0 else 35.0) * _strafe)
@@ -342,6 +438,20 @@ func _can_chase(player: Player) -> bool:
 	if player.downed or (player.sim_position.distance_to(global_position) > LOSE_RANGE and _provoked <= 0.0):
 		return false
 	return _provoked > 0.0 or not World.in_camp(player.sim_position)
+
+
+## One moment of the whirlwind: hits all around now and then and walks after
+## the hero, a little slower than usual so a hero can run away.
+func _whirl(delta: float) -> Vector3:
+	_spin_left -= delta
+	_spin_tick -= delta
+	if _spin_tick <= 0.0:
+		_spin_tick = float(_stats.spin.tick)
+		combat.enemy_whirl_hit(self)
+	var target: Player = combat.world.players.get(_target_id)
+	if target == null or target.downed:
+		return Vector3.ZERO
+	return _flat(target.sim_position - global_position).normalized() * 0.75
 
 
 func _strike() -> void:
