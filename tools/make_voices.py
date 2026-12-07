@@ -33,11 +33,6 @@ REVISION = "aafc6e32416a594460b32413efc49d7fe4ce6d46"
 # choices for playtesting; change them here and regenerate after approval.
 SPEAKERS = {
     "narrator": ("M5", 0.96),
-    "elder": ("M3", 0.96),
-    "monk": ("M2", 1.0),
-    "merchant": ("M1", 1.04),
-    "smith": ("M5", 0.98),
-    "hunter": ("F3", 1.02),
 }
 # Lower every voice by two semitones. A proportionally faster synthesis pass
 # compensates for the longer pitched waveform, preserving each chosen tempo.
@@ -77,7 +72,9 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     manifest_path = OUT / "voices.json"
     previous = json.loads(manifest_path.read_text(encoding="utf-8"))["recordings"] if manifest_path.exists() else []
-    records = previous.copy()
+    # NPC dialogue is intentionally text-only; preserve only intro and the
+    # separately managed collector performances in the current manifest.
+    records = [row for row in previous if row["key"].startswith(("intro.", "shout.collector"))]
     for line in sys.stdin:
         parts = line.rstrip("\r\n").split("\t")
         if len(parts) != 3 or parts[0] != "LINE":

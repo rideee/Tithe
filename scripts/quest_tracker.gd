@@ -29,7 +29,7 @@ func owns_mouse() -> bool:
 
 func _shown() -> bool:
 	var id: String = Save.character.get("tracked", "") if not Save.character.is_empty() else ""
-	return not id.is_empty() and Quests.stage(id) == 1
+	return not id.is_empty() and Quests.stage(id) in [1, Quests.KILLED]
 
 
 ## Top left corner of the tracker.

@@ -62,10 +62,11 @@ func _gui_input(event: InputEvent) -> void:
 			_chosen = quests[i]
 			Sound.play("ui_click", -4.0)
 			return
-	if not _chosen.is_empty() and Quests.stage(_chosen) == 1 and _track_rect().has_point(button.position):
+	if not _chosen.is_empty() and Quests.stage(_chosen) in [1, Quests.KILLED] and _track_rect().has_point(button.position):
 		Save.character.tracked = "" if Save.character.get("tracked", "") == _chosen else _chosen
 		Save.mark_dirty()
 		Sound.play("ui_click", -4.0)
+		log_open = false
 	elif not _log_rect().has_point(button.position):
 		log_open = false
 

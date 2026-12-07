@@ -27,7 +27,7 @@ Te zasady obowiązują przy pisaniu i poprawianiu polskich kwestii przeznaczonyc
 
 ## Generowanie i zmiana głosów
 
-Obecne polskie nagrania tworzy lokalnie `tools/make_voices.py` przy użyciu Supertonic 3. Przypisanie `speaker → voice, speed` znajduje się w `SPEAKERS` w tym pliku. Klucze kwestii dostarcza `tools/voice_lines.tscn`, a warianty `.f` są dodawane automatycznie. Kwestie z dynamicznymi wartościami `{gold}` itp. pozostają bez nagrania.
+Jedynym syntezowanym głosem jest narrator wprowadzenia: `tools/make_voices.py` używa lokalnego Supertonic 3, presetu M5 i tempa z sekcji `SPEAKERS`. Klucze pięciu plansz dostarcza `tools/voice_lines.tscn`. Dialogi NPC pozostają wyłącznie tekstowe i generator ich nie obejmuje; poborca ma osobny workflow autorskich nagrań opisany niżej.
 
 Nagrania są stałą bazą do końca aktu pierwszego. **Przed każdym nowym generowaniem lub ponownym nagraniem trzeba zapytać Michała.** Po wybranej zmianie przypisania wystarczy uruchomić generator ponownie; nie trzeba zmieniać kodu odtwarzania. Obecny dobór obniża wszystkie głosy o 2 półtony z kompensacją tempa i używa 16 kroków syntezy.
 

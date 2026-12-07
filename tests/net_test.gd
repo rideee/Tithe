@@ -2597,6 +2597,11 @@ func _welcome() -> void:
 	world.combat._on_event("boss_down", ["collector", Vector3(0, 0, -20)])
 	await _wait(0.1)
 	_check(Quests.stage("collector") == Quests.KILLED and Lang.t(Quests.goal("collector")) == Lang.t("quest.collector.goal_return"), "the collector's death sends the hero back to the elder")
+	Save.character.tracked = ""
+	hud.quests._chosen = "collector"
+	hud.quests.log_open = true
+	hud.quests._gui_input(_mouse_button(hud.quests._track_rect().get_center(), true))
+	_check(Save.character.tracked == "collector" and hud.tracker._shown() and not hud.quests.log_open, "a quest awaiting its report can be tracked and appears after the log closes")
 	hud.windows.talk_to(world._elder)
 	await _wait(0.1)
 	var report := Dialogs.options("elder", "start").filter(func(option: Dictionary) -> bool: return option.get("action", "") == "report_collector")
