@@ -29,6 +29,7 @@ var _music: AudioStreamPlayer
 ## The line being said now (`say`).
 var _voice: AudioStreamPlayer
 var _music_on := false
+var _ambience_hushed := false
 var _track_index := -1
 var _music_tween: Tween
 ## Raised whenever music is started or stopped, so that timers and fades of an
@@ -64,6 +65,12 @@ func has(sound: String) -> bool:
 	return _streams.has(sound)
 
 
+## Silences the world around (the campfire, the forest) while the intro plays.
+func hush_ambience(on: bool) -> void:
+	_ambience_hushed = on
+	apply_volumes()
+
+
 func apply_volumes() -> void:
 	var volumes := {"Master": Settings.volume_master, "Effects": Settings.volume_effects,
 			"Ambience": Settings.volume_ambience, "Interface": Settings.volume_interface, "Music": Settings.volume_music}
@@ -71,7 +78,7 @@ func apply_volumes() -> void:
 		var bus := AudioServer.get_bus_index(bus_name)
 		if bus >= 0:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volumes[bus_name], 0.0001)))
-			AudioServer.set_bus_mute(bus, volumes[bus_name] <= 0.001)
+			AudioServer.set_bus_mute(bus, volumes[bus_name] <= 0.001 or (bus_name == "Ambience" and _ambience_hushed))
 
 
 func _pick(sound: String) -> AudioStream:

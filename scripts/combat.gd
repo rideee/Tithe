@@ -477,7 +477,7 @@ func _update_blasts(delta: float) -> void:
 
 
 ## Damages a player unless they are dodging or already down. A raised shield
-## takes most of a blow that comes from the front (`from` is where it came from).
+## stops a blow that comes from the front (`from` is where it came from).
 func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
 	var player: Player = world.players[id]
 	var v: Dictionary = _vitals[id]
@@ -490,6 +490,9 @@ func damage_player(id: int, amount: float, from := Vector3.INF) -> void:
 		v.resource = minf(v.resource + Data.BLOCK_FURY, v.totals.max_resource)
 		v.fury_hold = Data.FURY_HOLD
 		Net.send_event("blocked", [id])
+		if amount <= 0.0:
+			_send_vitals(id)
+			return
 	v.life = maxf(v.life - amount, 0.0)
 	if v.life <= 0.0:
 		v.downed = true

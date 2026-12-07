@@ -15,11 +15,9 @@ const KEYS_SIZE := Vector2(600, 136 + 27 * 24)
 const KEY_ROW := 24
 const DOLL_ROWS := 7.1
 const DIALOG_REACH := 5.5
-## The dialog keeps this far from the speaker's head; the marker floats this
-## high over the ground where the speaker stands.
-const SPEAKER_GAP := 70.0
-const SPEAKER_FREE := 24.0
-const SPEAKER_HEIGHT := 2.05
+## The dialog stands this far over the top of the speaker's head.
+const SPEAKER_GAP := 14.0
+const SPEAKER_HEIGHT := 1.95
 const WORN_COLOR := Color("69b06a")
 const STASH_CELL := 62
 const STASH_COLUMNS := 8
@@ -911,8 +909,8 @@ func _sheet_rect() -> Rect2:
 	return _placed("sheet", SHEET_SIZE, Vector2(UiStyle.frame(size).position.x + 24, maxf((size.y - SHEET_SIZE.y) / 2.0 - 60, 8)))
 
 
-## Beside the person on the side away from the hero, never over the person's
-## head, unless the player moved the window somewhere else.
+## Over the head of the person talking (below them only when there is no room
+## above), unless the player moved the window somewhere else.
 func _dialog_rect() -> Rect2:
 	if partner.is_empty():
 		return Rect2()
@@ -923,22 +921,12 @@ func _dialog_rect() -> Rect2:
 	var head := _speaker_head()
 	if head == Vector2.INF or Settings.windows.has("dialog"):
 		return _placed("dialog", panel, (size - panel) / 2.0)
-	var me := world.local_player()
-	var hero := world.camera.unproject_position(me.visual_position() + Vector3.UP * 1.2) if me else head
-	var right := head.x >= hero.x
-	var places: Array[Vector2] = [
-		head + Vector2(SPEAKER_GAP, -panel.y * 0.5),
-		head + Vector2(-SPEAKER_GAP - panel.x, -panel.y * 0.5),
-		head + Vector2(-panel.x / 2.0, -panel.y - SPEAKER_GAP),
-		head + Vector2(-panel.x / 2.0, SPEAKER_GAP * 2.0),
-	]
-	if not right:
-		places = [places[1], places[0], places[2], places[3]]
-	for place: Vector2 in places:
-		var area := Rect2(place.clamp(Vector2.ZERO, (size - panel).max(Vector2.ZERO)), panel)
-		if not area.grow(SPEAKER_FREE).has_point(head) and not area.grow(SPEAKER_FREE).has_point(hero):
-			return area
-	return Rect2(places[0].clamp(Vector2.ZERO, (size - panel).max(Vector2.ZERO)), panel)
+	var room := (size - panel).max(Vector2.ZERO)
+	var above := Rect2((head + Vector2(-panel.x / 2.0, -panel.y - SPEAKER_GAP)).clamp(Vector2.ZERO, room), panel)
+	if above.end.y <= head.y:
+		return above
+	var feet := world.camera.unproject_position(partner.pos)
+	return Rect2((Vector2(head.x - panel.x / 2.0, feet.y + SPEAKER_GAP)).clamp(Vector2.ZERO, room), panel)
 
 
 ## Top of the head of the person talking, on screen, or INF when it is not in view.
@@ -1513,7 +1501,6 @@ func _draw_inventory(mouse: Vector2) -> Dictionary:
 func _draw_dialog(mouse: Vector2) -> void:
 	var area := _dialog_rect()
 	var page: Dictionary = Dialogs.PEOPLE[partner.kind][_page]
-	_draw_speaker(area)
 	_panel(area, Lang.t("person." + partner.kind))
 	draw_multiline_string(UiStyle.TEXT_FONT, area.position + Vector2(PAD, 70), Lang.t(page.text, _page_values),
 			HORIZONTAL_ALIGNMENT_CENTER, area.size.x - PAD * 2, 18, -1, TEXT)
@@ -1529,28 +1516,6 @@ func _draw_dialog(mouse: Vector2) -> void:
 		if Save.character.seen.has(Dialogs.topic(partner.kind, option)):
 			color = Color("a09788") if hovered else Color("6f685d")
 		_text(Vector2(place.get_center().x, place.position.y + 20), Lang.t(option.text), color, 18, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-## A gold marker over the speaker's head and a thin line from it to the dialog,
-## so it is always clear who talks.
-func _draw_speaker(area: Rect2) -> void:
-	var head := _speaker_head()
-	if head == Vector2.INF:
-		return
-	var tip := head + Vector2(0, -6)
-	var edge := Vector2(clampf(tip.x, area.position.x + 18, area.end.x - 18), clampf(tip.y, area.position.y + 18, area.end.y - 18))
-	if absf(tip.x - edge.x) > absf(tip.y - edge.y):
-		edge.x = area.position.x if tip.x < area.position.x else area.end.x
-	else:
-		edge.y = area.position.y if tip.y < area.position.y else area.end.y
-	var bend := tip + Vector2(0, -16)
-	draw_polyline(PackedVector2Array([edge, bend, tip + Vector2(0, -14)]), Color(0, 0, 0, 0.55), 4.0, true)
-	draw_polyline(PackedVector2Array([edge, bend, tip + Vector2(0, -14)]), Color(UiStyle.GOLD, 0.85), 2.0, true)
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
-	var arrow := PackedVector2Array([tip + Vector2(-9, -14), tip + Vector2(9, -14), tip])
-	draw_colored_polygon(arrow, Color(0, 0, 0, 0.6))
-	draw_colored_polygon(PackedVector2Array([arrow[0] + Vector2(2, 1.5), arrow[1] + Vector2(-2, 1.5), arrow[2] + Vector2(0, -2.5)]),
-			Color("ffd27a").lerp(Color("fff2c8"), pulse))
 
 
 func _draw_menu(window: String, mouse: Vector2) -> void:

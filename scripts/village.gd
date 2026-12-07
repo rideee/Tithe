@@ -17,8 +17,9 @@ const WALL_TOP := 3.12
 ## Half of the opening in the northern fence.
 const GATE_HALF := 4.0
 const FENCE_STEP := 2.0
-## Where the monk waits by the gate: coming this close for the first time starts his talk.
-const MONK_GREETING := 7.0
+## The monk waits by the gate: a hero coming this close to the gate for the
+## first time hears him call.
+const MONK_GREETING := 4.5
 ## A talk the monk starts himself stays open this far, so a hero walking out of the gate can read it.
 const GREETING_REACH := 16.0
 ## Looks of the village animals (AnimalModel).

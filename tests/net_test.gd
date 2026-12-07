@@ -1711,7 +1711,7 @@ func _skills() -> void:
 			var blocked: float = before - v.life
 			combat.damage_player(1, 40.0, player.global_position + Vector3.BACK * 2.0)
 			var unblocked: float = before - blocked - v.life
-			_check(blocked < unblocked * 0.7, "block stops blows from the front: %.1f vs %.1f" % [blocked, unblocked])
+			_check(blocked < 0.01 and unblocked > 0.0, "block stops blows from the front: %.1f vs %.1f" % [blocked, unblocked])
 			Input.action_release("attack_secondary")
 			await _wait(0.3)
 			_check(not player.blocking and not v.blocking, "block ends")
@@ -2463,6 +2463,10 @@ func _welcome() -> void:
 	var intro := get_children().filter(func(node: Node) -> bool: return node is IntroScreen)
 	_check(intro.size() == 1 and world.intro_playing, "a new character first sees the intro")
 	_check(not player.input_enabled, "the hero stands still during the intro")
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambience")), "the campfire is not heard during the intro")
+	var board: Control = intro[0]._frame
+	_check(absf(board.size.x / board.size.y - 16.0 / 9.0) < 0.01 and get_viewport().get_visible_rect().grow(1.0).encloses(board.get_rect()),
+			"the boards keep 16:9: %s" % board.get_rect())
 	await _wait(2.0)
 	_check(hud.windows.partner.is_empty(), "the elder waits for the intro to end")
 	var escape := InputEventAction.new()
@@ -2472,6 +2476,7 @@ func _welcome() -> void:
 	await _wait(IntroScreen.FADE + 0.5)
 	_check(not world.intro_playing and Save.character.seen.has("intro") and not is_instance_valid(intro[0]), "Esc skips the intro")
 	_check(player.input_enabled, "the hero moves again after the intro")
+	_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambience")) or Settings.volume_ambience <= 0.001, "the campfire is heard again")
 	_check(hud.windows.partner.get("kind", "") == "elder" and hud.windows._page == "welcome", "the elder by the fire welcomes a new hero")
 	_check(Save.character.seen.has("elder/met"), "the welcome counts as meeting the elder")
 	await _wait(0.1)
@@ -2505,6 +2510,9 @@ func _welcome() -> void:
 	player.global_position = ForestMap.GATE + Vector3(0, 0.1, -6)
 	await _wait(0.3)
 	_check(world._elder_model.position.distance_to(world._elder_home.origin) < 0.01 and world._elder.pos == world._elder_home.origin, "the elder goes to his place while the hero is away")
+	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 8)
+	await _wait(0.6)
+	_check(hud.windows.partner.is_empty(), "the monk keeps quiet until the hero is by the gate")
 	player.global_position = ForestMap.GATE + Vector3(0, 0.1, 3)
 	await _wait(0.6)
 	await _until(func() -> bool: return hud.windows.partner.get("kind", "") == "monk" and hud.windows._page == "intro", 2.0,
@@ -2893,6 +2901,12 @@ func _welcome_look(folder: String) -> void:
 	_check(not hud.windows._dialog_rect().has_point(world.camera.unproject_position(world._elder.pos + Vector3.UP * 1.6)),
 			"the dialog leaves the elder's head free")
 	_check(UiCursor.shown() == "normal", "the game shows its own pointer")
+	var to_hero := (world.local_player().global_position - world._elder_model.position) * Vector3(1, 0, 1)
+	var facing := -world._elder_model.global_basis.z * Vector3(1, 0, 1)
+	_check(facing.normalized().dot(to_hero.normalized()) > 0.9, "the elder faces the hero")
+	var area := hud.windows._dialog_rect()
+	var head := world.camera.unproject_position(world._elder.pos + Vector3.UP * 1.9)
+	_check(area.end.y <= head.y and absf(area.get_center().x - head.x) < 40.0, "the dialog stands over the elder: %s head %s" % [area, head])
 	Input.warp_mouse(world.camera.unproject_position(world._elder.pos + Vector3.UP * 1.0))
 	await _wait(0.3)
 	_check(UiCursor.shown() == "talk", "the pointer turns gold over a person: " + UiCursor.shown())

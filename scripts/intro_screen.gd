@@ -16,6 +16,8 @@ const MIN_TIME := 7.0
 const ZOOM := 0.07
 
 var _pictures: Array[TextureRect] = []
+## The boards keep 16:9 at most: black bars fill the rest of the screen.
+var _frame: Control
 var _shade: ColorRect
 var _text: Label
 var _hint: Label
@@ -37,13 +39,18 @@ func _ready() -> void:
 	black.color = Color.BLACK
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(black)
+	_frame = Control.new()
+	_frame.clip_contents = true
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_frame)
+	_fit_frame()
 	for i in 2:
 		var picture := TextureRect.new()
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		picture.modulate.a = 0.0
-		root.add_child(picture)
+		_frame.add_child(picture)
 		_pictures.append(picture)
 	# Darker at the bottom, so the text reads on any picture.
 	var gradient := Gradient.new()
@@ -62,7 +69,7 @@ func _ready() -> void:
 	bottom.anchor_right = 1.0
 	bottom.anchor_top = 0.62
 	bottom.anchor_bottom = 1.0
-	root.add_child(bottom)
+	_frame.add_child(bottom)
 	_text = Label.new()
 	_text.add_theme_font_override("font", UiStyle.TEXT_FONT)
 	_text.add_theme_font_size_override("font_size", 28)
@@ -77,7 +84,7 @@ func _ready() -> void:
 	_text.anchor_right = 0.82
 	_text.anchor_top = 0.76
 	_text.anchor_bottom = 0.95
-	root.add_child(_text)
+	_frame.add_child(_text)
 	_hint = Label.new()
 	_hint.add_theme_font_override("font", UiStyle.TEXT_FONT)
 	_hint.add_theme_font_size_override("font_size", 16)
@@ -91,7 +98,7 @@ func _ready() -> void:
 	_hint.offset_top = -36
 	_hint.offset_right = -24
 	_hint.text = Lang.t("intro.hint")
-	root.add_child(_hint)
+	_frame.add_child(_hint)
 	_shade = ColorRect.new()
 	_shade.color = Color.BLACK
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -116,7 +123,7 @@ func _next() -> void:
 	picture.texture = load("res://assets/intro/intro_%d.jpg" % (_board + 1))
 	picture.modulate.a = 0.0
 	# Above the last board, which stays under it until the fade ends.
-	picture.get_parent().move_child(picture, 2)
+	picture.get_parent().move_child(picture, 1)
 	_text.text = text
 
 
@@ -137,7 +144,8 @@ func _process(delta: float) -> void:
 			finished.emit()
 			queue_free()
 		return
-	var screen := get_viewport().get_visible_rect().size
+	_fit_frame()
+	var screen := _frame.size
 	var current := _pictures[_board % 2]
 	var last := _pictures[(_board + 1) % 2]
 	var fade := minf(1.0, _time / FADE)
@@ -151,6 +159,22 @@ func _process(delta: float) -> void:
 	_text.modulate.a = clampf((_time - 0.5) / 0.8, 0.0, 1.0)
 	if _time >= _length:
 		_next()
+
+
+## The largest 16:9 area in the middle of the screen.
+func _fit_frame() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var width := minf(screen.x, screen.y * 16.0 / 9.0)
+	_frame.size = Vector2(width, width * 9.0 / 16.0)
+	_frame.position = (screen - _frame.size) / 2.0
+
+
+func _enter_tree() -> void:
+	Sound.hush_ambience(true)
+
+
+func _exit_tree() -> void:
+	Sound.hush_ambience(false)
 
 
 ## Grows the picture a little and drifts it, so the still board feels alive.

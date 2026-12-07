@@ -50,6 +50,8 @@ static var greetings := true
 ## village, so nobody sees him move. Only this computer moves him. The hud
 ## says while his talk is open (elder_listened).
 const ELDER_CALL := 5.0
+## The elder at his welcome spot turns to a hero closer than this.
+const ELDER_FACE := 9.0
 var elder_listened := false
 var intro_playing := false
 var _elder := {}
@@ -237,7 +239,7 @@ func _local_checks() -> void:
 				notice.emit(Lang.t("waypoint.found"))
 	for target: Dictionary in interactables:
 		# The hud marks the greeting as done once the talk really opens.
-		if target.kind == "monk" and greetings and target.pos.distance_to(here) < Village.MONK_GREETING and not Save.character.seen.has("monk/met"):
+		if target.kind == "monk" and greetings and ForestMap.GATE.distance_to(here * Vector3(1, 0, 1)) < Village.MONK_GREETING and not Save.character.seen.has("monk/met"):
 			greeted.emit(target, "intro")
 	var cave := map.cave_spot
 	_ring_asked -= LOCAL_CHECK
@@ -263,13 +265,24 @@ func _elder_by_fire(delta: float) -> void:
 			_elder_waits = false
 			_elder_model.transform = _elder_home
 			_elder.pos = _elder_home.origin
+		else:
+			_face_hero(_elder_model, me.global_position, delta)
 		return
+	_face_hero(_elder_model, me.global_position, delta)
 	_elder_time -= delta
 	if greetings and not intro_playing and not me.downed and not elder_listened and _elder_time <= 0.0 \
 			and me.global_position.distance_to(_elder.pos) < ELDER_CALL:
 		# Tried again while another window keeps the talk from opening.
 		_elder_time = 1.0
 		greeted.emit(_elder, "welcome")
+
+
+## Turns a person by the fire towards a hero who comes near.
+func _face_hero(model: Node3D, hero: Vector3, delta: float) -> void:
+	var offset := hero - model.position
+	if offset.length() > ELDER_FACE or offset.length() < 0.3:
+		return
+	model.rotation.y = lerp_angle(model.rotation.y, atan2(-offset.x, -offset.z), minf(1.0, delta * 5.0))
 
 
 func _reveal(here: Vector3) -> void:
