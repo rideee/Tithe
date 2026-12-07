@@ -43,7 +43,10 @@ func drop_from_enemy(pos: Vector3, level: int) -> void:
 		for supply: Array in [["potions", DevTools.part("drop_potions")],
 				["tonics", TONIC_CHANCE * DevTools.part("drop_potions") / POTION_CHANCE], ["scrolls", DevTools.part("drop_scrolls")]]:
 			if _rng.randf() < supply[1]:
-				Net.send_event_private(id, "supply", [supply[0], Vector3(pos.x + _rng.randf_range(-1, 1), 0.05, pos.z + _rng.randf_range(-1, 1))])
+				var drop := Vector3(pos.x + _rng.randf_range(-1, 1), 0.05, pos.z + _rng.randf_range(-1, 1))
+				if world.map.area_at(pos) == "cellar":
+					drop = world.map.cellar.clear_of_passages(drop)
+				Net.send_event_private(id, "supply", [supply[0], drop])
 		if _rng.randf() < DevTools.part("drop_items"):
 			place(roll_for(id, level, _rng), pos + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)), id)
 
@@ -79,6 +82,8 @@ func place(item: Dictionary, pos: Vector3, owner_id: int, found := true) -> int:
 		_remove(same[0], 0)
 	var id := _next_id
 	_next_id += 1
+	if world.map.area_at(pos) == "cellar":
+		pos = world.map.cellar.clear_of_passages(pos)
 	_ground[id] = {"item": item, "pos": Vector3(pos.x, 0.05, pos.z), "owner": owner_id}
 	_announce(id, owner_id, found)
 	return id

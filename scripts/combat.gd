@@ -79,6 +79,7 @@ var _spawn_queue: Array[Array] = []
 ## players who got the ring of the cave this session.
 var _alarmed: Dictionary = {}
 var _opened: Dictionary = {}
+var _cellar_chest_opened: Dictionary = {}
 var _ring_given: Dictionary = {}
 ## Legendary items dropped by the testing tools, to spread them around.
 var _dev_drops := 0
@@ -711,6 +712,9 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				_use_dev_tool(args[0])
 			elif id == 1 and args.size() == 2 and args[0] == "legendary" and args[1] is String and Items.UNIQUES.has(args[1]):
 				_drop_legendary(args[1])
+		"dev_teleport":
+			if id == 1 and args.size() == 1 and args[0] is String:
+				_dev_teleport(args[0])
 		"waypoint":
 			var here: Vector3 = world.players[id].sim_position
 			if args.size() == 1 and args[0] is int and args[0] >= 0 and args[0] < world.waypoints.size() and not v.downed \
@@ -726,7 +730,10 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				var entering: bool = args[0]
 				var from: Vector3 = world.map.cellar.outside if entering else world.map.cellar.entrance - Vector3(0, 0.1, 2.0)
 				if world.players[id].sim_position.distance_to(from) <= USE_RANGE:
-					Net.send_event("teleport", [id, world.map.cellar.entrance if entering else world.map.cellar.outside + Vector3(0, 0.05, 1.7)])
+					Net.send_event("teleport", [id, world.map.cellar.entrance if entering else world.map.cellar.exit])
+		"cellar_chest":
+			if not v.downed:
+				_open_cellar_chest(id)
 		"ledger":
 			if not v.downed and world.players[id].sim_position.distance_to(world.map.cellar.ledger) <= USE_RANGE:
 				Net.send_event_private(id, "ledger_read", [])
@@ -751,6 +758,21 @@ func _open_chest(id: int, index: int) -> void:
 	Net.send_event_private(id, "chest_opened", [index])
 
 
+## One useful reward for every hero, independently of who opens the chest first.
+func _open_cellar_chest(id: int) -> void:
+	var spot := world.map.cellar.reward
+	if _cellar_chest_opened.has(id) or world.players[id].sim_position.distance_to(spot) > USE_RANGE:
+		return
+	_cellar_chest_opened[id] = true
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var level := area_level(spot) + 1
+	for i in 3:
+		world.loot.place(world.loot.roll_for(id, level, rng), spot + Vector3(1.5, 0, 0).rotated(Vector3.UP, PI * 0.25 + i * 0.9), id)
+	Net.send_event_private(id, "gold", [rng.randi_range(40, 80) * level, spot])
+	Net.send_event_private(id, "cellar_chest_opened", [])
+
+
 ## The ring lies in the chest of the cave, which opens when the she-bear
 ## guarding it dies. Each hero near the cave then finds a ring and a few
 ## other things in front of the chest (only once in a session).
@@ -769,6 +791,22 @@ func _give_ring(id: int) -> void:
 	rng.randomize()
 	for i in rng.randi_range(2, 3):
 		world.loot.place(world.loot.roll_for(id, level + 1, rng), front + Vector3(1.3, 0, 0).rotated(Vector3.UP, PI * 0.6 + i * 1.1), id)
+
+
+## Fixed destinations only: no arbitrary coordinates travel over the network.
+func _dev_teleport(destination: String) -> void:
+	var map := world.map
+	var target := Vector3.INF
+	match destination:
+		"camp": target = World.spawn_point(0)
+		"gate": target = ForestMap.GATE + Vector3(0, 0.1, 2.5)
+		"end": target = ForestMap.center(map.path.back()) + Vector3(0, 0.1, 0)
+		"fields": target = ForestMap.center(map.field_entry) + Vector3(0, 0.1, 0)
+		"barn": target = map.cellar.exit
+		"cellar": target = map.cellar.entrance
+		"ledger": target = map.cellar.ledger + Vector3(0, 0.05, 1.4)
+	if target.is_finite():
+		Net.send_event("teleport", [1, target])
 
 
 ## Testing tools; the request is accepted from the host's own machine only.
@@ -978,6 +1016,8 @@ func _on_event(event: String, args: Array) -> void:
 					world.notice.emit(Lang.t("quest.%s.killed" % _quest_of(args[0])))
 		"chest_opened":
 			world.open_chest(args[0])
+		"cellar_chest_opened":
+			world.open_cellar_chest()
 		"ledger_read":
 			world.read_ledger()
 

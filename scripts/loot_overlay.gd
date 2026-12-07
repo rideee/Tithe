@@ -58,6 +58,11 @@ func interact() -> void:
 
 
 func _use(target: Dictionary) -> void:
+	var player := world.local_player()
+	if player == null or player.transitioning:
+		return
+	# Input polling would otherwise see the same held mouse button as an attack.
+	player.block_actions()
 	if target.kind == "stash":
 		windows.open_stash()
 	elif target.kind == "portal":
@@ -66,12 +71,19 @@ func _use(target: Dictionary) -> void:
 		region_map.open_travel()
 	elif target.kind == "chest":
 		Net.send_request("chest", [target.index])
+	elif target.kind == "cellar_chest":
+		Net.send_request("cellar_chest", [])
 	elif target.kind == "cellar_enter":
+		player.begin_transition()
+		world.notice.emit(Lang.t("area.loading"))
 		Net.send_request("cellar", [true])
 	elif target.kind == "cellar_exit":
+		player.begin_transition()
+		world.notice.emit(Lang.t("area.loading"))
 		Net.send_request("cellar", [false])
 	elif target.kind == "ledger":
 		Net.send_request("ledger", [])
+		windows.talk_to(target, "note")
 	elif target.kind == "cave":
 		pass
 	else:
@@ -95,6 +107,9 @@ func _target_at(mouse: Vector2) -> Dictionary:
 
 func _take(id: int) -> void:
 	var player := world.local_player()
+	if player == null:
+		return
+	player.block_actions()
 	if world.loot.visible_items[id].node.global_position.distance_to(player.global_position) > Loot.TAKE_RANGE:
 		windows.show_message(Lang.t("loot.too_far"))
 	elif not world.loot.take(id):

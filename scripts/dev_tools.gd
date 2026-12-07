@@ -10,10 +10,12 @@ const GROUPS := {
 	"hero": ["god", "resource", "cooldown", "level", "level10", "skill_points", "stat_points", "waypoints", "restore"],
 	"enemies": ["spawn", "kill", "stronger"],
 	"loot": ["items", "legendary", "supplies", "gold"],
+	"travel": ["teleport"],
 }
+const TRAVEL := ["camp", "gate", "end", "fields", "barn", "cellar", "ledger"]
 const ACTIONS := ["god", "resource", "cooldown", "level", "level10", "skill_points", "stat_points", "waypoints", "restore",
-		"spawn", "kill", "stronger", "items", "legendary", "supplies", "gold"]
-const HOST_ONLY := ["god", "resource", "cooldown", "spawn", "kill", "stronger", "items", "legendary"]
+		"spawn", "kill", "stronger", "items", "legendary", "supplies", "gold", "teleport"]
+const HOST_ONLY := ["god", "resource", "cooldown", "spawn", "kill", "stronger", "items", "legendary", "teleport"]
 
 ## Values tried out with sliders or typed in, all real percentages:
 ## [lowest, highest, the game's own value, "linear" or "log" slider]. Drops are
@@ -125,6 +127,12 @@ static func legendary_label(unique: String) -> String:
 
 static func run(action: String, world: World) -> void:
 	var build: Dictionary = Save.character.build
+	if action.begins_with("tp_"):
+		var player := world.local_player()
+		player.begin_transition()
+		world.notice.emit(Lang.t("area.loading"))
+		Net.send_request("dev_teleport", [action.trim_prefix("tp_")])
+		return
 	if action in ["level", "level10", "skill_points", "stat_points", "gold"]:
 		Save.remember_before_tools()
 	match action:

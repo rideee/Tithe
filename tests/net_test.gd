@@ -534,6 +534,21 @@ func _packs() -> void:
 ## The first modular dungeon: deterministic layout, real entry/exit requests,
 ## enemies below ground and the persistent ledger clue. A folder adds screenshots.
 func _cellar(folder: String) -> void:
+	var layouts_ok := true
+	for seed in 64:
+		var layout := DungeonMap.new(seed * 7919, Vector3(120, 0, -360))
+		var reached := {Vector2i.ZERO: true}
+		var queue: Array[Vector2i] = [Vector2i.ZERO]
+		while not queue.is_empty():
+			var cell: Vector2i = queue.pop_front()
+			for step: Vector2i in DungeonMap.STEPS:
+				var next := cell + step
+				if layout.doors.has(DungeonMap._key(cell, next)) and not reached.has(next):
+					reached[next] = true
+					queue.append(next)
+		layouts_ok = layouts_ok and reached.size() == layout.rooms.size() and layout.exit.is_finite() \
+				and layout.has_point(layout.entrance) and layout.has_point(layout.ledger)
+	_check(layouts_ok, "64 cellar seeds connect every room and keep their destinations finite")
 	Combat.packs_enabled = true
 	Net.start_solo()
 	await _wait(0.6)
@@ -546,16 +561,98 @@ func _cellar(folder: String) -> void:
 			"the barn hatch takes the hero below ground")
 	_check(world.dungeon.walls == world.map.cellar.walls and not world.dungeon.walls.is_empty(), "cellar walls are built from the layout")
 	_check(hud.health._nearby_boss() == null, "a boss on the surface has no bar in the cellar")
+	# Walk the real CharacterBody3D through both sides of every doorway. Enemies
+	# are not obstacles in this geometry check; walls and furniture still are.
+	world.combat.dev["god"] = true
+	player.collision_mask = 1
+	player.set_physics_process(false)
+	player.floor_snap_length = 0.3
+	var passages_ok := true
+	for key: String in world.map.cellar.doors:
+		var cells := key.split("|")
+		var a := DungeonScenery._cell(cells[0])
+		var b := DungeonScenery._cell(cells[1])
+		var from := world.map.cellar.center(a)
+		var to := world.map.cellar.center(b)
+		var direction := (to - from).normalized()
+		var middle := (from + to) / 2.0
+		for sign_value in [-1.0, 1.0]:
+			player.global_position = middle - direction * 2.6 * sign_value + Vector3.UP * 0.1
+			player.velocity = Vector3.ZERO
+			await get_tree().physics_frame
+			for step in 84:
+				player.velocity = direction * sign_value * 4.0 + Vector3.DOWN
+				player.move_and_slide()
+				await get_tree().physics_frame
+			var expected: Vector3 = to if sign_value > 0.0 else from
+			var crossed: bool = Vector2(player.global_position.x - expected.x, player.global_position.z - expected.z).length() < 4.0
+			if not crossed:
+				print("Blocked doorway %s direction %s: %s -> %s" % [key, sign_value, middle, player.global_position])
+				for hit in player.get_slide_collision_count():
+					var collision := player.get_slide_collision(hit)
+					var body := collision.get_collider() as StaticBody3D
+					var box := body.get_child(0).shape as BoxShape3D
+					print("  collider: %s at %s, body %s, rotation %s, size %s" % [body.get_path(), collision.get_position(), body.global_position, body.rotation, box.size if box else Vector3.INF])
+			passages_ok = passages_ok and crossed
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(true)
+	_check(passages_ok, "the hero can physically cross every cellar doorway in both directions")
+	player.global_position = world.map.cellar.entrance
+	player.collision_mask = 1 | 4
+	hud.loot_labels._use({"kind": "ledger", "pos": world.map.cellar.ledger, "reach": 2.5, "height": 0.7})
+	_check(player._action_block_left > 0.0 and player._attack_cooldown <= 0.0, "an interaction consumes its click without starting an attack")
 	if not folder.is_empty():
 		get_viewport().get_texture().get_image().save_png(folder.path_join("cellar_entry.png"))
 	player.global_position = world.map.cellar.ledger + Vector3(0, 0.05, 1.4)
 	await _wait(1.5)
 	_check(world.combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.global_position.y < -DungeonMap.DEPTH / 2.0),
 			"the cellar guards wake below ground")
+	var guards := world.combat.enemies.values().filter(func(enemy: Enemy) -> bool: return enemy.global_position.y < -DungeonMap.DEPTH / 2.0)
+	if not guards.is_empty():
+		var guard: Enemy = guards[0]
+		Input.warp_mouse(world.camera.unproject_position(guard.visual_position() + Vector3.UP * 0.9))
+		hud.health._process(0.0)
+		_check(hud.health._target == guard, "an ordinary enemy's top health bar appears under the pointer")
+		Input.warp_mouse(Vector2(2, 2))
+		await _wait(0.5)
+		_check(hud.health._target == null and not hud.health.aimed(), "an ordinary enemy's top health bar disappears after aiming away")
 	Net.send_request("ledger", [])
 	await _wait(0.3)
 	_check(Save.character.seen.has("tithe_ledger"), "reading the ledger saves the clue")
+	_check(hud.windows.partner.get("kind", "") == "ledger" and hud.windows._page == "note" and Lang.has("dialog.ledger.note"),
+			"the ledger opens as a readable document about the inflated tithe and the Order's army")
+	hud.windows._choose({"text": "dialog.ledger.close"})
 	_check(Quests.goal("collector") == "quest.collector.goal_kill", "the ledger advances the collector's goal")
+	Save.character.quests["collector"] = Quests.KILLED
+	world.read_ledger()
+	_check(Quests.goal("collector") == "quest.collector.goal_return", "reading the clue after killing the collector never reverses his quest")
+	# The reward chest is a real interaction and pays this hero only once.
+	player.global_position = world.map.cellar.reward + Vector3(0, 0.1, 1.5)
+	await _wait(0.3)
+	var gold_before: int = Save.character.gold
+	var loot_before: int = world.loot._ground.size()
+	hud.loot_labels._use({"kind": "cellar_chest", "pos": world.map.cellar.reward, "reach": 2.4, "height": 1.2})
+	_check(player._action_block_left > 0.0 and player._attack_cooldown <= 0.0, "clicking the cellar chest consumes the attack press")
+	await _wait(0.3)
+	_check(not world.interactables.any(func(target: Dictionary) -> bool: return target.kind == "cellar_chest") \
+			and world.dungeon._reward_chest.has_meta("open"), "using the cellar chest opens its lid and removes the repeated prompt")
+	_check(world.loot._ground.size() == loot_before + 3 and Save.character.gold > gold_before, "the cellar chest gives three items and gold")
+	var paid_gold: int = Save.character.gold
+	world.combat._open_cellar_chest(1)
+	_check(world.loot._ground.size() == loot_before + 3 and Save.character.gold == paid_gold, "the same hero cannot open the cellar chest twice")
+	# Ground items use the same passage guard as supplies, including player drops.
+	var clear_loot := true
+	for key: String in world.map.cellar.doors:
+		var pair := key.split("|")
+		var middle := (world.map.cellar.center(DungeonMap._cell(pair[0])) + world.map.cellar.center(DungeonMap._cell(pair[1]))) / 2.0
+		var id := world.loot.place(Items.roll(5, _seeded(100)), middle, 1)
+		var moved: Vector3 = world.loot._ground[id].pos
+		clear_loot = clear_loot and Vector2(moved.x - middle.x, moved.z - middle.z).length() >= 2.5
+	var ladder := world.map.cellar.entrance - Vector3(0, 0.1, 2.0)
+	var ladder_id := world.loot.place(Items.roll(5, _seeded(101)), ladder, 1)
+	var ladder_drop: Vector3 = world.loot._ground[ladder_id].pos
+	clear_loot = clear_loot and Vector2(ladder_drop.x - ladder.x, ladder_drop.z - ladder.z).length() >= 2.0
+	_check(clear_loot, "every cellar ground item is moved out of doorways and away from the ladder")
 	if not folder.is_empty():
 		get_viewport().get_texture().get_image().save_png(folder.path_join("cellar_ledger.png"))
 	player.global_position = world.map.cellar.entrance - Vector3(0, 0.1, 2.0)
@@ -564,6 +661,59 @@ func _cellar(folder: String) -> void:
 	await _wait(0.5)
 	_check(world.map.area_at(player.global_position) == "fields" and player.global_position.y > -0.5,
 			"the ladder returns the hero to the fields")
+	var exit_offset := Vector2(player.global_position.x - world.map.cellar.exit.x, player.global_position.z - world.map.cellar.exit.z).length()
+	if exit_offset >= 1.5:
+		print("Unexpected surface exit: %s instead of a safe spot near %s" % [player.global_position, world.map.cellar.exit])
+	_check(exit_offset < 1.5, "the ladder uses the canonical safe surface exit")
+	player.begin_transition()
+	var frozen := player.global_position
+	player.velocity = Vector3.RIGHT * 8.0
+	player._simulate(0.1)
+	_check(player.transitioning and player.global_position == frozen and player.velocity == Vector3.ZERO,
+			"a pending area change freezes the hero and all actions")
+	player.end_transition()
+	_check(DevTools.GROUPS.travel == ["teleport"] and not DevTools.ACTIONS.any(func(action: String) -> bool: return action.begins_with("tp_")),
+			"the main testing panel has only one teleport button")
+	hud.windows.toggle_dev()
+	await _wait(0.1)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = hud.windows._dev_rect(DevTools.ACTIONS.find("teleport")).get_center()
+	Input.warp_mouse(click.position)
+	if not hud.windows.owns_mouse():
+		print("Teleport click is outside the testing UI: %s dev=%s rect=%s mouse=%s paused=%s windows=%s" % [click.position, hud.windows.dev_open, hud.windows._dev_rect(DevTools.ACTIONS.find("teleport")), hud.windows.get_local_mouse_position(), get_tree().paused, hud.windows._order])
+	hud.windows._unhandled_input(click)
+	_check(hud.windows.travel_open and hud.windows._is_window_open("travel"), "the teleport button opens its destination window")
+	click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = hud.windows._travel_row(0).get_center()
+	Input.warp_mouse(click.position)
+	hud.windows._unhandled_input(click)
+	await _wait(0.2)
+	_check(not hud.windows.travel_open and not hud.windows.dev_open and player.global_position.distance_to(World.spawn_point(0)) < 0.3,
+			"choosing a destination teleports and closes both testing windows")
+	var destinations := ["camp", "gate", "end", "fields", "barn", "cellar", "ledger"]
+	var travel_ok := true
+	for destination: String in destinations:
+		DevTools.run("tp_" + destination, world)
+		await _wait(0.2)
+		var expected := Vector3.INF
+		match destination:
+			"camp": expected = World.spawn_point(0)
+			"gate": expected = ForestMap.GATE + Vector3(0, 0.1, 2.5)
+			"end": expected = ForestMap.center(world.map.path.back()) + Vector3(0, 0.1, 0)
+			"fields": expected = ForestMap.center(world.map.field_entry) + Vector3(0, 0.1, 0)
+			"barn": expected = world.map.cellar.exit
+			"cellar": expected = world.map.cellar.entrance
+			"ledger": expected = world.map.cellar.ledger + Vector3(0, 0.05, 1.4)
+		var tolerance := 1.5 if destination == "barn" else 0.3
+		var arrived: bool = not player.transitioning and Vector2(player.global_position.x - expected.x, player.global_position.z - expected.z).length() < tolerance
+		if not arrived:
+			print("Developer travel %s: %s instead of %s" % [destination, player.global_position, expected])
+		travel_ok = travel_ok and arrived
+	_check(travel_ok, "all seven developer destinations complete and release the hero")
 
 
 ## Forest chests: Kimi's models (mossy near the village, bound in iron deeper

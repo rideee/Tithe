@@ -106,6 +106,8 @@ func _draw_target(top := 14.0) -> void:
 func _draw() -> void:
 	if not Net.active:
 		return
+	# Ordinary enemies require the pointer/crosshair. A nearby awake mini-boss
+	# keeps the larger fight frame even when the pointer moves away.
 	var boss := _nearby_boss()
 	if boss:
 		_draw_boss(boss)

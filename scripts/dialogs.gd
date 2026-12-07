@@ -13,6 +13,12 @@ const TALKS := {
 	"hunter": {"actions": [], "topics": ["who", "forest", "camp"]},
 }
 
+const LEDGER := {
+	"ledger": {
+		"note": {"text": "dialog.ledger.note", "options": [{"text": "dialog.ledger.close"}]},
+	},
+}
+
 static var PEOPLE := _people()
 
 ## Said by the elder himself when he walks up to a hero new to the village
@@ -71,6 +77,7 @@ const MONK := {
 
 static func _people() -> Dictionary:
 	var result := MONK.duplicate(true)
+	result.merge(LEDGER)
 	for person: String in TALKS:
 		var prefix := "dialog.%s." % person
 		var options: Array = []

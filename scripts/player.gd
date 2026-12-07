@@ -10,6 +10,7 @@ const DODGE_TIME := 0.3
 const DODGE_COOLDOWN := 0.8
 const GRAVITY := 25.0
 const SEND_INTERVAL := 1.0 / 30.0
+const TRANSITION_TIMEOUT := 2.0
 const COLORS: Array[Color] = [
 	Color("a8322d"), Color("3d6fb0"), Color("4f8f45"), Color("c09a35"),
 ]
@@ -31,6 +32,11 @@ var buff_power := 0.0
 ## Set by the HUD while the mouse is busy with windows or item names.
 var mouse_blocked := false
 var input_enabled := true
+## An accepted interaction consumes its mouse press before the attack polling.
+var _action_block_left := 0.0
+## A cellar change is immediate locally; the host's teleport finishes it.
+var transitioning := false
+var _transition_left := 0.0
 var dodge_cooldown := 0.0
 var dodging := false
 ## Shield raised (warrior's second attack, held).
@@ -187,10 +193,37 @@ func wear(new_equipment: Dictionary, without_helmet := false, new_build := {}) -
 		_model.set_fallen(true)
 
 
+## Clicking a label or an interactable must never also use a bound attack.
+func block_actions(seconds := 0.25) -> void:
+	_action_block_left = maxf(_action_block_left, seconds)
+	_wanted = ""
+	_wanted_left = 0.0
+	_set_blocking(false)
+
+
+## Freeze immediately, including during the host/client round trip. A rejected
+## request cannot strand the hero: the timeout restores control.
+func begin_transition() -> void:
+	transitioning = true
+	_transition_left = TRANSITION_TIMEOUT
+	block_actions(TRANSITION_TIMEOUT)
+	velocity = Vector3.ZERO
+	dodging = false
+	_dash_left = 0.0
+	portal_progress = 0.0
+
+
+func end_transition() -> void:
+	transitioning = false
+	_transition_left = 0.0
+	_action_block_left = 0.0
+
+
 func teleport(pos: Vector3) -> void:
 	sim_position = pos
 	Sound.play_at("portal_use", pos + Vector3.UP, -4.0)
 	if is_local:
+		end_transition()
 		global_position = pos
 		velocity = Vector3.ZERO
 		_steps.reset(pos)
@@ -297,6 +330,11 @@ func _physics_process(delta: float) -> void:
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_skill_lock = maxf(_skill_lock - delta, 0.0)
 	_wanted_left = maxf(_wanted_left - delta, 0.0)
+	_action_block_left = maxf(_action_block_left - delta, 0.0)
+	if transitioning:
+		_transition_left -= delta
+		if _transition_left <= 0.0:
+			end_transition()
 	for skill_id: String in skill_cooldowns:
 		skill_cooldowns[skill_id] = maxf(skill_cooldowns[skill_id] - delta, 0.0)
 	if input_enabled:
@@ -372,10 +410,16 @@ func _handle_actions() -> void:
 	# The session may have ended earlier in this frame.
 	if Save.inventory == null:
 		return
+	if transitioning:
+		_set_blocking(false)
+		return
 	if downed:
 		_set_blocking(false)
 		if Input.is_action_just_pressed("interact"):
 			Net.send_request("respawn", [])
+		return
+	if _action_block_left > 0.0:
+		_set_blocking(false)
 		return
 	if Input.is_action_just_pressed("potion"):
 		drink_potion()
@@ -482,6 +526,9 @@ func use_skill(id: String) -> bool:
 
 func _simulate(delta: float) -> void:
 	dodge_cooldown = maxf(dodge_cooldown - delta, 0.0)
+	if transitioning:
+		velocity = Vector3.ZERO
+		return
 	var input := Vector2.ZERO
 	# The fitting camera takes WASD and Space for itself.
 	var camera := get_viewport().get_camera_3d()

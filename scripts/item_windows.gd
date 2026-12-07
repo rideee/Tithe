@@ -100,6 +100,8 @@ var skills_open := false
 var dev_open := false
 ## List of legendary items opened from the testing tools.
 var legends_open := false
+## Separate fixed-destination list opened by the one teleport button.
+var travel_open := false
 var chat: Chat
 ## The person being talked to: an entry of World.interactables, {} for nobody.
 var partner: Dictionary = {}
@@ -367,7 +369,7 @@ func _window_at(mouse: Vector2) -> String:
 
 
 func _is_window_open(window: String) -> bool:
-	return {"inventory": inventory_open, "stash": stash_open, "shop": not shop.is_empty(), "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open, "legends": legends_open,
+	return {"inventory": inventory_open, "stash": stash_open, "shop": not shop.is_empty(), "sheet": sheet_open, "dialog": not partner.is_empty(), "options": options_open, "settings": settings_open, "keys": keys_open, "skills": skills_open, "dev": dev_open, "legends": legends_open, "travel": travel_open,
 			"camera": submenu == "camera", "display": submenu == "display", "map": submenu == "map", "sound": submenu == "sound"}[window]
 
 
@@ -465,6 +467,7 @@ func close_all() -> void:
 	skills_open = false
 	dev_open = false
 	legends_open = false
+	travel_open = false
 	_capturing = []
 	partner = {}
 	close()
@@ -524,7 +527,9 @@ func _close_window(window: String) -> void:
 		"dev":
 			dev_open = false
 			legends_open = false
+			travel_open = false
 		"legends": legends_open = false
+		"travel": travel_open = false
 		"keys":
 			keys_open = false
 			_capturing = []
@@ -674,12 +679,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif DevTools.ACTIONS[i] == "legendary":
 					# One item at a time, chosen from a list.
 					legends_open = not legends_open
+					travel_open = false
 					if legends_open:
 						_raise("legends")
+				elif DevTools.ACTIONS[i] == "teleport":
+					travel_open = not travel_open
+					legends_open = false
+					if travel_open:
+						_raise("travel")
 				else:
-					DevTools.run(DevTools.ACTIONS[i], world)
+					var action: String = DevTools.ACTIONS[i]
+					DevTools.run(action, world)
+					if action.begins_with("tp_"):
+						close_all()
 	elif window == "legends":
 		_click_legends(mouse, button.button_index)
+	elif window == "travel":
+		_click_travel(mouse, button.button_index)
 	elif window == "sheet" and button.button_index == MOUSE_BUTTON_LEFT:
 		if _reset_stats_rect().has_point(mouse) and not Save.character.build.stats.is_empty():
 			Save.reset_stats()
@@ -907,6 +923,8 @@ func _dialog_rect() -> Rect2:
 	var height: float = UiStyle.TEXT_FONT.get_multiline_string_size(Lang.t(page.text, _page_values), HORIZONTAL_ALIGNMENT_CENTER,
 			DIALOG_WIDTH - PAD * 2, 18).y + Dialogs.options(partner.kind, _page).size() * 28 + 92
 	var panel := Vector2(DIALOG_WIDTH, height)
+	if partner.kind == "ledger":
+		return _placed("dialog", panel, (size - panel) / 2.0)
 	var head := _speaker_head()
 	if head == Vector2.INF or Settings.windows.has("dialog"):
 		return _placed("dialog", panel, (size - panel) / 2.0)
@@ -1310,6 +1328,7 @@ func _rect(window: String) -> Rect2:
 		"skills": return _skills_rect()
 		"dev": return _dev_area()
 		"legends": return _legends_rect()
+		"travel": return _travel_rect()
 	return _sheet_rect()
 
 
@@ -1372,6 +1391,7 @@ func _draw() -> void:
 			"skills": _draw_skills(pointer)
 			"dev": _draw_dev(pointer)
 			"legends": _draw_legends(pointer)
+			"travel": _draw_travel(pointer)
 		_draw_close(_rect(window), pointer)
 		if not found.is_empty():
 			hovered = found
@@ -1643,7 +1663,7 @@ func _dev_icon(tool: String, c: Vector2) -> void:
 			for k in 10:
 				points.append(c + Vector2.UP.rotated(k * TAU / 10.0) * (9.0 if k % 2 == 0 else 4.0))
 			draw_colored_polygon(points, Color("ffa040") if tool == "legendary" else gold)
-		"waypoints":
+		"waypoints", "teleport":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(6, 0), c + Vector2(0, 8), c + Vector2(-6, 0)]), Color("7fb8f0"))
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(3, 0), c + Vector2(0, 4), c + Vector2(-3, 0)]), Color("e8f4ff"))
 		"stat_points":
@@ -2009,3 +2029,38 @@ func _draw_legends(mouse: Vector2) -> void:
 		_text(Vector2(arrow.get_center().x, arrow.position.y + 20), "›" if next else "‹", TEXT if usable else Color(HINT, 0.5), 18, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(Vector2(area.get_center().x, _legend_arrow(false).position.y + 20), "%d / %d" % [_legend_page + 1, _legend_pages()], TEXT, 14, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(Vector2(area.get_center().x, area.end.y - 16), Lang.t("dev.legend_hint"), HINT, 13, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+# --- Fixed developer destinations --------------------------------------------------
+
+func _travel_rect() -> Rect2:
+	var panel := Vector2(360, 82 + DevTools.TRAVEL.size() * 38)
+	var dev := _dev_area()
+	return _placed("travel", panel, Vector2(dev.position.x - panel.x - 12, dev.position.y))
+
+
+func _travel_row(index: int) -> Rect2:
+	var area := _travel_rect()
+	return Rect2(area.position + Vector2(PAD, 56 + index * 38), Vector2(area.size.x - PAD * 2, 32))
+
+
+func _click_travel(mouse: Vector2, button: MouseButton) -> void:
+	if button != MOUSE_BUTTON_LEFT:
+		return
+	for i in DevTools.TRAVEL.size():
+		if _travel_row(i).has_point(mouse):
+			Sound.play("ui_click", -4.0)
+			DevTools.run("tp_" + DevTools.TRAVEL[i], world)
+			close_all()
+			return
+
+
+func _draw_travel(mouse: Vector2) -> void:
+	var area := _travel_rect()
+	_panel(area, Lang.t("dev.teleport"))
+	for i in DevTools.TRAVEL.size():
+		var row := _travel_row(i)
+		var hovered := row.has_point(mouse)
+		draw_style_box(UiStyle.box(Color(1, 0.85, 0.5, 0.1) if hovered else Color(0, 0, 0, 0.3),
+				UiStyle.GOLD if hovered else Color(UiStyle.GOLD_DIM, 0.5), 5, 1), row)
+		_text(row.position + Vector2(12, 22), Lang.t("dev.tp_" + DevTools.TRAVEL[i]), TEXT, 16)

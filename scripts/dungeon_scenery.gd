@@ -11,6 +11,7 @@ var map: DungeonMap
 var walls: Array[Array] = []
 var _stone: StandardMaterial3D
 var _wood: StandardMaterial3D
+var _reward_chest: Node3D
 
 
 func build(layout: DungeonMap) -> void:
@@ -18,6 +19,7 @@ func build(layout: DungeonMap) -> void:
 	_materials()
 	for room in map.rooms:
 		_room(room)
+	_continuous_floor()
 	for wall in map.walls:
 		walls.append(wall)
 		_wall(wall[0], wall[1])
@@ -26,6 +28,7 @@ func build(layout: DungeonMap) -> void:
 	_hatch()
 	_ladder(map.entrance - Vector3(0, 0.1, 2.0))
 	_furnish()
+	_reward()
 	for room in map.rooms:
 		_lamp(map.center(room) + Vector3(-3.9, 1.8, -3.9))
 
@@ -51,13 +54,40 @@ func _materials() -> void:
 
 func _room(cell: Vector2i) -> void:
 	var middle := map.center(cell)
-	_box(middle + Vector3(0, -0.16, 0), Vector3(DungeonMap.CELL, 0.3, DungeonMap.CELL), _stone, true)
+	_box(middle + Vector3(0, -0.16, 0), Vector3(DungeonMap.CELL, 0.3, DungeonMap.CELL), _stone)
+	# A PlaneMesh faces up. Culling its front face hides it from the isometric
+	# camera above, while the back remains visible when looking up in third person.
+	var ceiling := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * DungeonMap.CELL
+	ceiling.mesh = plane
+	var material := _stone.duplicate() as StandardMaterial3D
+	material.cull_mode = BaseMaterial3D.CULL_FRONT
+	material.albedo_color = Color(0.32, 0.29, 0.25)
+	ceiling.material_override = material
+	ceiling.position = middle + Vector3.UP * WALL_TOP
+	add_child(ceiling)
 	# Heavy beams read as a low cellar ceiling without blocking the camera.
 	for offset in [-3.2, 0.0, 3.2]:
 		_box(middle + Vector3(offset, WALL_TOP, 0), Vector3(0.22, 0.25, DungeonMap.CELL), _wood)
 	for x in [-4.65, 4.65]:
 		for z in [-4.65, 4.65]:
 			_box(middle + Vector3(x, 1.5, z), Vector3(0.28, 3.0, 0.28), _wood)
+
+
+## Adjacent floor boxes have internal edges that can catch a character capsule
+## in an otherwise open doorway. One collision surface has no such seams.
+func _continuous_floor() -> void:
+	var area := map.bounds()
+	var body := StaticBody3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = area.size
+	var collision := CollisionShape3D.new()
+	collision.shape = plane.create_trimesh_shape()
+	body.add_child(collision)
+	body.position = Vector3(area.get_center().x, -DungeonMap.DEPTH - 0.01, area.get_center().y)
+	body.collision_layer = 1
+	add_child(body)
 
 
 func _wall(from: Vector3, to: Vector3) -> void:
@@ -95,7 +125,8 @@ func _furnish() -> void:
 	var first := map.center(Vector2i.ZERO)
 	_prop("Barrel", first + Vector3(-3.5, 0, 2.7), 0.0, true)
 	_prop("Crate_Wooden", first + Vector3(3.4, 0, -3.2), 0.2, true)
-	_prop("Shelf_Simple", first + Vector3(0, 0, -4.35), 0.0, true)
+	# Keep every possible north/south doorway clear; the shelf hugs the side wall.
+	_prop("Shelf_Simple", first + Vector3(-4.65, 0, 0), PI / 2.0, false)
 	for room in map.rooms:
 		if room == Vector2i.ZERO or room == map.ledger_room:
 			continue
@@ -107,6 +138,32 @@ func _furnish() -> void:
 	_prop("Stool", desk + Vector3(0, 0, 1.6), PI, false)
 	_prop("Scroll_1", map.ledger, 0.25, false)
 	_prop("Shelf_Simple", desk + Vector3(-3.0, 0, -3.5), 0.0, true)
+
+
+func _reward() -> void:
+	_reward_chest = load("res://assets/props/chests/ForestChest_Heavy.glb").instantiate() as Node3D
+	_reward_chest.position = map.reward
+	_reward_chest.rotation.y = PI
+	add_child(_reward_chest)
+	var bounds := Scenery._bounds(_reward_chest)
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(maxf(bounds.size.x, 0.5), maxf(bounds.size.y, 0.5), maxf(bounds.size.z, 0.5))
+	collision.shape = shape
+	body.add_child(collision)
+	body.position = map.reward + Vector3.UP * shape.size.y / 2.0
+	body.rotation.y = _reward_chest.rotation.y
+	body.collision_layer = 1
+	add_child(body)
+
+
+func open_reward_chest() -> void:
+	if _reward_chest != null and not _reward_chest.has_meta("open"):
+		_reward_chest.set_meta("open", true)
+		var players := _reward_chest.find_children("*", "AnimationPlayer", true, false)
+		if not players.is_empty() and (players[0] as AnimationPlayer).has_animation("Open"):
+			(players[0] as AnimationPlayer).play("Open")
 
 
 func _hatch() -> void:
@@ -152,6 +209,7 @@ func _prop(model_name: String, spot: Vector3, turn: float, solid: bool) -> void:
 		collision.shape = shape
 		body.add_child(collision)
 		body.position = spot + Vector3(0, shape.size.y / 2.0, 0)
+		body.rotation.y = turn
 		add_child(body)
 
 

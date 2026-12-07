@@ -153,6 +153,7 @@ func _build_camp_people() -> void:
 	interactables.append({"kind": "cellar_enter", "pos": map.cellar.outside, "reach": 2.6, "height": 0.5})
 	interactables.append({"kind": "cellar_exit", "pos": map.cellar.entrance - Vector3(0, 0.1, 2.0), "reach": 2.6, "height": 2.8})
 	interactables.append({"kind": "ledger", "pos": map.cellar.ledger, "reach": 2.5, "height": 0.7})
+	interactables.append({"kind": "cellar_chest", "pos": map.cellar.reward, "reach": 2.4, "height": 1.2})
 	# Animals in the pens; on tests' small maps there may be no room for them.
 	for pen: Dictionary in Village.pens():
 		if scenery.clear_area.intersects(pen.rect):
@@ -173,13 +174,21 @@ func open_chest(index: int) -> void:
 	Sound.play_at("equip", map.pois[index].pos + Vector3.UP, -2.0)
 
 
+## The cellar chest has a private reward for each hero in the session.
+func open_cellar_chest() -> void:
+	for i in range(interactables.size() - 1, -1, -1):
+		if interactables[i].kind == "cellar_chest":
+			interactables.remove_at(i)
+	dungeon.open_reward_chest()
+	Sound.play_at("equip", map.cellar.reward + Vector3.UP, -2.0)
+
+
 ## The local hero found the tax ledger. This is a persistent clue, not an item
 ## that can be lost or traded; every hero in co-op reads it independently.
 func read_ledger() -> void:
 	if not Save.character.seen.has("tithe_ledger"):
 		Save.character.seen["tithe_ledger"] = true
 		Save.mark_dirty()
-	notice.emit(Lang.t("ledger.found"))
 
 
 func local_player() -> Player:

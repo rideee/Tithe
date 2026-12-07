@@ -7,13 +7,17 @@ extends RefCounted
 const CELL := 10.0
 const DEPTH := 24.0
 const ROOMS := [5, 6]
-const DOOR_WIDTH := 2.4
+## Wide enough for the hero capsule even when a wall module has an uneven edge.
+const DOOR_WIDTH := 3.2
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## The hatch outside the barn, the ladder inside and the ledger in the far room.
 var outside := Vector3.ZERO
+## One canonical surface destination, shared by the ladder and developer travel.
+var exit := Vector3.ZERO
 var entrance := Vector3.ZERO
 var ledger := Vector3.ZERO
+var reward := Vector3.ZERO
 ## Room cells, shared doors ("x,y|x,y"), walls and enemy groups.
 var rooms: Array[Vector2i] = []
 var doors: Dictionary = {}
@@ -29,9 +33,11 @@ func _init(world_seed: int, barn: Vector3) -> void:
 	rng.seed = hash("tithe_cellar") ^ world_seed
 	_lay_rooms(rng)
 	outside = barn + Vector3(0, 0.05, 5.2)
+	exit = outside + Vector3(0, 0.05, 1.7)
 	entrance = center(Vector2i.ZERO) + Vector3(0, 0.1, 2.0)
 	ledger_room = _farthest_room()
 	ledger = center(ledger_room) + Vector3(0, 0.8, -1.0)
+	reward = center(ledger_room) + Vector3(2.8, 0.05, 2.8)
 	_lay_walls()
 	for i in range(1, rooms.size()):
 		var cell: Vector2i = rooms[i]
@@ -56,6 +62,28 @@ func has_point(pos: Vector3) -> bool:
 	var cell := Vector2i(roundi(local.x / CELL), roundi(-local.z / CELL))
 	return has_room(cell) and Rect2(Vector2(center(cell).x, center(cell).z) - Vector2.ONE * CELL / 2.0,
 			Vector2.ONE * CELL).grow(0.2).has_point(Vector2(pos.x, pos.z))
+
+
+## Loot belongs inside a room, not piled in a doorway or over the ladder label.
+## Only called for cellar drops; surface drops keep their original position.
+func clear_of_passages(pos: Vector3) -> Vector3:
+	var result := pos
+	for key: String in doors:
+		var pair := key.split("|")
+		var a := center(_cell(pair[0]))
+		var b := center(_cell(pair[1]))
+		var middle := (a + b) / 2.0
+		if Vector2(pos.x - middle.x, pos.z - middle.z).length() < 2.5:
+			var direction := (b - a).normalized()
+			var side := 1.0 if (pos - middle).dot(direction) >= 0.0 else -1.0
+			result = middle + direction * side * 2.7
+			result.y = pos.y
+			break
+	var ladder := entrance - Vector3(0, 0.1, 2.0)
+	if Vector2(result.x - ladder.x, result.z - ladder.z).length() < 2.0:
+		result = entrance + Vector3(1.8, 0.0, 0.8)
+		result.y = pos.y
+	return result
 
 
 func bounds() -> Rect2:
@@ -103,10 +131,12 @@ func _lay_walls() -> void:
 	var half := CELL / 2.0
 	for cell in rooms:
 		var middle := center(cell)
+		# Cell y grows towards negative world z; keep each neighbour on this
+		# exact physical side, otherwise its doorway is cut in the opposite wall.
 		var sides := [
-			[Vector2i(0, -1), middle + Vector3(-half, 0, -half), middle + Vector3(half, 0, -half)],
+			[Vector2i(0, -1), middle + Vector3(half, 0, half), middle + Vector3(-half, 0, half)],
 			[Vector2i(1, 0), middle + Vector3(half, 0, -half), middle + Vector3(half, 0, half)],
-			[Vector2i(0, 1), middle + Vector3(half, 0, half), middle + Vector3(-half, 0, half)],
+			[Vector2i(0, 1), middle + Vector3(-half, 0, -half), middle + Vector3(half, 0, -half)],
 			[Vector2i(-1, 0), middle + Vector3(-half, 0, half), middle + Vector3(-half, 0, -half)],
 		]
 		for side: Array in sides:
@@ -123,6 +153,11 @@ func _lay_walls() -> void:
 				walls.append([doorway + along * DOOR_WIDTH / 2.0, to])
 			else:
 				walls.append([from, to])
+
+
+static func _cell(text: String) -> Vector2i:
+	var pair := text.split(",")
+	return Vector2i(int(pair[0]), int(pair[1]))
 
 
 static func _key(a: Vector2i, b: Vector2i) -> String:
