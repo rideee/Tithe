@@ -333,7 +333,7 @@ func raise_alarm(source: Enemy, player_id: int) -> void:
 	if not source.is_beast():
 		say(source, Data.ENEMIES[source.kind].get("shout", "shout.ambush" if style == "ambush" else "shout.alarm"), player_id)
 	var player: Player = world.players.get(player_id)
-	if player == null or style not in ["group", "pair"] or world.map.depth.get(world.map.packs[pack].cell, 0) == 0 or randf() >= RUNNER_CHANCE:
+	if player == null or world.map.packs[pack].get("cellar", false) or style not in ["group", "pair"] or world.map.depth.get(world.map.packs[pack].cell, 0) == 0 or randf() >= RUNNER_CHANCE:
 		return
 	var spot := _out_of_sight(player.sim_position)
 	if spot.is_finite():
@@ -721,6 +721,15 @@ func _on_request(id: int, request: String, args: Array) -> void:
 				_open_chest(id, args[0])
 		"cave_ring":
 			_give_ring(id)
+		"cellar":
+			if args.size() == 1 and args[0] is bool and not v.downed:
+				var entering: bool = args[0]
+				var from: Vector3 = world.map.cellar.outside if entering else world.map.cellar.entrance - Vector3(0, 0.1, 2.0)
+				if world.players[id].sim_position.distance_to(from) <= USE_RANGE:
+					Net.send_event("teleport", [id, world.map.cellar.entrance if entering else world.map.cellar.outside + Vector3(0, 0.05, 1.7)])
+		"ledger":
+			if not v.downed and world.players[id].sim_position.distance_to(world.map.cellar.ledger) <= USE_RANGE:
+				Net.send_event_private(id, "ledger_read", [])
 		"respawn":
 			if v.downed:
 				_stand_up(id, 1.0)
@@ -969,6 +978,8 @@ func _on_event(event: String, args: Array) -> void:
 					world.notice.emit(Lang.t("quest.%s.killed" % _quest_of(args[0])))
 		"chest_opened":
 			world.open_chest(args[0])
+		"ledger_read":
+			world.read_ledger()
 
 
 ## The quest whose foe is this kind of enemy.

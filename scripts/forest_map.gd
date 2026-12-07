@@ -143,6 +143,8 @@ var barn := Vector2i(0, -99)
 var barn_spot := Vector3.INF
 ## Cells from the gate to the barn: the forest path, then on through the fields.
 var road: Array[Vector2i] = []
+## Reusable modular dungeon under the tithe barn, generated from its own seed.
+var cellar: DungeonMap
 
 ## Host's enemy groups: { pos, cell, size, spawned }
 var packs: Array[Dictionary] = []
@@ -168,6 +170,8 @@ func _init(rng: RandomNumberGenerator) -> void:
 	for cell: Vector2i in cells:
 		_place_pois(rng, cell)
 		_place_packs(rng, cell)
+	cellar = DungeonMap.new(rng.seed, barn_spot)
+	packs.append_array(cellar.packs)
 
 
 ## Waypoints, the village first: { id, pos }. The same on every machine.
@@ -184,8 +188,10 @@ func waypoints() -> Array[Dictionary]:
 	return result
 
 
-## Which area a spot lies in: "village", "forest" or "fields".
+## Which area a spot lies in: "village", "forest", "fields" or "cellar".
 func area_at(pos: Vector3) -> String:
+	if cellar != null and cellar.has_point(pos):
+		return "cellar"
 	var cell := cell_at(pos)
 	if has_cell(cell) and cell_rect(cell).grow(0.01).has_point(Vector2(pos.x, pos.z)):
 		return area[cell]
@@ -274,6 +280,7 @@ static func pack_kinds(pack: Dictionary, count: int) -> Array[String]:
 			"cave": result.append("bear" if i == 0 else "bear_cub")
 			"bulls": result.append("bull")
 			"collector": result.append("collector")
+			"cellar": result.append(["soldier", "thug", "crossbowman"][randi() % 3])
 			_:
 				var pool: Array = FIELD_PACK_KINDS if pack.get("fields", false) else PACK_KINDS
 				result.append(pool[randi() % pool.size()])
@@ -324,7 +331,7 @@ func bounds() -> Rect2:
 func levels_at(pos: Vector3) -> Vector2i:
 	match area_at(pos):
 		"forest": return Vector2i(1, MAX_LEVEL)
-		"fields": return Vector2i(FIELD_LEVEL, FIELD_MAX_LEVEL)
+		"fields", "cellar": return Vector2i(FIELD_LEVEL, FIELD_MAX_LEVEL)
 	return Vector2i(1, 1)
 
 

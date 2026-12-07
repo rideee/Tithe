@@ -85,7 +85,7 @@ static func goal(id: String) -> String:
 			match stage(id):
 				DONE: return "quest.collector.done"
 				KILLED: return "quest.collector.goal_return"
-			return "quest.collector.goal_find"
+			return "quest.collector.goal_kill" if Save.character.get("seen", {}).has("tithe_ledger") else "quest.collector.goal_find"
 		"missing":
 			return "quest.missing.goal"
 	return ""

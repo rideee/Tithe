@@ -70,6 +70,7 @@ func _nearby_boss() -> Enemy:
 		return null
 	for enemy: Enemy in world.combat.enemies.values():
 		if enemy.is_boss() and not enemy.asleep and enemy.life > 0.0 and not enemy.is_queued_for_deletion() \
+				and world.map.area_at(enemy.visual_position()) == world.map.area_at(me.visual_position()) \
 				and enemy.visual_position().distance_to(me.visual_position()) < BOSS_RANGE:
 			return enemy
 	return null
@@ -119,7 +120,7 @@ func _draw() -> void:
 		draw_circle(cross, 3.4, Color(0, 0, 0, 0.45), true, -1.0, true)
 		draw_circle(cross, 2.1, Color("ff8a6a") if _target else Color(0.95, 0.92, 0.85, 0.85), true, -1.0, true)
 	for enemy: Enemy in world.combat.enemies.values():
-		if enemy.life < enemy.max_life and not enemy.is_boss():
+		if enemy.life < enemy.max_life and not enemy.is_boss() and world.map.area_at(enemy.visual_position()) == world.map.area_at(me.visual_position()):
 			_bar(enemy.visual_position() + Vector3.UP * 2.1, enemy.life / enemy.max_life, Color(0.66, 0.16, 0.12, 0.85))
 	for player: Player in world.players.values():
 		if not player.is_local:

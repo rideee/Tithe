@@ -52,7 +52,7 @@ func _process(_delta: float) -> void:
 func _sees(enemy: Enemy) -> bool:
 	var hero: Vector3 = world.local_player().global_position
 	var spot := enemy.visual_position()
-	if Vector2(spot.x - hero.x, spot.z - hero.z).length() > ENEMY_SIGHT:
+	if absf(spot.y - hero.y) > 5.0 or Vector2(spot.x - hero.x, spot.z - hero.z).length() > ENEMY_SIGHT:
 		return false
 	var now := Time.get_ticks_msec() / 1000.0
 	if world.combat.has_line_of_sight(hero, spot):
@@ -119,6 +119,7 @@ func _draw() -> void:
 		draw_style_box(UiStyle.box(Color(0.03, 0.03, 0.035, 0.8 * opacity), Color(UiStyle.GOLD_DIM, opacity), 8, 1), area)
 	var scale := LARGE_SCALE if large else SMALL_SCALE
 	var center := me.visual_position()
+	var underground := world.map.area_at(center) == "cellar"
 	var yaw := Settings.view_yaw()
 	var middle := area.get_center()
 	var to_screen := func(pos: Vector3) -> Vector2:
@@ -130,37 +131,45 @@ func _draw() -> void:
 
 	var inner := area.grow(-4)
 	var village := ForestMap.VILLAGE
-	_ground(inner, _corners(village), to_screen, fade.call(VILLAGE_GROUND))
-	for house: Dictionary in Village.houses():
-		_ground(inner, Village.outline(house), to_screen, fade.call(HOUSE, 0.85))
-	# The fence with its gate.
-	var gate := Village.GATE_HALF
-	var corners := [Vector3(-gate, 0, village.position.y), Vector3(village.position.x, 0, village.position.y),
-			Vector3(village.position.x, 0, village.end.y), Vector3(village.end.x, 0, village.end.y),
-			Vector3(village.end.x, 0, village.position.y), Vector3(gate, 0, village.position.y)]
-	for i in corners.size() - 1:
-		_clipped_line(inner, to_screen.call(corners[i]), to_screen.call(corners[i + 1]), fade.call(LINE, 0.6), 2.0 if large else 1.2)
-	# Walls of the forest that the hero has seen.
+	if underground:
+		for room: Vector2i in world.map.cellar.rooms:
+			var floor := map_cell_rect(world.map.cellar, room)
+			_ground(inner, _corners(floor), to_screen, fade.call(VILLAGE_GROUND, 1.6))
+	else:
+		_ground(inner, _corners(village), to_screen, fade.call(VILLAGE_GROUND))
+		for house: Dictionary in Village.houses():
+			_ground(inner, Village.outline(house), to_screen, fade.call(HOUSE, 0.85))
+		# The fence with its gate.
+		var gate := Village.GATE_HALF
+		var corners := [Vector3(-gate, 0, village.position.y), Vector3(village.position.x, 0, village.position.y),
+				Vector3(village.position.x, 0, village.end.y), Vector3(village.end.x, 0, village.end.y),
+				Vector3(village.end.x, 0, village.position.y), Vector3(gate, 0, village.position.y)]
+		for i in corners.size() - 1:
+			_clipped_line(inner, to_screen.call(corners[i]), to_screen.call(corners[i + 1]), fade.call(LINE, 0.6), 2.0 if large else 1.2)
+	# Walls of the current area that the hero has seen.
 	var reach := (area.size.length() / 2.0) / scale + 6.0
-	for wall: Array in world.scenery.walls:
+	var walls: Array = world.dungeon.walls if underground else world.scenery.walls
+	for wall: Array in walls:
 		var halfway: Vector3 = (wall[0] + wall[1]) / 2.0
 		if absf(halfway.x - center.x) > reach or absf(halfway.z - center.z) > reach or not world.is_revealed(halfway):
 			continue
 		_clipped_line(inner, to_screen.call(wall[0]), to_screen.call(wall[1]), fade.call(WALL, 0.8), 2.5 if large else 1.6)
 	# Campfire.
 	var camp: Vector2 = to_screen.call(Village.campfire())
-	if inside.call(camp):
+	if not underground and inside.call(camp):
 		draw_circle(camp, 6.0 if large else 3.0, fade.call(Color.BLACK, 0.6))
 		draw_circle(camp, 4.5 if large else 2.5, fade.call(Color("ff9a3c")))
 	# The trail, faint and dashed, where the hero has been.
 	var trail: PackedVector3Array = world.map.trail
 	for i in range(0, trail.size() - 2, 4):
 		var from: Vector3 = trail[i]
-		if absf(from.x - center.x) > reach or absf(from.z - center.z) > reach or not world.is_revealed(from):
+		if underground or absf(from.x - center.x) > reach or absf(from.z - center.z) > reach or not world.is_revealed(from):
 			continue
 		_clipped_line(inner, to_screen.call(from), to_screen.call(trail[i + 2]), fade.call(TRAIL, 0.55), 2.0 if large else 1.2)
 	var font := get_theme_default_font()
 	for target: Dictionary in world.interactables:
+		if absf(target.pos.y - center.y) > 5.0:
+			continue
 		var point: Vector2 = to_screen.call(target.pos)
 		if not inside.call(point) or not world.is_revealed(target.pos):
 			continue
@@ -196,7 +205,7 @@ func _draw() -> void:
 		if inside.call(point):
 			draw_circle(point, 6.0 if large else 3.2, fade.call(Color.BLACK, 0.6))
 			draw_circle(point, 4.5 if large else 2.6, fade.call(ENEMY))
-	if large:
+	if large and not underground:
 		var label := Lang.t("map.village")
 		var spot: Vector2 = to_screen.call(Vector3(village.get_center().x, 0, village.get_center().y + 9.0))
 		if inside.call(spot):
@@ -205,7 +214,7 @@ func _draw() -> void:
 			draw_string(font, spot - Vector2(width / 2.0, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, fade.call(PLACE))
 	for id: int in world.players:
 		var hero: Player = world.players[id]
-		if hero == me:
+		if hero == me or absf(hero.visual_position().y - center.y) > 5.0:
 			continue
 		var point: Vector2 = to_screen.call(hero.visual_position())
 		if inside.call(point):
@@ -223,6 +232,11 @@ func _draw() -> void:
 	var arrow := PackedVector2Array([middle + tip * length, middle - tip * length * 0.6 + side, middle - tip * length * 0.25, middle - tip * length * 0.6 - side])
 	draw_colored_polygon(arrow, fade.call(Color("f4ecd8")))
 	draw_polyline(arrow + PackedVector2Array([arrow[0]]), fade.call(Color.BLACK, 0.7), 1.0, true)
+
+
+static func map_cell_rect(layout: DungeonMap, cell: Vector2i) -> Rect2:
+	var middle := layout.center(cell)
+	return Rect2(middle.x - DungeonMap.CELL / 2.0, middle.z - DungeonMap.CELL / 2.0, DungeonMap.CELL, DungeonMap.CELL)
 
 
 static func _corners(rect: Rect2) -> PackedVector2Array:

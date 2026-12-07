@@ -194,7 +194,8 @@ func _process(delta: float) -> void:
 	var here: Player = world.local_player()
 	if here:
 		var spot := here.visual_position()
-		lines.append(Lang.t("hud.camp") if World.in_camp(spot) else Lang.t("hud." + ("fields" if world.map.area_at(spot) == "fields" else "forest")))
+		var area := world.map.area_at(spot)
+		lines.append(Lang.t("hud.camp") if World.in_camp(spot) else Lang.t("hud." + ("cellar" if area == "cellar" else "fields" if area == "fields" else "forest")))
 	_info.text = "\n".join(lines)
 	# Session info and frames per second stand in the corners of the 16:9 strip
 	# on wide screens.
@@ -312,7 +313,7 @@ func _watch_area(delta: float) -> void:
 	var me := world.local_player()
 	if me == null or world.intro_playing:
 		return
-	var area := "village" if World.in_camp(me.global_position) else world.map.area_at(me.global_position)
+	var area := world.map.area_at(me.global_position) if world.map.area_at(me.global_position) == "cellar" else "village" if World.in_camp(me.global_position) else world.map.area_at(me.global_position)
 	if _area.is_empty():
 		_area = area
 		_announced[area] = Time.get_ticks_msec() / 1000.0
@@ -335,6 +336,7 @@ func show_region(area: String) -> void:
 	var levels := {
 		"forest": [1, ForestMap.MAX_LEVEL],
 		"fields": [ForestMap.FIELD_LEVEL, ForestMap.FIELD_MAX_LEVEL],
+		"cellar": [ForestMap.FIELD_LEVEL, ForestMap.FIELD_MAX_LEVEL],
 	}
 	(_region.get_child(1) as Label).text = Lang.t("region.levels", {"from": levels[area][0], "to": levels[area][1]}) \
 			if levels.has(area) else Lang.t("region.safe")

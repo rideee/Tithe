@@ -51,7 +51,7 @@ func _on_request(id: int, request: String, args: Array) -> void:
 		"portal_open":
 			if World.in_camp(player.sim_position) or world.combat.was_hit_recently(id):
 				return
-			var stand := Vector3(player.sim_position.x, 0.1, player.sim_position.z)
+			var stand := player.sim_position + Vector3.UP * 0.1
 			Net.send_event("portal_open", [id, _free_spot(stand), stand, Village.portal_point(Net.players[id].slot)])
 		"portal_use":
 			if args.size() != 2 or not args[0] is int or not args[1] is bool or not _open.has(args[0]):
@@ -71,8 +71,8 @@ func _free_spot(stand: Vector3) -> Vector3:
 	for i in 8:
 		var spot := stand + Vector3(1.5, 0, 0).rotated(Vector3.UP, GameCamera.YAW + i * TAU / 8.0)
 		if world.combat.has_line_of_sight(stand, spot) and world.map.bounds().grow(-1.0).has_point(Vector2(spot.x, spot.z)):
-			return Vector3(spot.x, 0, spot.z)
-	return Vector3(stand.x, 0, stand.z)
+			return Vector3(spot.x, stand.y, spot.z)
+	return stand
 
 
 func _on_event(event: String, args: Array) -> void:

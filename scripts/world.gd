@@ -28,6 +28,7 @@ var players: Dictionary = {}
 var camera: GameCamera
 var combat: Combat
 var scenery: Scenery
+var dungeon: DungeonScenery
 ## Layout of the forest; the host places enemy groups from it.
 var map: ForestMap
 var loot: Loot
@@ -149,6 +150,9 @@ func _build_camp_people() -> void:
 			interactables.append({"kind": "chest", "index": i, "pos": map.pois[i].pos, "reach": 2.4, "height": 1.2})
 	if map.cave_spot.is_finite():
 		interactables.append({"kind": "cave", "pos": map.cave_spot, "reach": 0.0, "height": 3.6})
+	interactables.append({"kind": "cellar_enter", "pos": map.cellar.outside, "reach": 2.6, "height": 0.5})
+	interactables.append({"kind": "cellar_exit", "pos": map.cellar.entrance - Vector3(0, 0.1, 2.0), "reach": 2.6, "height": 2.8})
+	interactables.append({"kind": "ledger", "pos": map.cellar.ledger, "reach": 2.5, "height": 0.7})
 	# Animals in the pens; on tests' small maps there may be no room for them.
 	for pen: Dictionary in Village.pens():
 		if scenery.clear_area.intersects(pen.rect):
@@ -167,6 +171,15 @@ func open_chest(index: int) -> void:
 			interactables.remove_at(i)
 	scenery.open_chest(index)
 	Sound.play_at("equip", map.pois[index].pos + Vector3.UP, -2.0)
+
+
+## The local hero found the tax ledger. This is a persistent clue, not an item
+## that can be lost or traded; every hero in co-op reads it independently.
+func read_ledger() -> void:
+	if not Save.character.seen.has("tithe_ledger"):
+		Save.character.seen["tithe_ledger"] = true
+		Save.mark_dirty()
+	notice.emit(Lang.t("ledger.found"))
 
 
 func local_player() -> Player:
@@ -403,6 +416,9 @@ func _build_map() -> void:
 	scenery = Scenery.new()
 	add_child(scenery)
 	scenery.build(rng, map)
+	dungeon = DungeonScenery.new()
+	add_child(dungeon)
+	dungeon.build(map.cellar)
 	Sound.loop("forest", self, -8.0)
 	Sound.start_music()
 	tree_exiting.connect(Sound.stop_music)

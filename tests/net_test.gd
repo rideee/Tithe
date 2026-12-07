@@ -50,7 +50,7 @@ func _ready() -> void:
 	if role in ["host", "mover", "watcher", "watcher2", "extra", "oldversion", "solo", "skills", "quit_write", "quit_check"]:
 		Scenery.clear_area = TEST_GROUND
 	# The scripted fights happen near the fire, so only its square counts as the safe village.
-	if role not in ["packs", "forest", "village", "chests", "welcome", "welcome_look", "field_foes"]:
+	if role not in ["packs", "forest", "village", "chests", "welcome", "welcome_look", "field_foes", "cellar"]:
 		var fire := Village.campfire()
 		World.camp_area = Rect2(fire.x - 6.0, fire.z - 6.0, 12, 12)
 	# The monk at the gate would start talking in the middle of other tests.
@@ -100,6 +100,7 @@ func _ready() -> void:
 			_check(Save.list_characters().size() == 1 and Save.list_characters()[0].id == kept, "the deleted character is gone")
 		"windows": await _windows(args[1])
 		"packs": await _packs()
+		"cellar": await _cellar(args[1] if args.size() > 1 else "")
 		"chests": await _chests(args[1] if args.size() > 1 else "")
 		"village": await _village(args[1] if args.size() > 1 else "")
 		"welcome": await _welcome()
@@ -413,6 +414,9 @@ func _packs() -> void:
 	_check(field_cells.size() >= ForestMap.FIELD_ROWS * 2, "the fields have parts: %d" % field_cells.size())
 	_check(map.joined(deepest, map.field_entry) and map.area[map.field_entry] == "fields", "the end of the path opens to the fields")
 	_check(again.area == map.area and again.barn == map.barn, "the same seed gives the same fields")
+	_check(again.cellar.rooms == map.cellar.rooms and again.cellar.doors == map.cellar.doors, "the same seed gives the same cellar")
+	_check(map.cellar.rooms.size() >= DungeonMap.ROOMS[0] and map.cellar.rooms.size() <= DungeonMap.ROOMS[1], "the cellar has five or six rooms")
+	_check(map.cellar.has_point(map.cellar.entrance) and map.cellar.has_point(map.cellar.ledger), "the cellar entrance and ledger stand inside rooms")
 	_check(map.kinds[map.barn] == "barn" and map.barn.y == ForestMap.ROWS + ForestMap.FIELD_ROWS - 1, "the tithe barn stands in the far row")
 	_check(map.road.front() == Vector2i.ZERO and map.road.back() == map.barn, "the trail leads to the barn")
 	_check(field_cells.all(func(cell: Vector2i) -> bool: return map.levels_at(ForestMap.center(cell)) == Vector2i(ForestMap.FIELD_LEVEL, ForestMap.FIELD_MAX_LEVEL)),
@@ -422,7 +426,7 @@ func _packs() -> void:
 	_check(not map.fences().is_empty(), "fences part the fields")
 	var collector_packs := map.packs.filter(func(pack: Dictionary) -> bool: return pack.get("style", "") == "collector")
 	_check(collector_packs.size() == 1 and collector_packs[0].cell == map.barn, "the tax collector waits at the barn")
-	_check(map.packs.all(func(pack: Dictionary) -> bool: return pack == collector_packs[0] or pack.pos.distance_to(map.barn_spot) > ForestMap.BARN_QUIET), "no other group stands near the collector")
+	_check(map.packs.all(func(pack: Dictionary) -> bool: return pack == collector_packs[0] or pack.get("cellar", false) or pack.pos.distance_to(map.barn_spot) > ForestMap.BARN_QUIET), "no other group stands near the collector")
 	_check(collector_packs[0].size == 1 and ForestMap.pack_kinds(collector_packs[0], 1) == ["collector"], "the collector waits alone")
 	# Groups wait in the big parts of the forest, none of them in the camp.
 	var gate := ForestMap.GATE + Vector3(0, 0.1, 2.5)
@@ -525,6 +529,41 @@ func _packs() -> void:
 	await _wait(0.8)
 	_check(hud._announced.has("fields") and hud._announced.has("forest"), "entering the forest and the fields shows their names: %s" % [hud._announced.keys()])
 	world.combat.dev["god"] = false
+
+
+## The first modular dungeon: deterministic layout, real entry/exit requests,
+## enemies below ground and the persistent ledger clue. A folder adds screenshots.
+func _cellar(folder: String) -> void:
+	Combat.packs_enabled = true
+	Net.start_solo()
+	await _wait(0.6)
+	var player := world.local_player()
+	player.global_position = world.map.cellar.outside
+	await _wait(0.2)
+	Net.send_request("cellar", [true])
+	await _wait(0.8)
+	_check(world.map.area_at(player.global_position) == "cellar" and absf(player.global_position.y + DungeonMap.DEPTH) < 1.0,
+			"the barn hatch takes the hero below ground")
+	_check(world.dungeon.walls == world.map.cellar.walls and not world.dungeon.walls.is_empty(), "cellar walls are built from the layout")
+	_check(hud.health._nearby_boss() == null, "a boss on the surface has no bar in the cellar")
+	if not folder.is_empty():
+		get_viewport().get_texture().get_image().save_png(folder.path_join("cellar_entry.png"))
+	player.global_position = world.map.cellar.ledger + Vector3(0, 0.05, 1.4)
+	await _wait(1.5)
+	_check(world.combat.enemies.values().any(func(enemy: Enemy) -> bool: return enemy.global_position.y < -DungeonMap.DEPTH / 2.0),
+			"the cellar guards wake below ground")
+	Net.send_request("ledger", [])
+	await _wait(0.3)
+	_check(Save.character.seen.has("tithe_ledger"), "reading the ledger saves the clue")
+	_check(Quests.goal("collector") == "quest.collector.goal_kill", "the ledger advances the collector's goal")
+	if not folder.is_empty():
+		get_viewport().get_texture().get_image().save_png(folder.path_join("cellar_ledger.png"))
+	player.global_position = world.map.cellar.entrance - Vector3(0, 0.1, 2.0)
+	await _wait(0.2)
+	Net.send_request("cellar", [false])
+	await _wait(0.5)
+	_check(world.map.area_at(player.global_position) == "fields" and player.global_position.y > -0.5,
+			"the ladder returns the hero to the fields")
 
 
 ## Forest chests: Kimi's models (mossy near the village, bound in iron deeper

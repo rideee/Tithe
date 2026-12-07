@@ -66,6 +66,12 @@ func _use(target: Dictionary) -> void:
 		region_map.open_travel()
 	elif target.kind == "chest":
 		Net.send_request("chest", [target.index])
+	elif target.kind == "cellar_enter":
+		Net.send_request("cellar", [true])
+	elif target.kind == "cellar_exit":
+		Net.send_request("cellar", [false])
+	elif target.kind == "ledger":
+		Net.send_request("ledger", [])
 	elif target.kind == "cave":
 		pass
 	else:
@@ -78,7 +84,7 @@ func _target_at(mouse: Vector2) -> Dictionary:
 	if player == null or player.downed:
 		return {}
 	for target in world.interactables:
-		if target.pos.distance_to(player.global_position) > CLICK_REACH or world.camera.is_position_behind(target.pos):
+		if target.pos.distance_to(player.global_position) > CLICK_REACH or absf(target.pos.y - player.global_position.y) > 5.0 or world.camera.is_position_behind(target.pos):
 			continue
 		var feet := world.camera.unproject_position(target.pos)
 		var top := world.camera.unproject_position(target.pos + Vector3.UP * target.height * 0.85)
@@ -152,7 +158,8 @@ func _draw() -> void:
 	var target := world.nearest_interactable(player.global_position)
 	for thing: Dictionary in world.interactables:
 		# Portals already carry the name of their owner.
-		if thing.kind == "portal" or thing.pos.distance_to(player.global_position) > NAME_RANGE 				or world.camera.is_position_behind(thing.pos):
+		if thing.kind == "portal" or thing.pos.distance_to(player.global_position) > NAME_RANGE or absf(thing.pos.y - player.global_position.y) > 5.0 \
+				or world.camera.is_position_behind(thing.pos):
 			continue
 		var near: bool = thing == target
 		var text := Lang.t("interact." + thing.kind)

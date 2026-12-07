@@ -15,7 +15,7 @@ CLAUDE.md is maintained by Claude and stays untouched. Both files describe the s
 
 ## Project in one paragraph
 
-Dark 3D hack and slash inspired by Diablo 2, solo and co-op up to 4 players, Godot 4.7.2, GDScript, Forward+. Version `0.1.0-dev30`. Public repository — no private data anywhere. Scenes are built mostly in code; `scenes/main.tscn` only boots `main.gd`. Autoloads: Settings, Lang, Net, Save, Sound.
+Dark 3D hack and slash inspired by Diablo 2, solo and co-op up to 4 players, Godot 4.7.2, GDScript, Forward+. Version `0.1.0-dev76`. Public repository — no private data anywhere. Scenes are built mostly in code; `scenes/main.tscn` only boots `main.gd`. Autoloads: Settings, Lang, Net, Save, Sound.
 
 ## Working rules (from CLAUDE.md, apply to me too)
 
@@ -110,6 +110,8 @@ Still using the earlier low-detail versions (2): **Thief's Hands** (next), **Bro
 - **2026-12-07 (boot texture/shutdown diagnostics)** — Michał reported stale UID `uid://bm7t4typdob5h` for both Gravedigger boot glTFs and one leaked renderer texture at exit. The current leather roughness import has UID `uid://dgobcf2it8hwx`; the glTF source paths were correct, but cached imported scenes held the old UID. Deleted only their two generated `.godot/imported/*.scn` caches and rebuilt both successfully. Added `ItemIcons._exit_tree()` clearing its static ImageTexture cache before renderer teardown; this is a candidate shutdown-leak fix, not yet verified. Request a windowed `village` run to check quest tracking and clean startup/shutdown logs; headless cannot validate renderer shutdown.
 
 - **2026-12-07 (village test and warning verdict)** — With Michał's consent ran windowed `village` twice: both OK, including the new report-stage tracker check. Rebuilding the boot glTF caches removed both stale-UID warnings. The single ImageTexture/RID leak at renderer shutdown persisted both after clearing ItemIcons static textures and after releasing UiCursor static/native textures; reverted both ineffective experiments. It has no observed gameplay/test effect and remains an unresolved engine-shutdown diagnostic, not proven to be caused by boots. NPC voice removal and quest tracking are ready to commit; record the remaining warning honestly.
+
+- **2026-12-07 (barn cellar, awaiting tests and visual review)** — Started the planned modular-dungeon stage. Added reusable `DungeonMap` (independent seeded 5–6-room connected graph) and `DungeonScenery` (brick modules, textured stone/wood, beams, props, torches, hatch and ladder). The cellar is 24 m below the barn, reusing world/network combat. F entry/exit requests are host range-checked; cellar guards use levels 4–6 and no surface runners. The ledger saves per-character `seen.tithe_ledger` and advances the collector goal. Minimap and labels separate storeys; town portals preserve underground height. Protocol dev76. Added `cellar` test role with optional entry/ledger screenshots and suite entry. Godot import and class registration clean. With Michał's consent ran windowed `cellar` (OK, screenshots inspected) and headless `packs` (OK). Fixed the surface collector's boss bar appearing underground; rerun `cellar` OK. Existing shutdown ImageTexture/RID warning remains. Awaiting Michał's playtest/acceptance before commit and push.
 
 ## Notes to self
 
